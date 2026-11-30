@@ -1,6 +1,9 @@
 package top.msfxp.schedule.data.db
 
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 import kotlinx.coroutines.flow.Flow
 import top.msfxp.schedule.data.model.*
 
@@ -74,10 +77,19 @@ interface ScheduleDao {
     @Query("DELETE FROM course_events WHERE tableId = :tableId")
     suspend fun deleteAllEventsByTableId(tableId: String)
 
+    @Query("DELETE FROM exam_records WHERE tableId = :tableId")
+    suspend fun deleteAllExamsByTableId(tableId: String)
+
+    @Query("DELETE FROM course_grades WHERE tableId = :tableId")
+    suspend fun deleteAllGradesByTableId(tableId: String)
+
     @Transaction
     suspend fun clearAllCoursesForTable(tableId: String) {
         deleteAllEventsByTableId(tableId)
         deleteAllCoursesByTableId(tableId)
+        clearAllAdjustments(tableId)
+        deleteAllExamsByTableId(tableId)
+        deleteAllGradesByTableId(tableId)
     }
 
     @Transaction
@@ -250,6 +262,73 @@ interface ExamDao {
     }
 }
 
+// 课程成绩数据访问接口
+@Dao
+interface GradeDao {
+
+    // 观察指定学期的课程成绩记录
+    @Query("""
+        SELECT * FROM course_grades
+        WHERE tableId = :tableId AND semesterId = :semesterId
+        ORDER BY courseName ASC, courseCode ASC
+    """)
+    fun observeBySemester(tableId: String, semesterId: String): Flow<List<CourseGradeRecord>>
+
+    @Query("""
+        SELECT * FROM course_grades
+        WHERE tableId = :tableId AND semesterId = :semesterId
+        ORDER BY courseName ASC, courseCode ASC
+    """)
+    suspend fun getBySemester(tableId: String, semesterId: String): List<CourseGradeRecord>
+
+    @Query("DELETE FROM course_grades WHERE tableId = :tableId AND semesterId = :semesterId")
+    suspend fun clearBySemester(tableId: String, semesterId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(records: List<CourseGradeRecord>)
+
+    // 按学期整批替换成绩记录
+    @Transaction
+    suspend fun replaceSemesterGrades(tableId: String, semesterId: String, records: List<CourseGradeRecord>) {
+        clearBySemester(tableId, semesterId)
+        if (records.isNotEmpty()) insertAll(records)
+    }
+}
+
+// 数据库 v3 -> v4 无损迁移：新增课程成绩表
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `course_grades` (
+                `id` TEXT NOT NULL,
+                `tableId` TEXT NOT NULL,
+                `semesterId` TEXT NOT NULL,
+                `courseId` TEXT,
+                `remoteGradeId` TEXT NOT NULL,
+                `courseCode` TEXT NOT NULL,
+                `lessonNo` TEXT NOT NULL,
+                `courseName` TEXT NOT NULL,
+                `category` TEXT NOT NULL,
+                `credit` TEXT NOT NULL,
+                `usualScore` TEXT NOT NULL,
+                `finalExamScore` TEXT NOT NULL,
+                `overallScore` TEXT NOT NULL,
+                `makeupScore` TEXT NOT NULL,
+                `finalScore` TEXT NOT NULL,
+                `gpa` TEXT NOT NULL,
+                `updatedAt` INTEGER NOT NULL,
+                PRIMARY KEY(`id`),
+                FOREIGN KEY(`tableId`) REFERENCES `course_tables`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        connection.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_course_grades_semester` ON `course_grades` (`tableId`, `semesterId`)"
+        )
+    }
+}
+
 // 课表 Room 本地数据库
 @Database(
     entities = [
@@ -258,15 +337,17 @@ interface ExamDao {
         Course::class,
         CourseEvent::class,
         CourseAdjustment::class,
-        ExamRecord::class
+        ExamRecord::class,
+        CourseGradeRecord::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @ConstructedBy(ScheduleDatabaseConstructor::class)
 abstract class ScheduleDatabase : RoomDatabase() {
     abstract fun scheduleDao(): ScheduleDao
     abstract fun examDao(): ExamDao
+    abstract fun gradeDao(): GradeDao
 }
 
 // Room KMP 自动生成的跨平台数据库构造器

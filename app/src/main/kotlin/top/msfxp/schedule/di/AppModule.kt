@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import top.msfxp.schedule.data.db.MIGRATION_3_4
 import top.msfxp.schedule.data.db.ScheduleDatabase
 import top.msfxp.schedule.platform.AndroidPlatformAutomationTester
 import top.msfxp.schedule.platform.AndroidPlatformReleaseInstaller
@@ -33,6 +34,7 @@ val appModule = module {
         )
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
+            .addMigrations(MIGRATION_3_4)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
     }

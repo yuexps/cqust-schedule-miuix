@@ -103,18 +103,18 @@ class SettingsViewModel(
         }
     }
 
-    // 切换当前激活学期（已有本地缓存则离线秒切，无缓存时联网同步）
+    // 切换当前激活学期（已有本地缓存则离线秒切，无缓存时联网同步，同步成功后再激活目标学期）
     fun switchSemester(
         semesterId: String,
         onNeedLogin: () -> Unit,
-        onSuccess: (() -> Unit)? = null
+        onFinished: (() -> Unit)? = null
     ) {
         viewModelScope.launch {
             val tableId = scheduleRepository.getOrCreateDefaultTableId()
             val hasCache = scheduleRepository.hasCoursesForSemester(tableId, semesterId)
             if (hasCache) {
                 scheduleRepository.setActiveSemester(semesterId)
-                onSuccess?.invoke()
+                onFinished?.invoke()
                 return@launch
             }
 
@@ -133,7 +133,6 @@ class SettingsViewModel(
             }
 
             try {
-                scheduleRepository.setActiveSemester(semesterId)
                 val rawPassword = LocalCrypto.decrypt(settings.passwordEncrypted)
                 val result = cqustSyncManager.syncCourses(
                     studentId = settings.studentId,
@@ -159,10 +158,7 @@ class SettingsViewModel(
                         syncMessage = syncMsg
                     )
                 }
-
-                if (isSuccess) {
-                    onSuccess?.invoke()
-                }
+                onFinished?.invoke()
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -171,6 +167,7 @@ class SettingsViewModel(
                         syncMessage = e.message ?: strings.syncFailedDefault()
                     )
                 }
+                onFinished?.invoke()
             }
         }
     }

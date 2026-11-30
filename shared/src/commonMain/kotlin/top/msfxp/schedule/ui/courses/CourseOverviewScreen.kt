@@ -1,7 +1,8 @@
 package top.msfxp.schedule.ui.courses
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -18,10 +19,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.koin.compose.viewmodel.koinViewModel
 import top.msfxp.schedule.shared.resources.*
-import top.msfxp.schedule.data.model.DefaultCourseColors
+import top.msfxp.schedule.data.model.CourseGradeRecord
 import top.msfxp.schedule.data.model.EXAM_MODE_WRITTEN
 import top.msfxp.schedule.data.model.ExamRecord
+import top.msfxp.schedule.data.model.SemesterGpaSummary
 import top.msfxp.schedule.data.model.findSectionTimeSlot
+import top.msfxp.schedule.data.model.formatTrimmedDecimal
 import top.msfxp.schedule.data.model.formatWeeksSummary
 import top.msfxp.schedule.data.model.getCourseColor
 import top.yukonga.miuix.kmp.basic.*
@@ -74,69 +77,20 @@ fun CourseOverviewScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // 学期课程统计概览卡片
-            if (uiState.courses.isNotEmpty()) {
+            // 顶部精简三栏指标卡（与设置页概览卡同款，有成绩时聚焦成绩与 GPA，无成绩时展示课表统计）
+            if (uiState.courses.isNotEmpty() || uiState.gradeSummary != null) {
                 item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                            .padding(horizontal = 18.dp, vertical = 14.dp)
-                    ) {
-                        FlowRow(
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.course_summary_prefix),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            )
-                            Text(
-                                text = "${uiState.theoryCount}",
-                                style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Bold),
-                                color = MiuixTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = stringResource(Res.string.course_summary_unit_theory),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            )
-                            Text(
-                                text = "${uiState.practicalCount}",
-                                style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Bold),
-                                color = MiuixTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = stringResource(Res.string.course_summary_unit_practical),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            )
-                            if (uiState.totalCredits > 0) {
-                                Text(
-                                    text = stringResource(Res.string.course_summary_prefix_credits),
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                )
-                                Text(
-                                    text = "${uiState.totalCredits}",
-                                    style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Bold),
-                                    color = MiuixTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = stringResource(Res.string.course_summary_unit_credits),
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                )
-                            }
-                        }
-                    }
+                    OverviewSummaryCard(
+                        theoryCount = uiState.theoryCount,
+                        practicalCount = uiState.practicalCount,
+                        totalCredits = uiState.totalCredits,
+                        gradeSummary = uiState.gradeSummary
+                    )
                 }
             }
 
             // 课程列表
-            if (uiState.courses.isEmpty()) {
+            if (uiState.courses.isEmpty() && uiState.unmatchedGrades.isEmpty() && uiState.unmatchedExams.isEmpty()) {
                 item {
                     Box(
                         modifier = Modifier
@@ -317,6 +271,13 @@ fun CourseOverviewScreen(
                                     courseThemeColor = courseThemeColor
                                 )
                             }
+
+                            item.grade?.let { grade ->
+                                CourseGradeSection(
+                                    grade = grade,
+                                    courseThemeColor = courseThemeColor
+                                )
+                            }
                         }
                     }
                 }
@@ -326,6 +287,13 @@ fun CourseOverviewScreen(
             if (uiState.unmatchedExams.isNotEmpty()) {
                 item {
                     UnmatchedExamCard(exams = uiState.unmatchedExams, dayNames = dayNames)
+                }
+            }
+
+            // 未匹配课程的成绩记录（如四级转换免修课程）
+            if (uiState.unmatchedGrades.isNotEmpty()) {
+                item {
+                    UnmatchedGradeCard(grades = uiState.unmatchedGrades)
                 }
             }
 
@@ -699,6 +667,373 @@ private fun ExamDetailLine(exam: ExamRecord) {
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
+        }
+    }
+}
+
+// 顶部精简三栏指标卡（对齐设置页 OverviewAndSemesterCard 风格）
+@Composable
+private fun OverviewSummaryCard(
+    theoryCount: Int,
+    practicalCount: Int,
+    totalCredits: Double,
+    gradeSummary: SemesterGpaSummary?
+) {
+    val emptyValue = stringResource(Res.string.grade_empty_value)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (gradeSummary != null) {
+                SummaryMetricColumn(
+                    value = "${gradeSummary.courseCount}",
+                    label = stringResource(Res.string.grade_summary_label_courses),
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryMetricDivider()
+                SummaryMetricColumn(
+                    value = gradeSummary.formattedCredits.ifBlank { emptyValue },
+                    label = stringResource(Res.string.grade_summary_label_credits),
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryMetricDivider()
+                SummaryMetricColumn(
+                    value = gradeSummary.formattedGpa.ifBlank { emptyValue },
+                    label = stringResource(Res.string.grade_summary_label_gpa),
+                    valueColor = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                SummaryMetricColumn(
+                    value = "$theoryCount",
+                    label = stringResource(Res.string.course_summary_label_theory),
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryMetricDivider()
+                SummaryMetricColumn(
+                    value = "$practicalCount",
+                    label = stringResource(Res.string.course_summary_label_practical),
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryMetricDivider()
+                SummaryMetricColumn(
+                    value = formatTrimmedDecimal(totalCredits),
+                    label = stringResource(Res.string.course_summary_label_credits),
+                    valueColor = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+// 指标卡单列（大号数字 + 副标题）
+@Composable
+private fun SummaryMetricColumn(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = MiuixTheme.colorScheme.onSurface
+) {
+    Column(
+        modifier = modifier.padding(vertical = 4.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier.height(26.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = value,
+                style = MiuixTheme.textStyles.title2.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp
+                ),
+                color = valueColor,
+                maxLines = 1
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            maxLines = 1
+        )
+    }
+}
+
+// 指标卡垂直细分割线
+@Composable
+private fun SummaryMetricDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(34.dp)
+            .background(MiuixTheme.colorScheme.outline.copy(alpha = 0.2f))
+    )
+}
+
+// 格式化展示成绩（纯数字成绩追加“分”单位，等级制成绩保留原文）
+@Composable
+private fun formatDisplayGradeScore(grade: CourseGradeRecord): String {
+    val raw = grade.displayScore
+    if (raw.isBlank()) return stringResource(Res.string.grade_empty_value)
+    return if (grade.isNumericScore) {
+        stringResource(Res.string.grade_score_points_format, raw)
+    } else {
+        raw
+    }
+}
+
+// 收集单科成绩分项列表（仅包含真实的平时 / 期末 / 补考分项）
+@Composable
+private fun collectGradeBreakdownItems(grade: CourseGradeRecord): List<Pair<String, String>> {
+    val items = mutableListOf<Pair<String, String>>()
+    if (grade.usualScore.isNotBlank()) {
+        items.add(stringResource(Res.string.grade_label_usual) to grade.usualScore)
+    }
+    if (grade.finalExamScore.isNotBlank()) {
+        items.add(stringResource(Res.string.grade_label_exam) to grade.finalExamScore)
+    }
+    if (grade.makeupScore.isNotBlank()) {
+        items.add(stringResource(Res.string.grade_label_makeup) to grade.makeupScore)
+    }
+    return items
+}
+
+// 课程卡内成绩区块（总成绩与分项同排紧凑展示，字号与理论/考试区块统一为 body2 + footnote2）
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CourseGradeSection(
+    grade: CourseGradeRecord,
+    courseThemeColor: Color
+) {
+    val badgeColor = if (grade.isFailed) MiuixTheme.colorScheme.error else courseThemeColor
+    val scoreColor = if (grade.isFailed) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface
+    val scoreText = formatDisplayGradeScore(grade)
+    val breakdownItems = collectGradeBreakdownItems(grade)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(Res.string.grade_section_title),
+                style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Bold),
+                color = MiuixTheme.colorScheme.onSurface
+            )
+            if (grade.isFailed) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MiuixTheme.colorScheme.error.copy(alpha = 0.12f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = stringResource(Res.string.grade_status_failed),
+                        style = MiuixTheme.textStyles.footnote2.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp
+                        ),
+                        color = MiuixTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FlowRow(
+                modifier = Modifier.weight(1f, fill = false),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = scoreText,
+                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Bold),
+                    color = scoreColor
+                )
+                if (breakdownItems.isNotEmpty()) {
+                    GradeBreakdownRow(items = breakdownItems)
+                }
+            }
+
+            if (grade.formattedGpa.isNotBlank()) {
+                Spacer(modifier = Modifier.width(8.dp))
+                GpaPillBadge(
+                    gpaText = grade.formattedGpa,
+                    containerColor = badgeColor
+                )
+            }
+        }
+    }
+}
+
+// 成绩分项明细行（复刻“教室 + 教学主楼”的灰标黑值风格）
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GradeBreakdownRow(items: List<Pair<String, String>>) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        items.forEachIndexed { index, (label, value) ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (index > 0) {
+                    Text(
+                        text = "·",
+                        style = MiuixTheme.textStyles.footnote2.copy(fontSize = 10.sp),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                }
+                Text(
+                    text = label,
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 10.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+                Text(
+                    text = value,
+                    style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.SemiBold),
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+// 绩点实心胶囊标签（与周次标签保持一致的圆角、内边距与字号）
+@Composable
+private fun GpaPillBadge(
+    gpaText: String,
+    containerColor: Color
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(containerColor)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = stringResource(Res.string.grade_gpa_format, gpaText),
+            style = MiuixTheme.textStyles.footnote2.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp
+            ),
+            color = Color.White
+        )
+    }
+}
+
+// 未匹配课程的成绩独立卡片（对齐实心绩点胶囊排版）
+@Composable
+private fun UnmatchedGradeCard(grades: List<CourseGradeRecord>) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = stringResource(Res.string.grade_unmatched_title),
+                style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
+                color = MiuixTheme.colorScheme.onSurface
+            )
+            grades.forEach { grade ->
+                val badgeColor = if (grade.isFailed) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary
+                val scoreColor = if (grade.isFailed) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface
+                val scoreText = formatDisplayGradeScore(grade)
+                val breakdownItems = collectGradeBreakdownItems(grade)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .padding(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = grade.courseName,
+                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Bold),
+                                color = MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Text(
+                                text = scoreText,
+                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Bold),
+                                color = scoreColor
+                            )
+                        }
+                        val meta = listOfNotNull(
+                            grade.category.takeIf { it.isNotBlank() },
+                            grade.credit.takeIf { it.isNotBlank() }?.let {
+                                stringResource(Res.string.course_overview_credit_format, it)
+                            }
+                        ).joinToString(" · ")
+                        if (meta.isNotBlank()) {
+                            Text(
+                                text = meta,
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (breakdownItems.isNotEmpty()) {
+                            GradeBreakdownRow(items = breakdownItems)
+                        }
+                    }
+                    if (grade.formattedGpa.isNotBlank()) {
+                        GpaPillBadge(
+                            gpaText = grade.formattedGpa,
+                            containerColor = badgeColor
+                        )
+                    }
+                }
+            }
         }
     }
 }

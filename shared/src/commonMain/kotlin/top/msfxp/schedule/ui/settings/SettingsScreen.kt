@@ -160,7 +160,7 @@ fun SettingsScreen(
                 viewModel.switchSemester(
                     semesterId = semId,
                     onNeedLogin = onNavigateToLogin,
-                    onSuccess = { showSemesterPickerSheet = false }
+                    onFinished = { showSemesterPickerSheet = false }
                 )
             },
             onDismiss = {

@@ -19,9 +19,7 @@ import top.msfxp.schedule.domain.SemesterScheduleSnapshot
 import top.msfxp.schedule.platform.PlatformConfig
 import top.msfxp.schedule.platform.PlatformReleaseInstaller
 import top.msfxp.schedule.platform.PlatformStringProvider
-import top.msfxp.schedule.util.daysBetween
 import top.msfxp.schedule.util.ioDispatcher
-import top.msfxp.schedule.util.previousOrSameMonday
 import top.msfxp.schedule.util.todayLocalDate
 
 // 周课表主界面状态
@@ -119,14 +117,12 @@ class WeeklyScheduleViewModel(
         val today = todayLocalDate()
         val totalWeeks = currentSemester?.totalWeeks ?: 20
         val parsedStart = currentSemester.effectiveStartDate
-        val currWeek = SemesterDateHelper.calculateWeekNumber(
+        val rawWeek = SemesterDateHelper.calculateRawWeekNumber(
             startDate = parsedStart,
             targetDate = today,
             totalWeeks = totalWeeks
         )
-        val thisMonday = today.previousOrSameMonday()
-        val daysDiff = parsedStart.daysBetween(thisMonday)
-        val vacation = daysDiff < 0 || (daysDiff / 7) >= totalWeeks
+        val vacation = rawWeek == null
 
         val snapshot = EffectiveScheduleResolver.buildSemesterScheduleSnapshot(
             allCourses = allCourses,
@@ -135,6 +131,14 @@ class WeeklyScheduleViewModel(
             semesterStart = parsedStart,
             totalWeeks = totalWeeks
         )
+        // 已结课的历史学期或未开学的假期默认落到首个有课周，避免被钳制到空荡的第 20 周
+        val currWeek = rawWeek ?: snapshot.weekCourseCountMap.entries
+            .filter { (_, count) -> count > 0 }
+            .minByOrNull { (week, _) -> week }
+            ?.key
+            ?.coerceIn(1, totalWeeks)
+            ?: 1
+
         ResolvedScheduleBundle(
             semester = currentSemester,
             totalWeeks = totalWeeks,

@@ -4,12 +4,10 @@ package top.msfxp.schedule.util
 object CourseLocationFormatter {
 
     const val CAMPUS_HUXI = "虎溪校区"
-
-    // 金凤校区常量预留，后续明确其楼栋格式后再接入映射
     const val CAMPUS_JINFENG = "金凤校区"
 
     // 虎溪校区字母楼栋与标准楼名映射
-    private val BUILDING_NAME_BY_LETTER = mapOf(
+    private val HUXI_BUILDING_NAME_BY_LETTER = mapOf(
         'A' to "教学主楼",
         'B' to "教学主楼",
         'C' to "教学主楼",
@@ -24,9 +22,20 @@ object CourseLocationFormatter {
         'I' to "逸夫楼"
     )
 
-    private val KNOWN_BUILDING_NAMES = BUILDING_NAME_BY_LETTER.values
-        .distinct()
-        .sortedByDescending { it.length }
+    // 金凤校区北区字母楼栋与标准楼名映射
+    private val JINFENG_BUILDING_NAME_BY_LETTER = mapOf(
+        'A' to "实验楼",
+        'B' to "第一教学楼",
+        'C' to "第二教学楼",
+        'D' to "综合楼",
+        'E' to "立行体育馆"
+    )
+
+    // 按校区归类的已知规范楼栋名
+    private val KNOWN_BUILDING_NAMES_BY_CAMPUS = mapOf(
+        CAMPUS_HUXI to HUXI_BUILDING_NAME_BY_LETTER.values.distinct().sortedByDescending { it.length },
+        CAMPUS_JINFENG to JINFENG_BUILDING_NAME_BY_LETTER.values.distinct().sortedByDescending { it.length }
+    )
 
     private val LETTER_ROOM_REGEX = Regex("""^([A-Za-z])(?:栋)?([A-Za-z]?\d+.*)$""")
 
@@ -49,7 +58,7 @@ object CourseLocationFormatter {
             }
     }
 
-    // 解析原始地点文本（仅虎溪校区做解析，其他校区保持原始文本）
+    // 解析原始地点文本（支持虎溪校区与金凤校区）
     fun parse(raw: String): ParsedLocation {
         val trimmed = raw.trim()
         if (trimmed.isBlank() || trimmed == "待定" || trimmed.contains("未安排")) {
@@ -58,13 +67,24 @@ object CourseLocationFormatter {
 
         val campusMatch = CAMPUS_PREFIX_REGEX.find(trimmed)
             ?: return ParsedLocation(detail = trimmed)
-        val campus = "${campusMatch.groupValues[1]}校区"
-        if (campus != CAMPUS_HUXI) return ParsedLocation(detail = trimmed)
+        val campus = when (campusMatch.groupValues[1]) {
+            "虎溪" -> CAMPUS_HUXI
+            "金凤" -> CAMPUS_JINFENG
+            else -> return ParsedLocation(detail = trimmed)
+        }
+        val buildingMap = when (campus) {
+            CAMPUS_HUXI -> HUXI_BUILDING_NAME_BY_LETTER
+            CAMPUS_JINFENG -> JINFENG_BUILDING_NAME_BY_LETTER
+            else -> return ParsedLocation(detail = trimmed)
+        }
 
         val remainder = trimmed.substring(campusMatch.range.last + 1).trim()
         if (remainder.isBlank()) return ParsedLocation(campus = campus)
 
-        val knownBuilding = KNOWN_BUILDING_NAMES.firstOrNull { remainder.startsWith(it) }
+        // 优先匹配已经规范化的楼栋名称
+        val knownBuilding = KNOWN_BUILDING_NAMES_BY_CAMPUS[campus]
+            .orEmpty()
+            .firstOrNull { remainder.startsWith(it) }
         if (knownBuilding != null) {
             return ParsedLocation(
                 campus = campus,
@@ -73,6 +93,7 @@ object CourseLocationFormatter {
             )
         }
 
+        // 匹配字母楼栋编号，例如 A101、B栋201
         val match = LETTER_ROOM_REGEX.find(remainder)
         if (match != null) {
             val letter = match.groupValues[1].uppercase().first()
@@ -81,7 +102,7 @@ object CourseLocationFormatter {
                 .removePrefix(letter.toString().lowercase())
             return ParsedLocation(
                 campus = campus,
-                building = BUILDING_NAME_BY_LETTER[letter].orEmpty(),
+                building = buildingMap[letter].orEmpty(),
                 room = room
             )
         }
@@ -89,16 +110,21 @@ object CourseLocationFormatter {
         return ParsedLocation(campus = campus, detail = remainder)
     }
 
-    // 规范化为“校区 楼栋 教室”文本（仅处理虎溪校区）
+    // 规范化为“校区 楼栋 教室”文本（未识别校区时保留原始文本）
     fun format(raw: String): String {
         val trimmed = raw.trim()
         val parsed = parse(trimmed)
-        if (parsed.campus != CAMPUS_HUXI) return trimmed
+        if (parsed.campus.isBlank()) return trimmed
         return parsed.displayText
     }
 
-    // 常规展示文本（虎溪校区省略前缀，其余保持原始内容）
+    // 常规展示文本（虎溪校区与金凤校区省略校区前缀，其余保持原始内容）
     fun formatDisplay(raw: String): String {
-        return format(raw).removePrefix("$CAMPUS_HUXI ").trim()
+        val formatted = format(raw)
+        return when {
+            formatted.startsWith("$CAMPUS_HUXI ") -> formatted.removePrefix("$CAMPUS_HUXI ").trim()
+            formatted.startsWith("$CAMPUS_JINFENG ") -> formatted.removePrefix("$CAMPUS_JINFENG ").trim()
+            else -> formatted
+        }
     }
 }

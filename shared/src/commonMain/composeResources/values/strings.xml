@@ -217,11 +217,9 @@
     <!-- 课程总览与详情页面 -->
     <string name="course_overview_title">课程总览</string>
     <string name="course_overview_credit_format">%1$s 学分</string>
-    <string name="course_summary_prefix">本学期课程共 </string>
-    <string name="course_summary_unit_theory"> 理论 + </string>
-    <string name="course_summary_unit_practical"> 实践</string>
-    <string name="course_summary_prefix_credits"> · 累计 </string>
-    <string name="course_summary_unit_credits"> 学分</string>
+    <string name="course_summary_label_theory">理论课</string>
+    <string name="course_summary_label_practical">实践课</string>
+    <string name="course_summary_label_credits">总学分</string>
     <string name="course_empty_data">暂无已同步的课程数据</string>
     <string name="course_label_classroom">教室</string>
     <string name="course_pending_location">待定</string>
@@ -250,6 +248,20 @@
     <string name="exam_detail_label_status">考试情况</string>
     <string name="exam_detail_label_remark">备注</string>
     <string name="exam_detail_pending_arrange">待公布</string>
+
+    <!-- 课程成绩与 GPA -->
+    <string name="grade_section_title">课程成绩</string>
+    <string name="grade_unmatched_title">其他成绩</string>
+    <string name="grade_summary_label_courses">已出成绩</string>
+    <string name="grade_summary_label_credits">有效学分</string>
+    <string name="grade_summary_label_gpa">平均绩点</string>
+    <string name="grade_score_points_format">%1$s 分</string>
+    <string name="grade_gpa_format">绩点 %1$s</string>
+    <string name="grade_label_usual">平时</string>
+    <string name="grade_label_exam">期末</string>
+    <string name="grade_label_makeup">补考</string>
+    <string name="grade_status_failed">未通过</string>
+    <string name="grade_empty_value">--</string>
 
     <!-- 小组件 -->
     <string name="widget_schedule_name">课程表</string>

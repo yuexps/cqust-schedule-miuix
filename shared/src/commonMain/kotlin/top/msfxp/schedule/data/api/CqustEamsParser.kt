@@ -33,6 +33,7 @@ data class EamsFetchResult(
     val profile: StudentProfile = StudentProfile(),
     val semesters: List<Semester> = emptyList(),
     val courses: List<RawEamsCourse> = emptyList(),
+    val projectIds: List<String> = listOf("1"),
     val statusCode: Int? = null,
     val isTimeout: Boolean = false,
     val isNetworkError: Boolean = false
@@ -42,14 +43,19 @@ data class EamsFetchResult(
 private data class CourseTableEntryInfo(
     val tagId: String,
     val defaultSemesterId: String,
-    val scheduleIds: String
+    val scheduleIds: String,
+    val primaryProjectId: String = "1",
+    val projectIds: List<String> = listOf("1")
 )
 
 // 单源教务系统解析器
 object CqustEamsParser {
     private const val JWNEW_HOST = "jwnew.cqust.edu.cn"
+    private const val DEFAULT_PROJECT_ID = "1"
+    private val BG_GO_EAMS_REGEX = Regex("""bg\.Go\(\s*['"](/eams/[^'"]+)['"]""")
+    private val PROJECT_ID_REGEX = Regex("""projectId=(\d+)""")
 
-    // 抓取并解析教务系统课表数据
+    // 抓取并解析教务系统课表数据（自动兼容并合并主修/微专业等多培养项目）
     suspend fun fetchAndParse(
         session: CqustWebVpnSession,
         studentId: String,
@@ -59,7 +65,7 @@ object CqustEamsParser {
         return try {
             val baseUrl = session.eamsBaseUrl ?: CqustVpnCrypto.buildVpnUrl("http", JWNEW_HOST, "/eams")
 
-            // 1. 并发获取学生档案与课表入口信息
+            // 1. 并发获取学生档案与课表入口信息（均自动穿透多项目异步壳页）
             onProgress?.invoke("正在获取学生档案与学期日历")
             val (profile, entryInfo) = coroutineScope {
                 val profileDeferred = async { fetchStudentProfile(session, baseUrl, studentId) }
@@ -85,45 +91,68 @@ object CqustEamsParser {
             val detectedSemesterId = targetSemesterId?.ifBlank { null }
                 ?: dynamicSemId.ifBlank { semesterList.find { it.isCurrent }?.id ?: semesterList.firstOrNull()?.id.orEmpty() }
 
-            // 3. 并发下载课表正文与培养计划
+            // 3. 获取主修项目课表与培养计划
             onProgress?.invoke("正在获取并解析课表正文")
-            val (tableHtml, planMap) = coroutineScope {
+            val (primaryTableHtml, primaryPlanMap) = coroutineScope {
                 val tableDeferred = async {
-                    val tableBody = "ignoreHead=1&setting.kind=std&startWeek=1&project.id=1&semester.id=$detectedSemesterId&ids=${entryInfo.scheduleIds}"
-                    session.post(
-                        url = "$baseUrl/courseTableForStd!courseTable.action",
-                        body = tableBody,
-                        referer = "$baseUrl/courseTableForStd.action"
-                    ).bodyAsText()
+                    fetchProjectCourseTableHtml(
+                        session = session,
+                        baseUrl = baseUrl,
+                        projectId = entryInfo.primaryProjectId,
+                        semesterId = detectedSemesterId,
+                        scheduleIds = entryInfo.scheduleIds
+                    )
                 }
                 val planDeferred = async {
-                    fetchTeachingPlan(session, baseUrl, detectedSemesterId)
+                    fetchTeachingPlan(session, baseUrl, detectedSemesterId, entryInfo.primaryProjectId)
                 }
                 tableDeferred.await() to planDeferred.await()
             }
 
-            if (!tableHtml.contains("TaskActivity") && !tableHtml.contains("未安排时间任务列表")) {
-                if (tableHtml.isBlank() || tableHtml.contains("loginForm") || tableHtml.contains("cqustadminweb=1")) {
-                    return EamsFetchResult(
-                        success = false,
-                        errorMessage = "教务会话已失效或课表页面不可用",
-                        isNetworkError = false
-                    )
-                }
+            if (isSessionExpiredHtml(primaryTableHtml)) {
                 return EamsFetchResult(
-                    success = true,
-                    studentId = studentId,
-                    semesterId = detectedSemesterId,
-                    profile = profile,
-                    semesters = semesterList,
-                    courses = emptyList()
+                    success = false,
+                    errorMessage = "教务会话已失效或课表页面不可用",
+                    isNetworkError = false
                 )
             }
 
-            // 4. 解析课表正文及未安排时间任务列表并合并培养方案属性
-            val parsedCourses = parseCourseTableHtml(tableHtml)
-            val finalCourses = parsedCourses.map { c ->
-                val info = planMap[c.courseCode]
+            val mergedCourses = mutableListOf<RawEamsCourse>()
+            val mergedPlanMap = primaryPlanMap.toMutableMap()
+            if (hasCourseTablePayload(primaryTableHtml)) {
+                mergedCourses.addAll(parseCourseTableHtml(primaryTableHtml))
+            }
+
+            // 4. 顺序切换并合并微专业等其余培养项目的课表与培养计划
+            val extraProjects = entryInfo.projectIds.filter { it != entryInfo.primaryProjectId }
+            if (extraProjects.isNotEmpty()) {
+                try {
+                    for (projectId in extraProjects) {
+                        val extraData = fetchExtraProjectData(
+                            session = session,
+                            baseUrl = baseUrl,
+                            projectId = projectId,
+                            semesterId = detectedSemesterId,
+                            fallbackScheduleIds = entryInfo.scheduleIds
+                        )
+                        mergedCourses.addAll(extraData.first)
+                        extraData.second.forEach { (code, info) ->
+                            if (!mergedPlanMap.containsKey(code)) {
+                                mergedPlanMap[code] = info
+                            }
+                        }
+                    }
+                } finally {
+                    // 切回主修项目，避免污染后续教务会话上下文
+                    runCatching {
+                        session.getFollowingRedirects("$baseUrl/courseTableForStd!index.action?projectId=${entryInfo.primaryProjectId}")
+                    }
+                }
+            }
+
+            // 5. 去重并回填培养方案属性
+            val finalCourses = deduplicateCourses(mergedCourses).map { c ->
+                val info = mergedPlanMap[c.courseCode]
                 if (info != null) {
                     c.copy(
                         category = info.category.ifBlank { c.category },
@@ -141,7 +170,8 @@ object CqustEamsParser {
                 semesterId = detectedSemesterId,
                 profile = profile,
                 semesters = semesterList,
-                courses = finalCourses
+                courses = finalCourses,
+                projectIds = entryInfo.projectIds
             )
         } catch (e: IllegalStateException) {
             EamsFetchResult(
@@ -158,6 +188,106 @@ object CqustEamsParser {
         }
     }
 
+    // 拉取单个附加培养项目（如微专业）的课表与培养计划
+    private suspend fun fetchExtraProjectData(
+        session: CqustWebVpnSession,
+        baseUrl: String,
+        projectId: String,
+        semesterId: String,
+        fallbackScheduleIds: String
+    ): Pair<List<RawEamsCourse>, Map<String, TeachingPlanInfo>> {
+        return try {
+            val (_, indexResp) = session.getFollowingRedirects("$baseUrl/courseTableForStd!index.action?projectId=$projectId")
+            val indexHtml = indexResp.bodyAsText()
+            val innerPath = extractBgGoRelativePath(indexHtml)
+                ?: "/courseTableForStd!innerIndex.action?projectId=$projectId"
+            val (_, innerResp) = session.getFollowingRedirects("$baseUrl$innerPath")
+            val innerHtml = innerResp.bodyAsText()
+            val scheduleIds = extractScheduleIds(innerHtml).ifBlank { fallbackScheduleIds }
+            if (scheduleIds.isBlank()) return emptyList<RawEamsCourse>() to emptyMap()
+
+            val tableHtml = fetchProjectCourseTableHtml(session, baseUrl, projectId, semesterId, scheduleIds)
+            val planMap = fetchTeachingPlan(session, baseUrl, semesterId, projectId)
+            val courses = if (hasCourseTablePayload(tableHtml)) parseCourseTableHtml(tableHtml) else emptyList()
+            courses to planMap
+        } catch (_: Exception) {
+            emptyList<RawEamsCourse>() to emptyMap()
+        }
+    }
+
+    // 拉取指定项目的课表 HTML
+    private suspend fun fetchProjectCourseTableHtml(
+        session: CqustWebVpnSession,
+        baseUrl: String,
+        projectId: String,
+        semesterId: String,
+        scheduleIds: String
+    ): String {
+        val tableBody = "ignoreHead=1&setting.kind=std&startWeek=1&project.id=$projectId&semester.id=$semesterId&ids=$scheduleIds"
+        return session.post(
+            url = "$baseUrl/courseTableForStd!courseTable.action",
+            body = tableBody,
+            referer = "$baseUrl/courseTableForStd.action"
+        ).bodyAsText()
+    }
+
+    // 解析入口页，若为多项目异步壳页则自动跟进 innerIndex
+    internal suspend fun resolveInnerPage(
+        session: CqustWebVpnSession,
+        baseUrl: String,
+        entryRelativePath: String
+    ): Pair<String, List<String>> {
+        val (_, entryResp) = session.getFollowingRedirects("$baseUrl$entryRelativePath")
+        val entryHtml = entryResp.bodyAsText()
+        val projectIds = extractProjectIds(entryHtml)
+        val innerPath = extractBgGoRelativePath(entryHtml) ?: return entryHtml to projectIds
+        val (_, innerResp) = session.getFollowingRedirects("$baseUrl$innerPath")
+        return innerResp.bodyAsText() to projectIds
+    }
+
+    // 提取页面中 bg.Go 指向的 /eams/ 相对路径
+    internal fun extractBgGoRelativePath(html: String): String? {
+        val rawPath = BG_GO_EAMS_REGEX.find(html)?.groupValues?.get(1) ?: return null
+        return rawPath.removePrefix("/eams")
+    }
+
+    // 提取多项目壳页中的全部培养项目 ID（默认主修项目排首位）
+    internal fun extractProjectIds(html: String): List<String> {
+        val ids = linkedSetOf<String>()
+        val bgPath = BG_GO_EAMS_REGEX.find(html)?.groupValues?.get(1)
+        if (bgPath != null) {
+            PROJECT_ID_REGEX.find(bgPath)?.groupValues?.get(1)?.let { ids.add(it) }
+        }
+        val navMatch = Regex("""<div[^>]*class=["'][^"']*navmenu[^"']*["'][^>]*>([\s\S]*?)</div>""", RegexOption.IGNORE_CASE)
+            .find(html)
+        if (navMatch != null) {
+            PROJECT_ID_REGEX.findAll(navMatch.groupValues[1]).forEach { ids.add(it.groupValues[1]) }
+        }
+        if (ids.isEmpty()) ids.add(DEFAULT_PROJECT_ID)
+        return ids.toList()
+    }
+
+    // 判断响应是否包含课表正文
+    private fun hasCourseTablePayload(html: String): Boolean =
+        html.contains("TaskActivity") || html.contains("未安排时间任务列表")
+
+    // 判断响应是否为教务会话失效页
+    private fun isSessionExpiredHtml(html: String): Boolean {
+        if (html.isBlank()) return true
+        return !hasCourseTablePayload(html) && (
+            html.contains("loginForm") ||
+                html.contains("cqustadminweb=1") ||
+                html.contains("authserver/login")
+            )
+    }
+
+    // 合并多项目课程时按完整排课签名去重
+    private fun deduplicateCourses(courses: List<RawEamsCourse>): List<RawEamsCourse> {
+        return courses.distinctBy {
+            "${it.courseCode}|${it.name}|${it.day}|${it.startSection}|${it.endSection}|${it.position}|${it.teacher}|${it.weeks.joinToString(",")}"
+        }
+    }
+
     // 提取学生个人信息
     private suspend fun fetchStudentProfile(
         session: CqustWebVpnSession,
@@ -165,8 +295,7 @@ object CqustEamsParser {
         studentId: String
     ): StudentProfile {
         return try {
-            val (_, resp) = session.getFollowingRedirects("$baseUrl/stdDetail.action")
-            val html = resp.bodyAsText()
+            val (html, _) = resolveInnerPage(session, baseUrl, "/stdDetail.action")
             fun extractField(fieldName: String): String {
                 val regex = Regex("""$fieldName\s*：\s*</td>\s*<td[^>]*>\s*([^<]+)""")
                 return regex.find(html)?.groupValues?.get(1)?.trim().orEmpty()
@@ -183,14 +312,14 @@ object CqustEamsParser {
         }
     }
 
-    // 一次性提取课表入口配置与排课标识
+    // 一次性提取课表入口配置、排课标识与全部培养项目列表
     private suspend fun fetchCourseTableEntry(
         session: CqustWebVpnSession,
         baseUrl: String
     ): CourseTableEntryInfo {
         return try {
-            val (_, pageResp) = session.getFollowingRedirects("$baseUrl/courseTableForStd.action")
-            val pageHtml = pageResp.bodyAsText()
+            val (pageHtml, projectIds) = resolveInnerPage(session, baseUrl, "/courseTableForStd.action")
+            val primaryProjectId = projectIds.firstOrNull() ?: DEFAULT_PROJECT_ID
 
             val tagIdMatch = Regex("""id=["'](semesterBar\d+Semester)["']""").find(pageHtml)
             val tagId = tagIdMatch?.groupValues?.get(1) ?: "semesterBar"
@@ -201,14 +330,12 @@ object CqustEamsParser {
                 ?: Regex("""value=["'](\d+)["'][^>]*name=["']semester\.id["']""").find(pageHtml)?.groupValues?.get(1)
                 .orEmpty()
 
-            val idsMatch = Regex("""addInput\(form,\s*["']ids["'],\s*["'](\d+)["']\)""").find(pageHtml)
-                ?: Regex("""name=["']ids["'][^>]*value=["'](\d+)["']""").find(pageHtml)
-            val scheduleIds = idsMatch?.groupValues?.get(1).orEmpty()
-
             CourseTableEntryInfo(
                 tagId = tagId,
                 defaultSemesterId = pageSemId,
-                scheduleIds = scheduleIds
+                scheduleIds = extractScheduleIds(pageHtml),
+                primaryProjectId = primaryProjectId,
+                projectIds = projectIds
             )
         } catch (_: Exception) {
             CourseTableEntryInfo(
@@ -217,6 +344,13 @@ object CqustEamsParser {
                 scheduleIds = ""
             )
         }
+    }
+
+    // 从课表入口页提取排课标识 ids
+    internal fun extractScheduleIds(pageHtml: String): String {
+        val idsMatch = Regex("""addInput\(form,\s*["']ids["'],\s*["'](\d+)["']\)""").find(pageHtml)
+            ?: Regex("""name=["']ids["'][^>]*value=["'](\d+)["']""").find(pageHtml)
+        return idsMatch?.groupValues?.get(1).orEmpty()
     }
 
     // 提取学期日历
@@ -285,11 +419,12 @@ object CqustEamsParser {
     private suspend fun fetchTeachingPlan(
         session: CqustWebVpnSession,
         baseUrl: String,
-        semesterId: String
+        semesterId: String,
+        projectId: String = DEFAULT_PROJECT_ID
     ): Map<String, TeachingPlanInfo> {
         val map = mutableMapOf<String, TeachingPlanInfo>()
         return try {
-            val body = "setting.forSemester=1&semester.id=$semesterId"
+            val body = "setting.forSemester=1&semester.id=$semesterId&project.id=$projectId"
             val resp = session.post("$baseUrl/teachingPlanSearchForStu!courseTable.action", body = body)
             val html = resp.bodyAsText()
             val trRegex = Regex("""<tr[^>]*>([\s\S]*?)</tr>""", RegexOption.IGNORE_CASE)

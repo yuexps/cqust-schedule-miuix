@@ -52,6 +52,7 @@ import platform.Foundation.NSDateComponents
 import platform.darwin.NSObject
 import platform.posix.memcpy
 import top.msfxp.schedule.data.api.AppRelease
+import top.msfxp.schedule.data.db.MIGRATION_3_4
 import top.msfxp.schedule.data.db.ScheduleDatabase
 import top.msfxp.schedule.data.model.AutoControlMode
 import top.msfxp.schedule.data.model.SemesterDateHelper
@@ -92,6 +93,7 @@ fun createIosScheduleDatabase(): ScheduleDatabase {
     return Room.databaseBuilder<ScheduleDatabase>(name = dbFilePath)
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
+        .addMigrations(MIGRATION_3_4)
         .fallbackToDestructiveMigration(dropAllTables = true)
         .build()
 }

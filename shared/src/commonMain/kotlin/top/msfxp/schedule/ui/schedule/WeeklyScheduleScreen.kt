@@ -10,7 +10,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,30 +64,11 @@ fun WeeklyScheduleScreen(
         today.previousOrSameMonday()
     }
 
-    // 周次分页状态
-    val initialPage = remember(uiState.currentWeekNumber, uiState.totalWeeks) {
-        (uiState.currentWeekNumber - 1).coerceIn(0, uiState.totalWeeks - 1)
+    // 待首帧数据就绪后再挂载课表与分页器，并按学期 ID 重建 PagerState 直接落在目标周次
+    if (!uiState.isReady) {
+        Scaffold(modifier = Modifier.fillMaxSize()) { }
+        return
     }
-    val pagerState = rememberPagerState(
-        initialPage = initialPage,
-        pageCount = { uiState.totalWeeks }
-    )
-
-    // 自动定位至当前周次
-    var hasAutoScrolledToCurrentWeek by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(uiState.isReady, uiState.currentWeekNumber) {
-        if (uiState.isReady && !hasAutoScrolledToCurrentWeek) {
-            val targetPage = (uiState.currentWeekNumber - 1).coerceIn(0, uiState.totalWeeks - 1)
-            if (pagerState.currentPage != targetPage) {
-                pagerState.scrollToPage(targetPage)
-            }
-            hasAutoScrolledToCurrentWeek = true
-        }
-    }
-
-    // 当前浏览周次与星期字符串
-    val currentBrowsingWeek = pagerState.currentPage + 1
-    val isCurrentWeekBrowsing = currentBrowsingWeek == uiState.currentWeekNumber
 
     val dayOfWeekChinese = mapOf(
         DayOfWeek.MONDAY to stringResource(Res.string.day_monday),
@@ -117,6 +97,17 @@ fun WeeklyScheduleScreen(
     var showWeekSelector by remember { mutableStateOf(false) }
     var selectedCell by remember { mutableStateOf<ScheduleGridCell?>(null) }
     val adjustmentsList by viewModel.adjustmentsListFlow.collectAsState()
+
+    key(uiState.currentSemesterId) {
+        val initialPage = (uiState.currentWeekNumber - 1).coerceIn(0, uiState.totalWeeks - 1)
+        val pagerState = rememberPagerState(
+            initialPage = initialPage,
+            pageCount = { uiState.totalWeeks }
+        )
+
+        // 当前浏览周次
+        val currentBrowsingWeek = pagerState.currentPage + 1
+        val isCurrentWeekBrowsing = currentBrowsingWeek == uiState.currentWeekNumber
 
     Scaffold(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
@@ -366,6 +357,7 @@ fun WeeklyScheduleScreen(
             },
             onDismissRequest = { selectedCell = null }
         )
+    }
     }
 
     // 发现新版本主动弹窗 (24小时静默检查发现新版本时触发)

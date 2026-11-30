@@ -30,29 +30,104 @@ object CqustExamParser {
     private val BREAK_REGEX = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
     private val TAG_REGEX = Regex("""<[^>]+>""")
 
-    // 抓取并解析当前学期考试安排
-    suspend fun fetchAndParse(session: CqustWebVpnSession): ExamFetchResult {
+    // 抓取并解析指定学期及全部培养项目的考试安排
+    suspend fun fetchAndParse(
+        session: CqustWebVpnSession,
+        semesterId: String? = null,
+        projectIds: List<String> = listOf("1")
+    ): ExamFetchResult {
         val baseUrl = session.eamsBaseUrl ?: CqustVpnCrypto.buildVpnUrl("http", JWNEW_HOST, "/eams")
-        return try {
-            val referer = "$baseUrl$EXAM_PATH"
-            val url = "$baseUrl$EXAM_PATH?vpn-12-o1-$JWNEW_HOST&_=${currentEpochMillis()}"
-            val html = session.get(
-                url = url,
-                referer = referer,
-                isAjax = true,
-                headers = mapOf("Accept" to "text/html, */*; q=0.01")
-            ).bodyAsText()
+        val targetProjects = projectIds.filter { it.isNotBlank() }.distinct().ifEmpty { listOf("1") }
+        val primaryProjectId = targetProjects.first()
 
-            if (isSessionExpired(html)) {
-                return ExamFetchResult(success = false, errorMessage = "教务会话已失效", isSessionExpired = true)
+        return try {
+            val allItems = mutableListOf<RawExamItem>()
+            var hasSwitchedProject = false
+            var lastError: String? = null
+            var anySucceeded = false
+
+            try {
+                for (projectId in targetProjects) {
+                    if (targetProjects.size > 1) {
+                        session.getFollowingRedirects("$baseUrl/stdExamTable!index.action?projectId=$projectId")
+                        session.getFollowingRedirects("$baseUrl/stdExamTable!innerIndex.action?projectId=$projectId")
+                        hasSwitchedProject = true
+                    }
+                    val html = fetchExamTableHtml(session, baseUrl, semesterId)
+                    if (isSessionExpired(html)) {
+                        return ExamFetchResult(success = false, errorMessage = "教务会话已失效", isSessionExpired = true)
+                    }
+                    if (isEmptyExamPage(html)) {
+                        anySucceeded = true
+                        continue
+                    }
+                    if (!html.contains("formTable", ignoreCase = true)) {
+                        lastError = "考试页面结构异常"
+                        continue
+                    }
+                    anySucceeded = true
+                    allItems.addAll(parseExamHtml(html))
+                }
+            } finally {
+                if (hasSwitchedProject && targetProjects.last() != primaryProjectId) {
+                    runCatching {
+                        session.getFollowingRedirects("$baseUrl/stdExamTable!index.action?projectId=$primaryProjectId")
+                    }
+                }
             }
-            if (!html.contains("formTable", ignoreCase = true)) {
-                return ExamFetchResult(success = false, errorMessage = "考试页面结构异常")
+
+            if (!anySucceeded && lastError != null) {
+                return ExamFetchResult(success = false, errorMessage = lastError)
             }
-            ExamFetchResult(success = true, items = parseExamHtml(html))
+            ExamFetchResult(success = true, items = sortAndDeduplicate(allItems))
         } catch (e: Exception) {
             ExamFetchResult(success = false, errorMessage = "考试信息获取异常: ${e.message}")
         }
+    }
+
+    // 拉取单个项目指定学期的考试表 HTML
+    private suspend fun fetchExamTableHtml(
+        session: CqustWebVpnSession,
+        baseUrl: String,
+        semesterId: String?
+    ): String {
+        val referer = "$baseUrl$EXAM_PATH"
+        val semesterQuery = semesterId?.takeIf { it.isNotBlank() }?.let { "&semester.id=$it" }.orEmpty()
+        val url = "$baseUrl$EXAM_PATH?vpn-12-o1-$JWNEW_HOST$semesterQuery&_=${currentEpochMillis()}"
+        return session.get(
+            url = url,
+            referer = referer,
+            isAjax = true,
+            headers = mapOf("Accept" to "text/html, */*; q=0.01")
+        ).bodyAsText()
+    }
+
+    // 判断响应是否为无应考记录空态页
+    internal fun isEmptyExamPage(html: String): Boolean {
+        if (html.contains("formTable", ignoreCase = true)) return false
+        return html.contains("没有应考记录") || html.contains("没有考试") || html.contains("暂无考试")
+    }
+
+    // 按稳定键去重并按标考优先、日期时间升序排序
+    private fun sortAndDeduplicate(items: List<RawExamItem>): List<RawExamItem> {
+        return items
+            .distinctBy { item ->
+                val baseCode = item.courseCode.substringBefore('.').trim()
+                if (item.isScheduled) {
+                    "${item.examType}|$baseCode|${item.examDate}|${item.startTime}"
+                } else {
+                    "${item.examType}|$baseCode|${item.remark}"
+                }
+            }
+            .sortedWith(
+                compareBy(
+                    { if (it.isScheduled) 0 else 1 },
+                    { it.examDate.orEmpty() },
+                    { it.startTime.orEmpty() },
+                    { it.examType },
+                    { it.sequence }
+                )
+            )
     }
 
     // 按“工具栏 + 表格”多段解析考试 HTML（如期末考试、已完成考试等独立批次）

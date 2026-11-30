@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import top.msfxp.schedule.data.model.*
 import top.msfxp.schedule.data.repository.ExamRepository
+import top.msfxp.schedule.data.repository.GradeRepository
 import top.msfxp.schedule.data.repository.ScheduleRepository
 import top.msfxp.schedule.data.repository.SettingsRepository
 
@@ -25,11 +26,13 @@ data class CourseGroupItem(
     val practicalSlots: List<CompressedCourseSlot> = emptyList(),
     val isPracticalOnly: Boolean = false,
     val projectCount: Int = 0,
-    val exams: List<ExamRecord> = emptyList()
+    val exams: List<ExamRecord> = emptyList(),
+    val grade: CourseGradeRecord? = null
 ) {
     val hasTheory: Boolean get() = theorySlots.isNotEmpty()
     val hasPractical: Boolean get() = practicalSlots.isNotEmpty()
     val hasExam: Boolean get() = exams.isNotEmpty()
+    val hasGrade: Boolean get() = grade != null
     val primaryTeacher: String get() = theoryTeacher.ifBlank { practicalTeacher }
 }
 
@@ -37,6 +40,8 @@ data class CourseGroupItem(
 data class CourseOverviewUiState(
     val courses: List<CourseGroupItem> = emptyList(),
     val unmatchedExams: List<ExamRecord> = emptyList(),
+    val unmatchedGrades: List<CourseGradeRecord> = emptyList(),
+    val gradeSummary: SemesterGpaSummary? = null,
     val theoryCount: Int = 0,
     val practicalCount: Int = 0,
     val totalCredits: Double = 0.0,
@@ -47,17 +52,23 @@ data class CourseOverviewUiState(
 class CourseOverviewViewModel(
     scheduleRepository: ScheduleRepository,
     settingsRepository: SettingsRepository,
-    examRepository: ExamRepository
+    examRepository: ExamRepository,
+    gradeRepository: GradeRepository
 ) : ViewModel() {
 
-    // 响应式聚合课程概览状态
+    // 响应式聚合课程、考试与成绩概览状态
     val uiState: StateFlow<CourseOverviewUiState> = combine(
         scheduleRepository.allCoursesFlow,
         settingsRepository.appSettingsFlow,
-        examRepository.currentSemesterExamsFlow
-    ) { allCourses, settings, exams ->
+        examRepository.currentSemesterExamsFlow,
+        gradeRepository.currentSemesterGradesFlow
+    ) { allCourses, settings, exams, grades ->
         val palette = parseCoursePaletteJson(settings.customCourseColorsJson)
         val examsByCourseId = exams.filter { !it.courseId.isNullOrBlank() }.groupBy { it.courseId }
+        val gradeByCourseId = grades
+            .filter { !it.courseId.isNullOrBlank() }
+            .associateBy { it.courseId }
+
         val groups = allCourses.map { relation ->
             val course = relation.course
             val theoryEvents = relation.events.filter { !it.isPractical }
@@ -99,7 +110,8 @@ class CourseOverviewViewModel(
                 practicalSlots = practicalSlots,
                 isPracticalOnly = theoryEvents.isEmpty() && practicalEvents.isNotEmpty(),
                 projectCount = projectCount,
-                exams = examsByCourseId[course.id].orEmpty().distinctBy { it.id }
+                exams = examsByCourseId[course.id].orEmpty().distinctBy { it.id },
+                grade = gradeByCourseId[course.id]
             )
         }.sortedBy { it.name }
 
@@ -107,6 +119,8 @@ class CourseOverviewViewModel(
         CourseOverviewUiState(
             courses = groups,
             unmatchedExams = exams.filter { it.courseId.isNullOrBlank() || it.courseId !in courseIds },
+            unmatchedGrades = grades.filter { it.courseId.isNullOrBlank() || it.courseId !in courseIds },
+            gradeSummary = calculateSemesterGpa(grades),
             theoryCount = groups.count { it.hasTheory },
             practicalCount = groups.count { it.hasPractical },
             totalCredits = groups.sumOf { it.credit.toDoubleOrNull() ?: 0.0 },

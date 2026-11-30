@@ -36,7 +36,6 @@ interface PlatformExternalHandler {
 // 跨平台外部交互与地图导航门面
 object PlatformExternalActions : PlatformExternalHandler {
     private const val SCHOOL_NAME = "重庆科技大学"
-    private const val CAMPUS_HUXI = CourseLocationFormatter.CAMPUS_HUXI
 
     var delegate: PlatformExternalHandler = NoOpPlatformExternalHandler
 
@@ -46,14 +45,14 @@ object PlatformExternalActions : PlatformExternalHandler {
         return trimmed.isNotBlank() && trimmed != "待定" && !trimmed.contains("未安排")
     }
 
-    // 构造步行导航目的地：仅虎溪校区解析楼栋，其余保持原始文本
+    // 构造步行导航目的地（已识别校区解析标准楼栋，其余保持原始文本）
     fun buildWalkingDestination(position: String): String? {
         if (!canNavigate(position)) return null
         val trimmed = position.trim()
         if (trimmed.contains(SCHOOL_NAME)) return trimmed
 
         val parsed = CourseLocationFormatter.parse(trimmed)
-        if (parsed.campus != CAMPUS_HUXI) {
+        if (parsed.campus.isBlank()) {
             return "$SCHOOL_NAME $trimmed"
         }
 

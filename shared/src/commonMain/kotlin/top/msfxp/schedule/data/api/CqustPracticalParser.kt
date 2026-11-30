@@ -81,13 +81,13 @@ object CqustPracticalParser {
                 ?: return PracticalFetchResult(success = false, errorMessage = "未能提取实践系统跳转票据")
 
             val step2Path = jsLocationMatch.groupValues[1]
-            val step2Url = session.resolveUrl(actualSsoUrl, step2Path)
+            val step2Url = resolveSjjxUrl(session, actualBase, actualSsoUrl, step2Path)
             val (step2ActualUrl, step2Resp) = session.getFollowingRedirects(step2Url, referer = actualSsoUrl)
 
             val step2Html = step2Resp.bodyAsText()
             val step3Match = Regex("""(?:self|window)\.location\s*=\s*['"]([^'"]+)['"]""").find(step2Html)
             val finalLoginUrl = if (step3Match != null && !step3Match.groupValues[1].contains("skin=")) {
-                session.resolveUrl(step2ActualUrl, step3Match.groupValues[1])
+                resolveSjjxUrl(session, actualBase, step2ActualUrl, step3Match.groupValues[1])
             } else {
                 "$actualBase/StuExpbook/login.jsp"
             }
@@ -140,8 +140,8 @@ object CqustPracticalParser {
                 }
             }
 
-            // 5. 解析实践数据行
-            val finalCodeMap = courseCodeMap.ifEmpty { extractCourseCodeMap(firstPageHtml) }
+            // 5. 解析实践数据行（优先使用目标学期响应中的课程代码字典，避免切学期时误用当前学期字典）
+            val finalCodeMap = extractCourseCodeMap(firstPageHtml).ifEmpty { courseCodeMap }
             val items = parseRowsToItems(rawRows, finalCodeMap)
             PracticalFetchResult(
                 success = true,
@@ -151,6 +151,22 @@ object CqustPracticalParser {
         } catch (e: Exception) {
             PracticalFetchResult(success = false, errorMessage = "实践课表获取异常: ${e.message}")
         }
+    }
+
+    // 兼容 WebVPN 路径前缀的实践系统相对地址解析
+    private fun resolveSjjxUrl(
+        session: CqustWebVpnSession,
+        actualBase: String,
+        currentUrl: String,
+        targetPath: String
+    ): String {
+        if (targetPath.startsWith("http://") || targetPath.startsWith("https://")) {
+            return targetPath
+        }
+        if (targetPath.startsWith("/") && !targetPath.startsWith("/http/") && !targetPath.startsWith("/https/")) {
+            return "$actualBase$targetPath"
+        }
+        return session.resolveUrl(currentUrl, targetPath)
     }
 
     // 从页面提取实践学期列表与当前选中学期

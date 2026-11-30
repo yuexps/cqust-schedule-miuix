@@ -20,7 +20,6 @@ enum class MapAppType(
 object MapNavigationHelper {
 
     private const val SCHOOL_NAME = "重庆科技大学"
-    private const val CAMPUS_HUXI = CourseLocationFormatter.CAMPUS_HUXI
 
     // 判断地点是否可导航
     private fun canNavigate(position: String): Boolean {
@@ -28,7 +27,7 @@ object MapNavigationHelper {
         return trimmed.isNotBlank() && trimmed != "待定" && !trimmed.contains("未安排")
     }
 
-    // 构造步行导航目的地：仅虎溪校区解析楼栋，其余保持原始文本
+    // 构造步行导航目的地（已识别校区解析标准楼栋，其余保持原始文本）
     fun buildWalkingDestination(position: String): String? {
         if (!canNavigate(position)) return null
 
@@ -38,7 +37,7 @@ object MapNavigationHelper {
         }
 
         val parsed = CourseLocationFormatter.parse(trimmed)
-        if (parsed.campus != CAMPUS_HUXI) {
+        if (parsed.campus.isBlank()) {
             return "$SCHOOL_NAME $trimmed"
         }
 

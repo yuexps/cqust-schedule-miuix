@@ -10,7 +10,7 @@ on:
       build_android:
         description: '构建 Android APK (arm64-v8a)'
         type: boolean
-        default: false
+        default: true
 
 jobs:
   build-android:
