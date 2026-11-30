@@ -371,17 +371,31 @@ jobs:
             exit 0
           fi
 
+          # 确保目标分支已同步到 Gitee，避免创建 Release 时因分支缺失返回 400
+          echo "Syncing branch '${TARGET_COMMITISH}' to Gitee before creating release..."
+          if ! git push --force "https://yuexps:${GITEE_TOKEN}@gitee.com/yuexps/cqust-schedule-miuix.git" "HEAD:refs/heads/${TARGET_COMMITISH}"; then
+            echo "Warning: Direct push of branch '${TARGET_COMMITISH}' failed, checking Gitee default branch..."
+            DEFAULT_BRANCH=$(curl -sS "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix?access_token=${GITEE_TOKEN}" | jq -r '.default_branch // "main"')
+            TARGET_COMMITISH="$DEFAULT_BRANCH"
+            echo "Fallback target_commitish to '${TARGET_COMMITISH}'"
+          fi
+
           echo "Checking existing Gitee Release for ${TAG_NAME}..."
-          EXISTING_RELEASE=$(curl -s "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/tags/${TAG_NAME}?access_token=${GITEE_TOKEN}")
+          EXISTING_RELEASE=$(curl -sS "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/tags/${TAG_NAME}?access_token=${GITEE_TOKEN}")
           EXISTING_ID=$(echo "$EXISTING_RELEASE" | jq -r '.id // empty' 2>/dev/null || true)
 
           if [ -n "$EXISTING_ID" ]; then
             echo "Found existing Gitee Release (ID: $EXISTING_ID), deleting it to overwrite..."
-            curl -sS --fail-with-body -X DELETE "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/${EXISTING_ID}?access_token=${GITEE_TOKEN}"
+            DEL_CODE=$(curl -sS -o gitee_del.json -w "%{http_code}" -X DELETE "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/${EXISTING_ID}?access_token=${GITEE_TOKEN}")
+            if [ "$DEL_CODE" -lt 200 ] || [ "$DEL_CODE" -ge 300 ]; then
+              echo "Error: Failed to delete existing Gitee release (HTTP $DEL_CODE):"
+              cat gitee_del.json
+              exit 1
+            fi
             sleep 1
           fi
 
-          echo "Creating new Gitee Release for ${TAG_NAME}..."
+          echo "Creating new Gitee Release for ${TAG_NAME} (target_commitish=${TARGET_COMMITISH})..."
           CREATE_PAYLOAD=$(jq -n \
             --arg access_token "$GITEE_TOKEN" \
             --arg tag_name "$TAG_NAME" \
@@ -390,20 +404,32 @@ jobs:
             --arg target_commitish "$TARGET_COMMITISH" \
             '{access_token: $access_token, tag_name: $tag_name, name: $name, body: $body, prerelease: false, target_commitish: $target_commitish}')
 
-          CREATE_RESP=$(curl -sS --fail-with-body -X POST "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases" \
+          CREATE_CODE=$(curl -sS -o gitee_create.json -w "%{http_code}" -X POST "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases" \
             -H "Content-Type: application/json" \
             -d "$CREATE_PAYLOAD")
 
-          RELEASE_ID=$(echo "$CREATE_RESP" | jq -r '.id // empty' 2>/dev/null || true)
+          if [ "$CREATE_CODE" -lt 200 ] || [ "$CREATE_CODE" -ge 300 ]; then
+            echo "Error: Failed to create Gitee release (HTTP $CREATE_CODE):"
+            cat gitee_create.json
+            exit 1
+          fi
+
+          RELEASE_ID=$(jq -r '.id // empty' gitee_create.json 2>/dev/null || true)
           if [ -z "$RELEASE_ID" ]; then
-            echo "Error: Failed to create Gitee release: $CREATE_RESP"
+            echo "Error: Missing release ID in Gitee response:"
+            cat gitee_create.json
             exit 1
           fi
 
           for ASSET_FILE in release_assets/*; do
             echo "Uploading $(basename "$ASSET_FILE") to Gitee Release (ID: $RELEASE_ID)..."
-            UPLOAD_RESP=$(curl -sS --fail-with-body -X POST "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/${RELEASE_ID}/attach_files" \
+            UPLOAD_CODE=$(curl -sS -o gitee_upload.json -w "%{http_code}" -X POST "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/${RELEASE_ID}/attach_files" \
               -F "access_token=${GITEE_TOKEN}" \
               -F "file=@${ASSET_FILE}")
-            echo "Uploaded $(basename "$ASSET_FILE"): $UPLOAD_RESP"
+            if [ "$UPLOAD_CODE" -lt 200 ] || [ "$UPLOAD_CODE" -ge 300 ]; then
+              echo "Error: Failed to upload $(basename "$ASSET_FILE") (HTTP $UPLOAD_CODE):"
+              cat gitee_upload.json
+              exit 1
+            fi
+            echo "Uploaded $(basename "$ASSET_FILE") (HTTP $UPLOAD_CODE)"
           done
