@@ -2,6 +2,7 @@ package top.msfxp.schedule.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,8 +71,14 @@ class SettingsViewModel(
         }
     }
 
+    // 清除同步提示信息
+    fun clearSyncMessage() {
+        _uiState.update { it.copy(syncMessage = null) }
+    }
+
     // 重新同步课表数据
     fun resyncCourses(targetSemesterId: String? = null, onNeedLogin: () -> Unit) {
+        if (_uiState.value.isSyncing) return
         val settings = _uiState.value.appSettings
         if (!settings.isLoggedIn || settings.studentId.isBlank() || settings.passwordEncrypted.isBlank()) {
             onNeedLogin()
@@ -80,25 +87,27 @@ class SettingsViewModel(
 
         _uiState.update { it.copy(isSyncing = true, syncMessage = null) }
         viewModelScope.launch {
-            val rawPassword = LocalCrypto.decrypt(settings.passwordEncrypted)
-            val currentSem = _uiState.value.currentSemester
-            val result = cqustSyncManager.syncCourses(
-                studentId = settings.studentId,
-                passwordRaw = rawPassword,
-                targetSemesterId = targetSemesterId ?: currentSem?.id
-            )
-            _uiState.update {
-                it.copy(
-                    isSyncing = false,
-                    syncMessage = if (result.isSuccess) {
-                        val summary = result.getOrNull()
-                        if (summary != null) {
-                            strings.syncSuccess(summary.regularCount, summary.practicalCount)
-                        } else {
-                            strings.calendarSyncSuccess()
-                        }
-                    } else result.exceptionOrNull()?.message ?: strings.syncFailedDefault()
+            var syncMsg: String? = null
+            try {
+                val rawPassword = LocalCrypto.decrypt(settings.passwordEncrypted)
+                val currentSem = _uiState.value.currentSemester
+                val result = cqustSyncManager.syncCourses(
+                    studentId = settings.studentId,
+                    passwordRaw = rawPassword,
+                    targetSemesterId = targetSemesterId ?: currentSem?.id
                 )
+                syncMsg = if (result.isSuccess) {
+                    val summary = result.getOrNull()
+                    strings.syncSuccess(summary?.regularCount ?: 0, summary?.practicalCount ?: 0)
+                } else {
+                    result.exceptionOrNull()?.message ?: strings.syncFailedDefault()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                syncMsg = e.message ?: strings.syncFailedDefault()
+            } finally {
+                _uiState.update { it.copy(isSyncing = false, syncMessage = syncMsg) }
             }
         }
     }
@@ -109,6 +118,7 @@ class SettingsViewModel(
         onNeedLogin: () -> Unit,
         onFinished: (() -> Unit)? = null
     ) {
+        if (_uiState.value.isSyncing) return
         viewModelScope.launch {
             val tableId = scheduleRepository.getOrCreateDefaultTableId()
             val hasCache = scheduleRepository.hasCoursesForSemester(tableId, semesterId)
@@ -132,6 +142,7 @@ class SettingsViewModel(
                 )
             }
 
+            var syncMsg: String? = null
             try {
                 val rawPassword = LocalCrypto.decrypt(settings.passwordEncrypted)
                 val result = cqustSyncManager.syncCourses(
@@ -139,32 +150,22 @@ class SettingsViewModel(
                     passwordRaw = rawPassword,
                     targetSemesterId = semesterId
                 )
-                val isSuccess = result.isSuccess
-                val syncMsg = if (isSuccess) {
+                syncMsg = if (result.isSuccess) {
                     val summary = result.getOrNull()
-                    if (summary != null) {
-                        strings.syncSuccess(summary.regularCount, summary.practicalCount)
-                    } else {
-                        strings.calendarSyncSuccess()
-                    }
+                    strings.syncSuccess(summary?.regularCount ?: 0, summary?.practicalCount ?: 0)
                 } else {
                     result.exceptionOrNull()?.message ?: strings.syncFailedDefault()
                 }
-
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                syncMsg = e.message ?: strings.syncFailedDefault()
+            } finally {
                 _uiState.update {
                     it.copy(
                         isSyncing = false,
                         switchingSemesterId = null,
                         syncMessage = syncMsg
-                    )
-                }
-                onFinished?.invoke()
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isSyncing = false,
-                        switchingSemesterId = null,
-                        syncMessage = e.message ?: strings.syncFailedDefault()
                     )
                 }
                 onFinished?.invoke()

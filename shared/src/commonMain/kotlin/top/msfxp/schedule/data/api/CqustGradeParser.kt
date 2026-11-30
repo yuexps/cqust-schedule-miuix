@@ -1,6 +1,9 @@
 package top.msfxp.schedule.data.api
 
 import io.ktor.client.statement.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import top.msfxp.schedule.data.model.GradeFetchResult
 import top.msfxp.schedule.data.model.RawGradeItem
 import top.msfxp.schedule.data.model.extractBaseCourseCode
@@ -54,14 +57,19 @@ object CqustGradeParser {
                     allItems.addAll(parseGradeTableHtml(html))
                 }
             } finally {
-                if (hasSwitchedProject && targetProjects.last() != primaryProjectId) {
-                    runCatching {
+                if (hasSwitchedProject && targetProjects.last() != primaryProjectId && currentCoroutineContext().isActive) {
+                    try {
                         session.getFollowingRedirects("$baseUrl$GRADE_BASE_PATH!index.action?projectId=$primaryProjectId")
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
                     }
                 }
             }
 
             GradeFetchResult(success = true, items = deduplicateGrades(allItems))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             GradeFetchResult(success = false, errorMessage = "课程成绩获取异常: ${e.message}")
         }

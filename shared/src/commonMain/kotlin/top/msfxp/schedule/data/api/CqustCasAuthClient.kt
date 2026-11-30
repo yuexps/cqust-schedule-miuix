@@ -2,6 +2,7 @@ package top.msfxp.schedule.data.api
 
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import kotlinx.coroutines.CancellationException
 import top.msfxp.schedule.util.currentEpochMillis
 
 // 统一身份认证登录结果
@@ -55,6 +56,8 @@ object CqustCasAuthClient {
             } else {
                 Result.failure(Exception("教务系统单点登录失败，请稍后重试"))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("接入教务系统网络异常: ${e.message}", e))
         }
@@ -163,6 +166,8 @@ object CqustCasAuthClient {
                 statusCode = postResp.status.value,
                 isNetworkError = false
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             CasAuthResult(
                 success = false,
@@ -195,6 +200,8 @@ object CqustCasAuthClient {
             } else {
                 false
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             false
         }

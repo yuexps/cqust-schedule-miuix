@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import top.msfxp.schedule.shared.resources.*
+import top.msfxp.schedule.data.api.AppAsset
 import top.msfxp.schedule.data.api.AppRelease
 import top.msfxp.schedule.data.api.UpdateCheckService
 import top.msfxp.schedule.data.repository.SettingsRepository
@@ -64,16 +65,26 @@ class AboutViewModel(
             settingsRepository.appSettingsFlow.collect { settings ->
                 _uiState.update { it.copy(showTestFeatures = settings.showTestFeatures) }
 
-                // 首次处于 IDLE 时检查本地持久化缓存
+                // 首次处于 IDLE 时加载本地更新缓存
                 if (_uiState.value.checkState == UpdateCheckState.IDLE) {
                     val cachedTag = settings.latestVersionTag
                     val cachedUrl = settings.latestVersionDownloadUrl
                     if (cachedTag.isNotBlank() && cachedUrl.isNotBlank()) {
                         if (UpdateCheckService.isNewerVersion(cachedTag, _uiState.value.localVersionName)) {
+                            val isDirectApk = cachedUrl.endsWith(".apk", ignoreCase = true)
                             val cachedRelease = AppRelease(
                                 tagName = cachedTag,
                                 body = settings.latestVersionBody,
-                                htmlUrl = cachedUrl
+                                htmlUrl = if (isDirectApk) {
+                                    "https://github.com/yuexps/cqust-schedule-miuix/releases/tag/$cachedTag"
+                                } else {
+                                    cachedUrl
+                                },
+                                assets = if (isDirectApk) {
+                                    listOf(AppAsset(name = "cqust-schedule-$cachedTag.apk", browserDownloadUrl = cachedUrl))
+                                } else {
+                                    emptyList()
+                                }
                             )
                             _uiState.update {
                                 it.copy(
@@ -128,7 +139,11 @@ class AboutViewModel(
             result.onSuccess { release ->
                 settingsRepository.updateLastUpdateCheckTime(currentEpochMillis())
                 if (UpdateCheckService.isNewerVersion(release.tagName, _uiState.value.localVersionName)) {
-                    val directUrl = UpdateCheckService.resolveApkDownloadUrl(release)
+                    val directUrl = if (PlatformConfig.capabilities.supportsInAppApkUpdate) {
+                        UpdateCheckService.resolveApkDownloadUrl(release)
+                    } else {
+                        release.htmlUrl
+                    }
 
                     _uiState.update {
                         it.copy(

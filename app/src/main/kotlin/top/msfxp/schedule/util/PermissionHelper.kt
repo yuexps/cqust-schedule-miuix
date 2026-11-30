@@ -19,16 +19,21 @@ import androidx.core.content.ContextCompat
 object PermissionHelper {
     private const val TAG = "PermissionHelper"
 
-    // 检测通知权限（Android 13+ 同步校验运行时 POST_NOTIFICATIONS 与系统通知总开关）
-    fun isNotificationGranted(context: Context): Boolean {
-        val systemEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
-        if (!systemEnabled) return false
+    // 检测 Android 13+ 运行时 POST_NOTIFICATIONS 权限状态
+    fun hasRuntimeNotificationPermission(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
         } else {
             true
         }
+    }
+
+    // 检测通知权限
+    fun isNotificationGranted(context: Context): Boolean {
+        val systemEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        if (!systemEnabled) return false
+        return hasRuntimeNotificationPermission(context)
     }
 
     // 检测精确闹钟权限

@@ -50,13 +50,13 @@
 
     <application
         android:name=".ScheduleApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.MiuixSchedule"
-        android:usesCleartextTraffic="true"
         tools:targetApi="35">
 
         <activity
@@ -76,14 +76,19 @@
             android:exported="false"
             android:foregroundServiceType="shortService" />
 
-        <!-- 课程闹钟与勿扰广播接收器 -->
+        <!-- 内部课程闹钟与勿扰广播接收器 -->
         <receiver
             android:name=".service.CourseAlarmReceiver"
+            android:exported="false" />
+
+        <!-- 开机、应用更新与精确闹钟授权恢复广播接收器 -->
+        <receiver
+            android:name=".service.BootRescheduleReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="top.msfxp.schedule.ACTION_DISMISS_NOTIFICATION" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 

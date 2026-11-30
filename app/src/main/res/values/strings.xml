@@ -385,6 +385,9 @@
     <string name="about_download_started_toast">已启动系统下载，请在通知栏查看进度</string>
     <string name="about_download_notification_title">重科课表 %1$s</string>
     <string name="about_download_notification_desc">正在下载安装包…</string>
+    <string name="channel_apk_update">应用更新</string>
+    <string name="about_install_ready_title">安装包已下载完成</string>
+    <string name="about_install_ready_content">点击安装最新版本</string>
     <string name="about_install_started_toast">安装包下载完成，正在调起安装…</string>
     <string name="about_apk_already_downloaded_toast">检测到安装包已就绪，正在调起安装…</string>
     <string name="about_install_failed_toast">无法打开安装包，请在文件管理器中手动安装</string>

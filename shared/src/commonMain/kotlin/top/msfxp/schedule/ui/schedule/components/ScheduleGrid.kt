@@ -334,8 +334,9 @@ private fun ScheduleCellCard(
     onClick: () -> Unit
 ) {
     val cardVerticalMargin = 2.dp
-    val topOffset = SectionHeight * (cell.startSection - 1) + cardVerticalMargin
-    val blockHeight = SectionHeight * (cell.endSection - cell.startSection + 1) - (cardVerticalMargin * 2)
+    val sectionSpan = (cell.endSection - cell.startSection + 1).coerceAtLeast(1)
+    val topOffset = SectionHeight * (cell.startSection - 1).coerceAtLeast(0) + cardVerticalMargin
+    val blockHeight = (SectionHeight * sectionSpan - (cardVerticalMargin * 2)).coerceAtLeast(24.dp)
     val exam = cell.primaryExam
     val course = cell.primaryCourse
 

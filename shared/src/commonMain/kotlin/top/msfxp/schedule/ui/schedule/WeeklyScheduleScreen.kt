@@ -99,10 +99,11 @@ fun WeeklyScheduleScreen(
     val adjustmentsList by viewModel.adjustmentsListFlow.collectAsState()
 
     key(uiState.currentSemesterId) {
-        val initialPage = (uiState.currentWeekNumber - 1).coerceIn(0, uiState.totalWeeks - 1)
+        val safeTotalWeeks = uiState.totalWeeks.coerceAtLeast(1)
+        val initialPage = (uiState.currentWeekNumber - 1).coerceIn(0, safeTotalWeeks - 1)
         val pagerState = rememberPagerState(
             initialPage = initialPage,
-            pageCount = { uiState.totalWeeks }
+            pageCount = { safeTotalWeeks }
         )
 
         // 当前浏览周次
@@ -284,14 +285,14 @@ fun WeeklyScheduleScreen(
         // 周次选择抽屉（置于 Scaffold 内供 OverlayBottomSheet 宿主渲染）
         WeekSelectorSheet(
             show = showWeekSelector,
-            totalWeeks = uiState.totalWeeks,
+            totalWeeks = safeTotalWeeks,
             currentWeekNumber = uiState.currentWeekNumber,
             selectedWeek = currentBrowsingWeek,
             weekCourseCountMap = uiState.weekCourseCountMap,
             onWeekSelected = { week ->
                 showWeekSelector = false
                 scope.launch {
-                    pagerState.animateScrollToPage((week - 1).coerceIn(0, uiState.totalWeeks - 1))
+                    pagerState.animateScrollToPage((week - 1).coerceIn(0, safeTotalWeeks - 1))
                 }
             },
             onDismissRequest = { showWeekSelector = false }
@@ -361,8 +362,8 @@ fun WeeklyScheduleScreen(
     }
 
     // 发现新版本主动弹窗 (24小时静默检查发现新版本时触发)
-    if (showUpdateDialog && updateRelease != null) {
-        val release = updateRelease!!
+    val release = updateRelease
+    if (showUpdateDialog && release != null) {
         WindowDialog(
             show = true,
             title = stringResource(Res.string.about_update_has_new, release.tagName),

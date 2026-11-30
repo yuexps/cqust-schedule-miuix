@@ -1,16 +1,28 @@
 package top.msfxp.schedule.util
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.getSystemService
+import top.msfxp.schedule.R
 import java.io.File
 
 // 外部应用跳转与交互辅助工具
 object AppActionHelper {
+
+    private const val UPDATE_CHANNEL_ID = "cqust_apk_update_channel"
+    private const val UPDATE_NOTIFICATION_ID = 20002
 
     // 发起添加 QQ 群流程
     fun joinQQGroup(context: Context, key: String): Boolean {
@@ -35,7 +47,10 @@ object AppActionHelper {
 
     // 打开系统外部浏览器访问链接
     fun openBrowser(context: Context, url: String): Boolean {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        val parsed = runCatching { Uri.parse(url) }.getOrNull() ?: return false
+        val scheme = parsed.scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") return false
+        val intent = Intent(Intent.ACTION_VIEW, parsed).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return try {
@@ -63,6 +78,14 @@ object AppActionHelper {
         val savedId = context.getSharedPreferences(PREFS_DOWNLOAD, Context.MODE_PRIVATE)
             .getLong(KEY_LAST_APK_DOWNLOAD_ID, -1L)
         return savedId != -1L && savedId == downloadId
+    }
+
+    // 清除已处理的 APK 下载任务 ID
+    fun clearManagedApkDownloadId(context: Context) {
+        context.getSharedPreferences(PREFS_DOWNLOAD, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_LAST_APK_DOWNLOAD_ID)
+            .apply()
     }
 
     // 记录等待安装的 APK URI (用于用户授权返回后自动继续安装)
@@ -140,6 +163,44 @@ object AppActionHelper {
         }
     }
 
+    // 发送安装包就绪通知
+    fun showInstallReadyNotification(context: Context, apkUri: Uri) {
+        val nm = context.getSystemService<NotificationManager>() ?: return
+        if (nm.getNotificationChannel(UPDATE_CHANNEL_ID) == null) {
+            val channel = NotificationChannel(
+                UPDATE_CHANNEL_ID,
+                context.getString(R.string.channel_apk_update),
+                NotificationManager.IMPORTANCE_HIGH
+            )
+            nm.createNotificationChannel(channel)
+        }
+        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(apkUri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val pi = PendingIntent.getActivity(
+            context,
+            UPDATE_NOTIFICATION_ID,
+            installIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_graduation_cap)
+            .setContentTitle(context.getString(R.string.about_install_ready_title))
+            .setContentText(context.getString(R.string.about_install_ready_content))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(pi)
+            .build()
+        nm.notify(UPDATE_NOTIFICATION_ID, notification)
+    }
+
+    // 清洗版本标签用于安全文件名
+    private fun sanitizeFileNamePart(raw: String): String {
+        val cleaned = raw.trim().replace(Regex("[^A-Za-z0-9._-]"), "_")
+        return cleaned.ifBlank { "latest" }
+    }
+
     // 调用系统下载管理器直接下载文件 (默认存放在 /Download/重科课表/ 目录下)
     fun downloadWithSystemManager(
         context: Context,
@@ -152,11 +213,12 @@ object AppActionHelper {
         return try {
             val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
                 ?: return false
-            val subPath = if (subDir.isBlank()) fileName else "$subDir/$fileName"
+            val safeName = sanitizeFileNamePart(fileName)
+            val subPath = if (subDir.isBlank()) safeName else "$subDir/$safeName"
             val request = android.app.DownloadManager.Request(Uri.parse(url)).apply {
                 setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 setMimeType("application/vnd.android.package-archive")
-                setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, subPath)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, subPath)
                 setTitle(title)
                 setDescription(description)
                 setAllowedOverMetered(true)
@@ -170,27 +232,56 @@ object AppActionHelper {
         }
     }
 
-    // 检查本地是否已存在完整可用的安装包并返回安全 Content URI
+    // 校验本地安装包包名与签名证书
+    private fun isTrustedPackageArchive(context: Context, apkFile: File): Boolean {
+        val pm = context.packageManager
+        val flags = PackageManager.GET_SIGNING_CERTIFICATES
+        val archiveInfo: PackageInfo = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.PackageInfoFlags.of(flags.toLong()))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+            }
+        }.getOrNull() ?: return false
+
+        if (archiveInfo.packageName != context.packageName) return false
+
+        val installedInfo: PackageInfo = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(context.packageName, flags)
+            }
+        }.getOrNull() ?: return false
+
+        val archiveSigners = archiveInfo.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
+        val installedSigners = installedInfo.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
+        return !archiveSigners.isNullOrEmpty() && archiveSigners == installedSigners
+    }
+
+    // 检查本地已下载的完整安装包并返回 Content URI
     fun getExistingApkUri(
         context: Context,
         fileName: String,
         subDir: String = "重科课表"
     ): Uri? {
         val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) ?: return null
+        val safeName = sanitizeFileNamePart(fileName)
         val targetFile = if (subDir.isBlank()) {
-            File(downloadDir, fileName)
+            File(downloadDir, safeName)
         } else {
-            File(File(downloadDir, subDir), fileName)
+            File(File(downloadDir, subDir), safeName)
         }
 
         if (!targetFile.exists() || !targetFile.isFile || targetFile.length() <= 0L) {
             return null
         }
 
-        // 校验 APK 结构完整性，避免半成品或损坏包
-        val packageInfo = runCatching {
-            context.packageManager.getPackageArchiveInfo(targetFile.absolutePath, 0)
-        }.getOrNull() ?: return null
+        if (!isTrustedPackageArchive(context, targetFile)) {
+            return null
+        }
 
         return runCatching {
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", targetFile)
@@ -203,7 +294,8 @@ object AppActionHelper {
         release: top.msfxp.schedule.data.api.AppRelease,
         onNotify: (String) -> Unit
     ): Boolean {
-        val fileName = "cqust-schedule-${release.tagName}-arm64-v8a.apk"
+        val safeTag = sanitizeFileNamePart(release.tagName)
+        val fileName = "cqust-schedule-$safeTag-arm64-v8a.apk"
         val existingUri = getExistingApkUri(context, fileName)
         if (existingUri != null) {
             onNotify(context.getString(top.msfxp.schedule.R.string.about_apk_already_downloaded_toast))

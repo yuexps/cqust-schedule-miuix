@@ -75,7 +75,7 @@ class WeeklyScheduleViewModel(
             }
             cqustSyncManager.silentSyncIfNeeded(cooldownHours = 12L)
 
-            // 间隔 24 小时自动静默检查新版本，发现新版本时在主课表首页主动呼起弹窗
+            // 静默检查版本更新
             val newRelease = UpdateCheckService.silentCheckUpdateIfNeeded(
                 settingsRepository = settingsRepository,
                 localVersionName = PlatformConfig.appVersionName,
@@ -196,6 +196,7 @@ class WeeklyScheduleViewModel(
 
     // 同步课表或触发登录回调
     fun onImportOrSyncClicked(onNeedLogin: () -> Unit) {
+        if (_isSyncing.value) return
         viewModelScope.launch {
             val settings = settingsRepository.getAppSettingsOnce()
             if (!settings.isLoggedIn || settings.studentId.isBlank() || settings.passwordEncrypted.isBlank()) {
@@ -203,24 +204,27 @@ class WeeklyScheduleViewModel(
                 return@launch
             }
 
+            if (_isSyncing.value) return@launch
             _isSyncing.value = true
-            val rawPassword = LocalCrypto.decrypt(settings.passwordEncrypted)
-            val currentSemester = scheduleRepository.getCurrentSemesterOnce()
-            val result = cqustSyncManager.syncCourses(
-                studentId = settings.studentId,
-                passwordRaw = rawPassword,
-                targetSemesterId = currentSemester?.id
-            )
-            _isSyncing.value = false
-            if (result.isSuccess) {
-                val summary = result.getOrNull()
-                _syncMessage.value = if (summary != null) {
-                    strings.syncSuccess(summary.regularCount, summary.practicalCount)
+            try {
+                val rawPassword = LocalCrypto.decrypt(settings.passwordEncrypted)
+                val currentSemester = scheduleRepository.getCurrentSemesterOnce()
+                val result = cqustSyncManager.syncCourses(
+                    studentId = settings.studentId,
+                    passwordRaw = rawPassword,
+                    targetSemesterId = currentSemester?.id
+                )
+                if (result.isSuccess) {
+                    val summary = result.getOrNull()
+                    _syncMessage.value = strings.syncSuccess(
+                        summary?.regularCount ?: 0,
+                        summary?.practicalCount ?: 0
+                    )
                 } else {
-                    strings.calendarSyncSuccess()
+                    _syncMessage.value = result.exceptionOrNull()?.message ?: strings.syncFailedDefault()
                 }
-            } else {
-                _syncMessage.value = result.exceptionOrNull()?.message ?: strings.syncFailedDefault()
+            } finally {
+                _isSyncing.value = false
             }
         }
     }
@@ -311,7 +315,7 @@ class WeeklyScheduleViewModel(
     ): CourseAdjustment? {
         val tableId = scheduleRepository.getOrCreateDefaultTableId()
         val semId = scheduleRepository.getCurrentSemesterOnce()?.id.orEmpty()
-        return scheduleRepository.getAdjustmentForEvent(tableId, semId, courseId, eventType, week, day, startSection)
+        return scheduleRepository.findAdjustmentForSlot(tableId, semId, courseId, eventType, week, day, startSection)
     }
 
     // 检索指定周次、星期与节次上是否存在其他课程（用于校验移动与调换条件）

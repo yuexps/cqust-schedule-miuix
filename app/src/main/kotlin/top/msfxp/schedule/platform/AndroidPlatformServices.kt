@@ -12,7 +12,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okio.Path.Companion.toPath
@@ -46,18 +48,52 @@ class AndroidPlatformWallpaperStorage(private val context: Context) : PlatformWa
         return file.exists() && file.length() > 0
     }
 
+    companion object {
+        private const val MAX_WALLPAPER_DIMENSION = 3840
+    }
+
     override suspend fun loadWallpaperImage(): ImageBitmap? = withContext(Dispatchers.IO) {
         val file = getWallpaperFile()
         if (!file.exists() || file.length() <= 0) return@withContext null
-        runCatching { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() }.getOrNull()
+        runCatching { decodeSampledFile(file)?.asImageBitmap() }.getOrNull()
     }
 
     override suspend fun saveWallpaperBytes(bytes: ByteArray): ImageBitmap? = withContext(Dispatchers.IO) {
         runCatching {
             val targetFile = getWallpaperFile()
             targetFile.writeBytes(bytes)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            decodeSampledBytes(bytes)?.asImageBitmap()
         }.getOrNull()
+    }
+
+    private fun decodeSampledFile(file: File): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight)
+        return BitmapFactory.decodeFile(
+            file.absolutePath,
+            BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        )
+    }
+
+    private fun decodeSampledBytes(bytes: ByteArray): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight)
+        return BitmapFactory.decodeByteArray(
+            bytes,
+            0,
+            bytes.size,
+            BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        )
+    }
+
+    private fun calculateInSampleSize(width: Int, height: Int): Int {
+        var sampleSize = 1
+        while (width / sampleSize > MAX_WALLPAPER_DIMENSION || height / sampleSize > MAX_WALLPAPER_DIMENSION) {
+            sampleSize *= 2
+        }
+        return sampleSize
     }
 
     override suspend fun clearWallpaperFile(): Boolean = withContext(Dispatchers.IO) {
@@ -141,11 +177,16 @@ class AndroidPlatformAutomationTester(private val context: Context) : PlatformAu
 
     override suspend fun testToggleModeImmediately(mode: AutoControlMode) {
         try {
-            AudioModeControlService.start(context, true, mode)
+            AudioModeControlService.applyMode(context, true, mode)
             delay(10_000L)
-            AudioModeControlService.start(context, false, mode)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("AutomationTester", "testToggleModeImmediately failed", e)
+        } finally {
+            withContext(NonCancellable) {
+                AudioModeControlService.applyMode(context, false, mode)
+            }
         }
     }
 

@@ -2,8 +2,11 @@ package top.msfxp.schedule.data.api
 
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import top.msfxp.schedule.data.model.Semester
 import top.msfxp.schedule.data.model.StudentProfile
 import top.msfxp.schedule.data.model.requireBaseCourseCode
@@ -52,6 +55,7 @@ private data class CourseTableEntryInfo(
 object CqustEamsParser {
     private const val JWNEW_HOST = "jwnew.cqust.edu.cn"
     private const val DEFAULT_PROJECT_ID = "1"
+    private const val MAX_VALID_WEEK = 30
     private val BG_GO_EAMS_REGEX = Regex("""bg\.Go\(\s*['"](/eams/[^'"]+)['"]""")
     private val PROJECT_ID_REGEX = Regex("""projectId=(\d+)""")
 
@@ -144,8 +148,13 @@ object CqustEamsParser {
                     }
                 } finally {
                     // 切回主修项目，避免污染后续教务会话上下文
-                    runCatching {
-                        session.getFollowingRedirects("$baseUrl/courseTableForStd!index.action?projectId=${entryInfo.primaryProjectId}")
+                    if (currentCoroutineContext().isActive) {
+                        try {
+                            session.getFollowingRedirects("$baseUrl/courseTableForStd!index.action?projectId=${entryInfo.primaryProjectId}")
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                        }
                     }
                 }
             }
@@ -173,6 +182,8 @@ object CqustEamsParser {
                 courses = finalCourses,
                 projectIds = entryInfo.projectIds
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: IllegalStateException) {
             EamsFetchResult(
                 success = false,
@@ -210,6 +221,8 @@ object CqustEamsParser {
             val planMap = fetchTeachingPlan(session, baseUrl, semesterId, projectId)
             val courses = if (hasCourseTablePayload(tableHtml)) parseCourseTableHtml(tableHtml) else emptyList()
             courses to planMap
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             emptyList<RawEamsCourse>() to emptyMap()
         }
@@ -307,6 +320,8 @@ object CqustEamsParser {
                 major = extractField("专业"),
                 className = extractField("行政班级")
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             StudentProfile(studentId = studentId)
         }
@@ -337,6 +352,8 @@ object CqustEamsParser {
                 primaryProjectId = primaryProjectId,
                 projectIds = projectIds
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             CourseTableEntryInfo(
                 tagId = "semesterBar",
@@ -410,6 +427,8 @@ object CqustEamsParser {
             }
 
             Pair(detectedCurId, finalSemesters)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             Pair(targetSemesterId, emptyList())
         }
@@ -444,6 +463,8 @@ object CqustEamsParser {
                 }
             }
             map
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             map
         }
@@ -603,20 +624,20 @@ object CqustEamsParser {
     }
 
     // 解析起止周文本
-    private fun parseWeekRangeText(text: String): List<Int> {
+    internal fun parseWeekRangeText(text: String): List<Int> {
         val result = mutableListOf<Int>()
         val segments = text.split(',', '，')
         for (seg in segments) {
             val clean = seg.trim()
             if (clean.contains('-')) {
                 val parts = clean.split('-')
-                val start = parts.getOrNull(0)?.toIntOrNull()
-                val end = parts.getOrNull(1)?.toIntOrNull()
+                val start = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(1, MAX_VALID_WEEK)
+                val end = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(1, MAX_VALID_WEEK)
                 if (start != null && end != null && start <= end) {
                     for (w in start..end) result.add(w)
                 }
             } else {
-                clean.toIntOrNull()?.let { result.add(it) }
+                clean.toIntOrNull()?.takeIf { it in 1..MAX_VALID_WEEK }?.let { result.add(it) }
             }
         }
         return result.distinct().sorted()

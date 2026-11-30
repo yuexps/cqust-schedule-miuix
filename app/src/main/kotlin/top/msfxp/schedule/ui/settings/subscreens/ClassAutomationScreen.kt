@@ -48,7 +48,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun ClassAutomationScreen(
     onBack: () -> Unit,
-    onNavigateToPermissions: () -> Unit,
     viewModel: SettingsViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()

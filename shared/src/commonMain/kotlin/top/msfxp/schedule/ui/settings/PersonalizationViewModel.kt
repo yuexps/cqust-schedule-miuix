@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -63,14 +64,14 @@ class PersonalizationViewModel(
             courseColors = parseCoursePaletteJson(settings.customCourseColorsJson),
             message = msg
         )
-    }.stateIn(
+    }.flowOn(ioDispatcher).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = run {
             val initialSettings = settingsRepository.currentSettings
-            val fileExists = initialSettings.hasCustomWallpaper && wallpaperStorage.hasWallpaperFile()
+            val hasLoadedWallpaper = initialSettings.hasCustomWallpaper && settingsRepository.wallpaperBitmapFlow.value != null
             PersonalizationUiState(
-                hasCustomWallpaper = fileExists,
+                hasCustomWallpaper = hasLoadedWallpaper,
                 wallpaperMaskDim = initialSettings.wallpaperMaskDim,
                 courseCardAlpha = initialSettings.courseCardAlpha,
                 courseColors = parseCoursePaletteJson(initialSettings.customCourseColorsJson)

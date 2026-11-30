@@ -11,6 +11,7 @@ import android.util.Log
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,7 +52,6 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
         const val DND_ACTION_START = "dnd_action_start"
         const val DND_ACTION_END = "dnd_action_end"
 
-        const val ACTION_DISMISS_NOTIFICATION = "top.msfxp.schedule.ACTION_DISMISS_NOTIFICATION"
         private const val PREFS_AUTO_SILENT_STATE = "cqust_auto_silent_state"
         private const val KEY_PREV_RINGER_MODE = "prev_ringer_mode"
         private const val KEY_WAS_MUTED_BY_APP = "was_muted_by_app"
@@ -177,7 +177,7 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
                 .setSummaryText(statusText)
 
             val builder = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_graduation_cap)
                 .setContentTitle(titleText)
                 .setContentText(shortContentText)
                 .setStyle(bigTextStyle)
@@ -189,7 +189,6 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
                 .setDefaults(NotificationCompat.DEFAULT_ALL)
 
             if (Build.VERSION.SDK_INT >= 36) {
-                builder.setRequestPromotedOngoing(true)
                 builder.setShortCriticalText(statusText)
             }
 
@@ -197,7 +196,7 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
         }
     }
 
-    // 接收闹钟广播并分发对应业务
+    // 接收内部闹钟广播并分发对应业务
     override fun onReceive(context: Context?, intent: Intent?) {
         val ctx = context ?: return
         val currentIntent = intent ?: return
@@ -205,19 +204,6 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                when (currentIntent.action) {
-                    Intent.ACTION_BOOT_COMPLETED,
-                    Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                        DndSchedulerWorker.triggerImmediately(ctx)
-                        updateAllAppWidgets(ctx)
-                        return@launch
-                    }
-                    ACTION_DISMISS_NOTIFICATION -> {
-                        handleDismissNotification(ctx, currentIntent)
-                        return@launch
-                    }
-                }
-
                 val settings = settingsRepository.getAppSettingsOnce()
                 val actionType = currentIntent.getStringExtra(EXTRA_DND_ACTION)
                 val isTest = currentIntent.getBooleanExtra(EXTRA_IS_TEST, false)
@@ -234,6 +220,8 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
                         handleCourseReminder(ctx, currentIntent, notifyId, isTest)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Process alarm broadcast failed", e)
             } finally {
@@ -263,15 +251,6 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
         return dayEvents.any { it.startSection == section }
     }
 
-    // 处理通知清除
-    private fun handleDismissNotification(context: Context, intent: Intent) {
-        val notifyId = intent.getIntExtra("target_notification_id", -1)
-        if (notifyId != -1) {
-            val nm = context.getSystemService<NotificationManager>()
-            nm?.cancel(notifyId)
-        }
-    }
-
     // 处理免打扰/静音启闭切换与小组件刷新
     private suspend fun handleDndAction(
         context: Context,
@@ -287,10 +266,10 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
                     val dateStr = intent.getStringExtra(EXTRA_DATE)
                     if (!hasActiveCourseAtSlot(dateStr, section)) return
                 }
-                AudioModeControlService.start(context, true, mode)
+                AudioModeControlService.applyMode(context, true, mode)
             }
             DND_ACTION_END -> {
-                AudioModeControlService.start(context, false, mode)
+                AudioModeControlService.applyMode(context, false, mode)
             }
         }
     }

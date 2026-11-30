@@ -2,6 +2,7 @@ package top.msfxp.schedule.data.api
 
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -40,6 +41,8 @@ data class PracticalFetchResult(
 // 实践课表解析器
 object CqustPracticalParser {
     private const val SJJX_HOST = "sjjx.cqust.edu.cn"
+    private const val MAX_PRACTICAL_PAGES = 30
+    private const val MAX_VALID_WEEK = 30
 
     private val WEEKDAY_MAP = mapOf(
         '一' to 1, '二' to 2, '三' to 3, '四' to 4, '五' to 5, '六' to 6, '日' to 7, '天' to 7
@@ -120,9 +123,9 @@ object CqustPracticalParser {
             val (totalCount, pageSize) = extractPageInfo(firstPageHtml)
             extractTableRows(firstPageHtml, rawRows)
 
-            // 4. 并发翻页抓取全部剩余页码条目
+            // 4. 并发翻页抓取剩余页码条目
             if (totalCount > pageSize && pageSize > 0) {
-                val totalPages = (totalCount + pageSize - 1) / pageSize
+                val totalPages = ((totalCount + pageSize - 1) / pageSize).coerceAtMost(MAX_PRACTICAL_PAGES)
                 coroutineScope {
                     val deferredPages = (2..totalPages).map { page ->
                         async {
@@ -148,6 +151,8 @@ object CqustPracticalParser {
                 yearTerm = activeYearTerm,
                 items = items
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             PracticalFetchResult(success = false, errorMessage = "实践课表获取异常: ${e.message}")
         }
@@ -340,20 +345,20 @@ object CqustPracticalParser {
     }
 
     // 解析周次片段列表
-    private fun parseWeeksList(raw: String): List<Int> {
+    internal fun parseWeeksList(raw: String): List<Int> {
         val list = mutableListOf<Int>()
         val parts = raw.split(',', '，', '、')
         for (p in parts) {
             val trimmed = p.trim()
             val rangeMatch = RANGE_REGEX.find(trimmed)
             if (rangeMatch != null) {
-                val s = rangeMatch.groupValues[1].toIntOrNull()
-                val e = rangeMatch.groupValues[2].toIntOrNull()
+                val s = rangeMatch.groupValues[1].toIntOrNull()?.coerceIn(1, MAX_VALID_WEEK)
+                val e = rangeMatch.groupValues[2].toIntOrNull()?.coerceIn(1, MAX_VALID_WEEK)
                 if (s != null && e != null && s <= e) {
                     for (w in s..e) list.add(w)
                 }
             } else {
-                trimmed.toIntOrNull()?.let { list.add(it) }
+                trimmed.toIntOrNull()?.takeIf { it in 1..MAX_VALID_WEEK }?.let { list.add(it) }
             }
         }
         return list.distinct().sorted()

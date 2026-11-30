@@ -46,18 +46,16 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: top.msfxp.schedule.ios
         PRODUCT_NAME: CqustSchedule
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: 1.1.4
-        CURRENT_PROJECT_VERSION: 14
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: 1.1.5
+        CURRENT_PROJECT_VERSION: 15
         OTHER_LDFLAGS:
           - $(inherited)
           - -framework
           - ComposeApp
-          - -lsqlite3
         FRAMEWORK_SEARCH_PATHS:
           - $(inherited)
           - $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
-        CODE_SIGNING_REQUIRED: "NO"
-        CODE_SIGNING_ALLOWED: "NO"
         ENABLE_CODE_COVERAGE: "NO"
       configs:
         Release:
@@ -77,4 +75,4 @@ targets:
             exit 0
           fi
           cd "$SRCROOT/.."
-          ./gradlew :shared:embedAndSignAppleFrameworkForXcode --no-daemon -Dorg.gradle.jvmargs="-Xmx6144M -Dfile.encoding=UTF-8"
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode --no-daemon -Dorg.gradle.jvmargs="-Xmx3584M -Dfile.encoding=UTF-8"

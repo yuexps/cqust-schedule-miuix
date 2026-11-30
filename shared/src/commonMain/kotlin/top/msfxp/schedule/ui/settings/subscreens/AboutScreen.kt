@@ -279,8 +279,8 @@ fun AboutScreen(
         }
 
         // 检查到新版本弹窗
-        if (uiState.showUpdateDialog && uiState.latestRelease != null) {
-            val release = uiState.latestRelease!!
+        val release = uiState.latestRelease
+        if (uiState.showUpdateDialog && release != null) {
             WindowDialog(
                 show = true,
                 title = stringResource(Res.string.about_update_has_new, release.tagName),

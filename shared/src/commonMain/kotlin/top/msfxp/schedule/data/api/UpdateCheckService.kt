@@ -4,9 +4,11 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import top.msfxp.schedule.platform.PlatformConfig
 import top.msfxp.schedule.platform.createPlatformHttpClient
 import top.msfxp.schedule.util.currentEpochMillis
 
@@ -67,13 +69,18 @@ object UpdateCheckService {
         onFallbackToGithub: (() -> Unit)? = null
     ): Result<AppRelease> {
         val giteeUrl = "$GITEE_API_BASE/$owner/$repo/releases/latest"
-        val giteeResult = runCatching {
+        val giteeResult = try {
             val release = fetchReleaseFromUrl(giteeUrl)
-            if (release.htmlUrl.isBlank()) {
+            val resolved = if (release.htmlUrl.isBlank()) {
                 release.copy(htmlUrl = "https://gitee.com/$owner/$repo/releases/tag/${release.tagName}")
             } else {
                 release
             }
+            Result.success(resolved)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
 
         if (giteeResult.isSuccess) {
@@ -85,7 +92,13 @@ object UpdateCheckService {
 
         // Gitee 失败时平滑降级至 GitHub 官方源
         val githubUrl = "$GITHUB_API_BASE/$owner/$repo/releases/latest"
-        return runCatching { fetchReleaseFromUrl(githubUrl) }
+        return try {
+            Result.success(fetchReleaseFromUrl(githubUrl))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     // 请求指定地址的 Release 信息
@@ -153,10 +166,14 @@ object UpdateCheckService {
         val release = result.getOrNull() ?: return null
 
         if (isNewerVersion(release.tagName, localVersionName)) {
-            val directUrl = resolveApkDownloadUrl(release)
+            val cachedUrl = if (PlatformConfig.capabilities.supportsInAppApkUpdate) {
+                resolveApkDownloadUrl(release)
+            } else {
+                release.htmlUrl
+            }
             settingsRepository.saveLatestReleaseInfo(
                 tag = release.tagName,
-                downloadUrl = directUrl,
+                downloadUrl = cachedUrl,
                 body = release.body.orEmpty()
             )
             return release

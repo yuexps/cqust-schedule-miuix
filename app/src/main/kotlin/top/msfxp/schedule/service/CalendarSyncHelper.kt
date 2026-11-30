@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -142,6 +143,8 @@ class CalendarSyncHelper(
 
                 // 精细化增量同步，不全量删除已存在的事件
                 incrementalSyncCalendarEvents(calendarId, desiredList)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("CalendarSyncHelper", "Sync schedule to calendar failed", e)
                 false
@@ -530,6 +533,8 @@ class CalendarSyncHelper(
                 val selectionArgs = arrayOf(accountName, CALENDAR_ACCOUNT_TYPE)
                 context.contentResolver.delete(uri, selection, selectionArgs)
                 true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("CalendarSyncHelper", "Delete schedule calendar failed", e)
                 false

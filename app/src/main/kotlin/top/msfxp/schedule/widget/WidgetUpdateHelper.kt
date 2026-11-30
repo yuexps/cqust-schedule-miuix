@@ -11,6 +11,7 @@ import android.graphics.Paint
 import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
@@ -68,18 +69,28 @@ suspend fun updateAllAppWidgets(context: Context) = withContext(Dispatchers.IO) 
         val tableId = scheduleRepo.getOrCreateDefaultTableId()
 
         val todayCourses = if (currentWeek == null) emptyList() else scheduleRepo.getTodayCourses(tableId, currentSemester?.id.orEmpty(), today.isoDayOfWeekNumber, currentWeek)
-        val todayExams = if (isVacation) emptyList() else runCatching {
+        val todayExams = if (isVacation) emptyList() else try {
             WidgetDependencyContainer.examRepository
                 .getExamsOnce(tableId, currentSemester?.id.orEmpty())
                 .filter { it.isScheduled && it.examDate == today.toString() }
-        }.getOrDefault(emptyList())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
 
         val appWidgetManager = AppWidgetManager.getInstance(context)
         val widgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, ScheduleWidgetProvider::class.java))
         if (widgetIds.isNotEmpty()) {
-            val settings = runCatching { WidgetDependencyContainer.settingsRepository.getAppSettingsOnce() }.getOrNull()
+            val settings = try {
+                WidgetDependencyContainer.settingsRepository.getAppSettingsOnce()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
             val palette = parseCoursePaletteJson(settings?.customCourseColorsJson)
-            val courseColorIndexMap = runCatching {
+            val courseColorIndexMap = try {
                 val semesterId = currentSemester?.id.orEmpty()
                 if (semesterId.isBlank()) {
                     emptyMap()
@@ -87,11 +98,17 @@ suspend fun updateAllAppWidgets(context: Context) = withContext(Dispatchers.IO) 
                     scheduleRepo.getAllCoursesWithEventsOnce(tableId, semesterId)
                         .associate { it.course.id to it.course.colorIndex }
                 }
-            }.getOrDefault(emptyMap())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyMap()
+            }
             val agenda = buildAgendaItems(context, todayCourses, todayExams, palette, courseColorIndexMap)
             val views = renderScheduleWidget(context, today, agenda, isVacation)
             appWidgetManager.updateAppWidget(widgetIds, views)
         }
+    } catch (e: CancellationException) {
+        throw e
     } catch (_: Exception) {
         // 静默兜底保证桌面不抛异常
     }

@@ -32,15 +32,15 @@ import platform.Foundation.CFBridgingRelease
 import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSBundle
 import platform.Foundation.NSData
-import platform.Foundation.NSString
-import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.NSThread
 import platform.Foundation.create
-import platform.Foundation.dataUsingEncoding
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
 import platform.Security.SecRandomCopyBytes
 import platform.Security.errSecSuccess
+import platform.Security.kSecAttrAccessible
+import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
 import platform.Security.kSecAttrAccount
 import platform.Security.kSecAttrService
 import platform.Security.kSecClass
@@ -52,6 +52,7 @@ import platform.Security.kSecReturnData
 import platform.Security.kSecValueData
 import platform.CoreFoundation.CFDictionaryCreateMutable
 import platform.CoreFoundation.CFDictionarySetValue
+import platform.CoreFoundation.CFRelease
 import platform.CoreFoundation.CFTypeRefVar
 import platform.CoreFoundation.kCFBooleanTrue
 import platform.CoreGraphics.CGPointMake
@@ -85,7 +86,7 @@ actual object PlatformConfig {
         supportsDesktopWidget = false
     )
     actual var appVersionName: String =
-        (NSBundle.mainBundle.infoDictionary?.get("CFBundleShortVersionString") as? String) ?: "1.1.4"
+        (NSBundle.mainBundle.infoDictionary?.get("CFBundleShortVersionString") as? String) ?: "1.1.5"
 }
 
 // iOS 端 Ktor Darwin HTTP 客户端工厂
@@ -115,6 +116,10 @@ actual object PlatformCryptoProvider {
 @OptIn(ExperimentalForeignApi::class)
 private object IosPlatformAesCipher : PlatformAesCipher {
     override fun encryptAesCfbNoPadding(plain: ByteArray, key: ByteArray, iv: ByteArray): ByteArray {
+        require(key.size == 16 || key.size == 24 || key.size == 32) { "Invalid AES key size: ${key.size}" }
+        require(iv.size == kCCBlockSizeAES128.toInt()) { "Invalid AES IV size: ${iv.size}" }
+        if (plain.isEmpty()) return ByteArray(0)
+
         val outBuf = ByteArray(plain.size + kCCBlockSizeAES128.toInt())
         memScoped {
             val cryptorRef = alloc<CCCryptorRefVar>()
@@ -152,18 +157,22 @@ private object IosPlatformAesCipher : PlatformAesCipher {
                     }
                 }
                 check(statusUpdate == kCCSuccess) { "AES-CFB update failed: $statusUpdate" }
-                val moved2 = alloc<size_tVar>()
-                val offset = moved1.value.toInt()
-                val statusFinal = outBuf.usePinned { outPinned ->
-                    CCCryptorFinal(
-                        cryptorRef.value,
-                        outPinned.addressOf(offset),
-                        (outBuf.size - offset).convert(),
-                        moved2.ptr
-                    )
+                val offset = moved1.value.toInt().coerceIn(0, outBuf.size)
+                var finalMoved = 0
+                if (offset < outBuf.size) {
+                    val moved2 = alloc<size_tVar>()
+                    val statusFinal = outBuf.usePinned { outPinned ->
+                        CCCryptorFinal(
+                            cryptorRef.value,
+                            outPinned.addressOf(offset),
+                            (outBuf.size - offset).convert(),
+                            moved2.ptr
+                        )
+                    }
+                    check(statusFinal == kCCSuccess) { "AES-CFB final failed: $statusFinal" }
+                    finalMoved = moved2.value.toInt()
                 }
-                check(statusFinal == kCCSuccess) { "AES-CFB final failed: $statusFinal" }
-                return outBuf.copyOf(offset + moved2.value.toInt())
+                return outBuf.copyOf((offset + finalMoved).coerceIn(0, outBuf.size))
             } finally {
                 // 创建失败时 cryptorRef 为空，避免空指针释放
                 cryptorRef.value?.let { CCCryptorRelease(it) }
@@ -172,13 +181,16 @@ private object IosPlatformAesCipher : PlatformAesCipher {
     }
 
     override fun encryptAesCbcPkcs7(plain: ByteArray, key: ByteArray, iv: ByteArray): ByteArray {
+        require(key.size == 16 || key.size == 24 || key.size == 32) { "Invalid AES key size: ${key.size}" }
+        require(iv.size == kCCBlockSizeAES128.toInt()) { "Invalid AES IV size: ${iv.size}" }
+
         val outBuf = ByteArray(plain.size + kCCBlockSizeAES128.toInt())
         memScoped {
             val moved = alloc<size_tVar>()
             val status = key.usePinned { keyPinned ->
                 iv.usePinned { ivPinned ->
-                    plain.usePinned { inPinned ->
-                        outBuf.usePinned { outPinned ->
+                    outBuf.usePinned { outPinned ->
+                        if (plain.isEmpty()) {
                             CCCrypt(
                                 op = kCCEncrypt,
                                 alg = kCCAlgorithmAES,
@@ -186,18 +198,34 @@ private object IosPlatformAesCipher : PlatformAesCipher {
                                 key = keyPinned.addressOf(0),
                                 keyLength = key.size.convert(),
                                 iv = ivPinned.addressOf(0),
-                                dataIn = inPinned.addressOf(0),
-                                dataInLength = plain.size.convert(),
+                                dataIn = null,
+                                dataInLength = 0u,
                                 dataOut = outPinned.addressOf(0),
                                 dataOutAvailable = outBuf.size.convert(),
                                 dataOutMoved = moved.ptr
                             )
+                        } else {
+                            plain.usePinned { inPinned ->
+                                CCCrypt(
+                                    op = kCCEncrypt,
+                                    alg = kCCAlgorithmAES,
+                                    options = kCCOptionPKCS7Padding,
+                                    key = keyPinned.addressOf(0),
+                                    keyLength = key.size.convert(),
+                                    iv = ivPinned.addressOf(0),
+                                    dataIn = inPinned.addressOf(0),
+                                    dataInLength = plain.size.convert(),
+                                    dataOut = outPinned.addressOf(0),
+                                    dataOutAvailable = outBuf.size.convert(),
+                                    dataOutMoved = moved.ptr
+                                )
+                            }
                         }
                     }
                 }
             }
             check(status == kCCSuccess) { "AES-CBC encrypt failed: $status" }
-            return outBuf.copyOf(moved.value.toInt())
+            return outBuf.copyOf(moved.value.toInt().coerceIn(0, outBuf.size))
         }
     }
 
@@ -244,7 +272,8 @@ private object IosKeychainCredentialCrypto : PlatformCredentialCrypto {
         val data = bytes.usePinned { pinned ->
             NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong())
         }
-        val query = CFDictionaryCreateMutable(null, 4, null, null) ?: return
+        val query = CFDictionaryCreateMutable(null, 5, null, null)
+            ?: throw IllegalStateException("Keychain query allocation failed")
         val serviceRef = CFBridgingRetain(SERVICE_NAME)
         val accountRef = CFBridgingRetain(ACCOUNT_NAME)
         val dataRef = CFBridgingRetain(data)
@@ -253,12 +282,15 @@ private object IosKeychainCredentialCrypto : PlatformCredentialCrypto {
             CFDictionarySetValue(query, kSecAttrService, serviceRef)
             CFDictionarySetValue(query, kSecAttrAccount, accountRef)
             CFDictionarySetValue(query, kSecValueData, dataRef)
-            SecItemAdd(query, null)
+            CFDictionarySetValue(query, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+            val status = SecItemAdd(query, null)
+            check(status == errSecSuccess) { "Keychain save failed: $status" }
         } finally {
-            CFBridgingRelease(serviceRef)
-            CFBridgingRelease(accountRef)
-            CFBridgingRelease(dataRef)
-            CFBridgingRelease(query)
+            // 按顺序释放字典与值引用
+            CFRelease(query)
+            if (dataRef != null) CFBridgingRelease(dataRef)
+            if (accountRef != null) CFBridgingRelease(accountRef)
+            if (serviceRef != null) CFBridgingRelease(serviceRef)
         }
     }
 
@@ -277,16 +309,17 @@ private object IosKeychainCredentialCrypto : PlatformCredentialCrypto {
             if (status != errSecSuccess || result.value == null) return null
             val data = CFBridgingRelease(result.value) as? NSData ?: return null
             val len = data.length.toInt()
+            val srcBytes = data.bytes ?: return ""
             if (len <= 0) return ""
             val bytes = ByteArray(len)
             bytes.usePinned { pinned ->
-                memcpy(pinned.addressOf(0), data.bytes, data.length)
+                memcpy(pinned.addressOf(0), srcBytes, data.length)
             }
             bytes.decodeToString()
         } finally {
-            CFBridgingRelease(serviceRef)
-            CFBridgingRelease(accountRef)
-            CFBridgingRelease(query)
+            CFRelease(query)
+            if (accountRef != null) CFBridgingRelease(accountRef)
+            if (serviceRef != null) CFBridgingRelease(serviceRef)
         }
     }
 
@@ -300,9 +333,20 @@ private object IosKeychainCredentialCrypto : PlatformCredentialCrypto {
             CFDictionarySetValue(query, kSecAttrAccount, accountRef)
             SecItemDelete(query)
         } finally {
-            CFBridgingRelease(serviceRef)
-            CFBridgingRelease(accountRef)
-            CFBridgingRelease(query)
+            CFRelease(query)
+            if (accountRef != null) CFBridgingRelease(accountRef)
+            if (serviceRef != null) CFBridgingRelease(serviceRef)
+        }
+    }
+}
+
+// 在主线程安全执行 UIKit 操作
+private inline fun runOnMainThread(crossinline block: () -> Unit) {
+    if (NSThread.isMainThread()) {
+        runCatching { block() }
+    } else {
+        dispatch_async(dispatch_get_main_queue()) {
+            runCatching { block() }
         }
     }
 }
@@ -311,25 +355,41 @@ private object IosKeychainCredentialCrypto : PlatformCredentialCrypto {
 object IosPlatformExternalHandler : PlatformExternalHandler {
     override fun openBrowser(url: String): Boolean {
         val nsUrl = platform.Foundation.NSURL.URLWithString(url) ?: return false
-        val app = platform.UIKit.UIApplication.sharedApplication
-        if (!app.canOpenURL(nsUrl)) return false
-        app.openURL(nsUrl, options = emptyMap<Any?, Any>(), completionHandler = null)
+        val scheme = nsUrl.scheme?.lowercase() ?: return false
+        val isHttp = scheme == "http" || scheme == "https"
+        if (!isHttp && NSThread.isMainThread()) {
+            if (!UIApplication.sharedApplication.canOpenURL(nsUrl)) return false
+        }
+        runOnMainThread {
+            val app = UIApplication.sharedApplication
+            if (isHttp || app.canOpenURL(nsUrl)) {
+                app.openURL(nsUrl, options = emptyMap<Any?, Any>(), completionHandler = null)
+            }
+        }
         return true
     }
 
     override fun copyToClipboard(text: String, label: String) {
-        platform.UIKit.UIPasteboard.generalPasteboard.string = text
+        runOnMainThread {
+            platform.UIKit.UIPasteboard.generalPasteboard.string = text
+        }
     }
 
     override fun joinQQGroup(key: String): Boolean {
-        val scheme = "mqqapi://card/show_pslcard?src_type=internal&version=1&card_type=group&uin=767082393"
+        val encodedKey = key.trim().encodeURLParameter()
+        val scheme = if (encodedKey.isNotEmpty()) {
+            "mqqapi://card/show_pslcard?src_type=internal&version=1&uin=767082393&key=$encodedKey&card_type=group&source=external"
+        } else {
+            "mqqapi://card/show_pslcard?src_type=internal&version=1&card_type=group&uin=767082393"
+        }
         return openBrowser(scheme)
     }
 
     override fun showToast(message: String) = showIosToast(message)
 
     override fun getAvailableMapApps(): List<PlatformMapAppItem> {
-        val app = platform.UIKit.UIApplication.sharedApplication
+        if (!NSThread.isMainThread()) return emptyList()
+        val app = UIApplication.sharedApplication
         val schemes = listOf(
             MapAppType.APPLE to "maps://",
             MapAppType.AMAP to "iosamap://",
@@ -348,15 +408,19 @@ object IosPlatformExternalHandler : PlatformExternalHandler {
             return openBrowser("maps://?daddr=$encoded&dirflg=w") ||
                 openBrowser("https://maps.apple.com/?daddr=$encoded&dirflg=w")
         }
+        val fromEncoded = "我的位置".encodeURLParameter()
         val urlStr = when (type) {
             MapAppType.APPLE -> "maps://?daddr=$encoded&dirflg=w"
             MapAppType.AMAP -> "iosamap://path?sourceApplication=cqust_schedule&dname=$encoded&dev=0&t=2"
             MapAppType.BAIDU -> "baidumap://map/direction?destination=$encoded&mode=walking&src=ios.cqust.schedule"
-            MapAppType.TENCENT -> "qqmap://map/routeplan?type=walk&from=我的位置&to=$encoded&referer=cqust_schedule"
+            MapAppType.TENCENT -> "qqmap://map/routeplan?type=walk&from=$fromEncoded&to=$encoded&referer=cqust_schedule"
         }
         return openBrowser(urlStr)
     }
 }
+
+// 当前展示中的 Toast 视图引用
+private var activeToastView: UILabel? = null
 
 // 定位当前 key window（Toast 浮层挂载目标）
 private fun resolveIosKeyWindow(): UIWindow? {
@@ -371,36 +435,47 @@ private fun resolveIosKeyWindow(): UIWindow? {
 private fun showIosToast(message: String) {
     if (message.isBlank()) return
     dispatch_async(dispatch_get_main_queue()) {
-        val window = resolveIosKeyWindow() ?: return@dispatch_async
-        val toast = UILabel().apply {
-            text = message
-            numberOfLines = 0L
-            textAlignment = NSTextAlignmentCenter
-            textColor = UIColor.whiteColor
-            font = UIFont.systemFontOfSize(14.0)
-            backgroundColor = UIColor.blackColor.colorWithAlphaComponent(0.82)
-            alpha = 0.0
-        }
-        toast.layer.cornerRadius = 12.0
-        toast.layer.masksToBounds = true
+        runCatching {
+            val window = resolveIosKeyWindow() ?: return@runCatching
+            activeToastView?.removeFromSuperview()
+            val toast = UILabel().apply {
+                text = message
+                numberOfLines = 0L
+                textAlignment = NSTextAlignmentCenter
+                textColor = UIColor.whiteColor
+                font = UIFont.systemFontOfSize(14.0)
+                backgroundColor = UIColor.blackColor.colorWithAlphaComponent(0.82)
+                alpha = 0.0
+            }
+            toast.layer.cornerRadius = 12.0
+            toast.layer.masksToBounds = true
 
-        val (windowWidth, windowHeight) = window.bounds.useContents { size.width to size.height }
-        val maxContentWidth = windowWidth * 0.78
-        val (contentWidth, contentHeight) = toast
-            .sizeThatFits(CGSizeMake(maxContentWidth, Double.MAX_VALUE))
-            .useContents { width to height }
-        // UIView.frame 在 Kotlin/Native 中为只读属性，需通过 setFrame 赋值
-        toast.setFrame(CGRectMake(0.0, 0.0, contentWidth + 32.0, contentHeight + 20.0))
-        toast.center = CGPointMake(windowWidth / 2.0, windowHeight * 0.8)
-        window.addSubview(toast)
+            val (windowWidth, windowHeight) = window.bounds.useContents { size.width to size.height }
+            val maxContentWidth = (windowWidth * 0.78).coerceAtLeast(120.0)
+            val (contentWidth, contentHeight) = toast
+                .sizeThatFits(CGSizeMake(maxContentWidth, Double.MAX_VALUE))
+                .useContents { width to height }
+            // UIView.frame 在 Kotlin/Native 中为只读属性，需通过 setFrame 赋值
+            toast.setFrame(CGRectMake(0.0, 0.0, contentWidth + 32.0, contentHeight + 20.0))
+            toast.center = CGPointMake(windowWidth / 2.0, windowHeight * 0.8)
+            activeToastView = toast
+            window.addSubview(toast)
 
-        UIView.animateWithDuration(0.2, animations = { toast.alpha = 1.0 })
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1_800_000_000L), dispatch_get_main_queue()) {
-            UIView.animateWithDuration(
-                duration = 0.25,
-                animations = { toast.alpha = 0.0 },
-                completion = { toast.removeFromSuperview() }
-            )
+            UIView.animateWithDuration(0.2, animations = { toast.alpha = 1.0 })
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1_800_000_000L), dispatch_get_main_queue()) {
+                runCatching {
+                    UIView.animateWithDuration(
+                        duration = 0.25,
+                        animations = { toast.alpha = 0.0 },
+                        completion = {
+                            runCatching {
+                                toast.removeFromSuperview()
+                                if (activeToastView === toast) activeToastView = null
+                            }
+                        }
+                    )
+                }
+            }
         }
     }
 }

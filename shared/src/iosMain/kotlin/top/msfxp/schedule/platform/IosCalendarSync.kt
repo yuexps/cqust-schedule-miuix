@@ -2,10 +2,13 @@
 
 package top.msfxp.schedule.platform
 
-import kotlinx.coroutines.Dispatchers
+import kotlinx.cinterop.useContents
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -29,13 +32,15 @@ import platform.EventKit.EKCalendar
 import platform.EventKit.EKEntityType
 import platform.EventKit.EKEvent
 import platform.EventKit.EKEventStore
+import platform.EventKit.EKSource
+import platform.EventKit.EKSourceType
 import platform.EventKit.EKSpan
 import platform.Foundation.NSDate
 import platform.Foundation.NSError
+import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSURL
 import platform.Foundation.timeIntervalSince1970
-import platform.UIKit.UIDevice
 import top.msfxp.schedule.data.model.CourseEventWithMeta
 import top.msfxp.schedule.data.model.CourseAdjustment
 import top.msfxp.schedule.data.model.CourseWithEvents
@@ -102,6 +107,9 @@ class IosCalendarSync(
 
     private val store = EKEventStore()
     private val syncMutex = Mutex()
+    // EventKit 后台单线程串行调度器
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val calendarDispatcher = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + iosCoroutineExceptionHandler + Dispatchers.IO)
 
     // 课表、调课或考试变化时自动刷新已授权的系统日历
@@ -136,15 +144,17 @@ class IosCalendarSync(
     fun hasCalendarAccess(): Boolean =
         isAuthorizedStatus(EKEventStore.authorizationStatusForEntityType(EKEntityType.EKEntityTypeEvent))
 
-    override suspend fun ensureCalendarAccess(): Boolean = withContext(Dispatchers.Main) {
+    override suspend fun ensureCalendarAccess(): Boolean = withContext(calendarDispatcher) {
         requestCalendarAccess()
     }
 
-    override suspend fun syncCurrentScheduleToCalendar(): Boolean = withContext(Dispatchers.Main) {
+    override suspend fun syncCurrentScheduleToCalendar(): Boolean = withContext(calendarDispatcher) {
         if (!requestCalendarAccess()) return@withContext false
         syncMutex.withLock {
             try {
                 performSync()
+            } catch (e: CancellationException) {
+                throw e
             } catch (error: Exception) {
                 println("iOS calendar sync failed: ${error.message ?: "unknown error"}")
                 false
@@ -152,18 +162,26 @@ class IosCalendarSync(
         }
     }
 
-    override suspend fun deleteScheduleCalendar(): Boolean = withContext(Dispatchers.Main) {
+    override suspend fun deleteScheduleCalendar(): Boolean = withContext(calendarDispatcher) {
         if (!requestCalendarAccess()) return@withContext false
         syncMutex.withLock {
             try {
-                val calendars = findScheduleCalendars()
+                val appTitle = getString(Res.string.app_name)
+                val calendars = findScheduleCalendars(fallbackTitle = appTitle)
                 val removed = calendars.all {
                     store.removeCalendar(it, commit = false, error = null)
                 }
                 val committed = removed && (calendars.isEmpty() || store.commit(error = null))
-                if (committed) NSUserDefaults.standardUserDefaults.removeObjectForKey(CALENDAR_IDENTIFIER_KEY)
+                if (committed) {
+                    NSUserDefaults.standardUserDefaults.removeObjectForKey(CALENDAR_IDENTIFIER_KEY)
+                } else {
+                    store.reset()
+                }
                 committed
+            } catch (e: CancellationException) {
+                throw e
             } catch (error: Exception) {
+                store.reset()
                 println("iOS calendar deletion failed: ${error.message ?: "unknown error"}")
                 false
             }
@@ -333,7 +351,11 @@ class IosCalendarSync(
             changeCount++
         }
 
-        if (changeCount > 0) allSucceeded = store.commit(error = null) && allSucceeded
+        if (changeCount > 0) {
+            val committed = store.commit(error = null)
+            if (!committed) store.reset()
+            allSucceeded = committed && allSucceeded
+        }
         return allSucceeded
     }
 
@@ -378,17 +400,37 @@ class IosCalendarSync(
     }
 
     // 查找“重科课表”专属日历
-    private fun findScheduleCalendars(): List<EKCalendar> {
-        val identifier = NSUserDefaults.standardUserDefaults.stringForKey(CALENDAR_IDENTIFIER_KEY)
-            ?: return emptyList()
-        return store.calendarsForEntityType(EKEntityType.EKEntityTypeEvent)
+    private fun findScheduleCalendars(fallbackTitle: String? = null): List<EKCalendar> {
+        val writableCalendars = store.calendarsForEntityType(EKEntityType.EKEntityTypeEvent)
             .filterIsInstance<EKCalendar>()
-            .filter { it.allowsContentModifications && it.calendarIdentifier == identifier }
+            .filter { it.allowsContentModifications }
+        val identifier = NSUserDefaults.standardUserDefaults.stringForKey(CALENDAR_IDENTIFIER_KEY)
+        if (!identifier.isNullOrBlank()) {
+            val matchedById = writableCalendars.filter { it.calendarIdentifier == identifier }
+            if (matchedById.isNotEmpty()) return matchedById
+        }
+        if (!fallbackTitle.isNullOrBlank()) {
+            return writableCalendars.filter { it.title == fallbackTitle }
+        }
+        return emptyList()
+    }
+
+    // 选择可用的可写日历账户源
+    private fun resolveWritableCalendarSource(): EKSource? {
+        store.defaultCalendarForNewEvents?.source?.let { return it }
+        val sources = store.sources.filterIsInstance<EKSource>()
+        return sources.firstOrNull { it.sourceType == EKSourceType.EKSourceTypeCalDAV }
+            ?: sources.firstOrNull { it.sourceType == EKSourceType.EKSourceTypeLocal }
+            ?: sources.firstOrNull()
     }
 
     // 获取或创建专属日历
     private fun getOrCreateCalendar(title: String): EKCalendar? {
-        findScheduleCalendars().firstOrNull()?.let { calendar ->
+        findScheduleCalendars(fallbackTitle = title).firstOrNull()?.let { calendar ->
+            NSUserDefaults.standardUserDefaults.setObject(
+                calendar.calendarIdentifier,
+                forKey = CALENDAR_IDENTIFIER_KEY
+            )
             if (calendar.title != title) {
                 calendar.title = title
                 if (!store.saveCalendar(calendar, commit = true, error = null)) return null
@@ -397,7 +439,7 @@ class IosCalendarSync(
         }
         val calendar = EKCalendar.calendarForEntityType(EKEntityType.EKEntityTypeEvent, store)
         calendar.title = title
-        calendar.source = store.defaultCalendarForNewEvents?.source ?: return null
+        calendar.source = resolveWritableCalendarSource() ?: return null
         if (!store.saveCalendar(calendar, commit = true, error = null)) return null
         NSUserDefaults.standardUserDefaults.setObject(
             calendar.calendarIdentifier,
@@ -406,14 +448,16 @@ class IosCalendarSync(
         return calendar
     }
 
-    // 确认日历读写授权，必要时触发系统授权弹窗
+    // 确认日历读写授权并在必要时请求权限
     private suspend fun requestCalendarAccess(): Boolean {
         val status = EKEventStore.authorizationStatusForEntityType(EKEntityType.EKEntityTypeEvent)
         if (isAuthorizedStatus(status)) return true
         if (status == EKAuthorizationStatusDenied || status == EKAuthorizationStatusRestricted) return false
-        return suspendCancellableCoroutine { cont ->
-            val completion: (Boolean, NSError?) -> Unit = { granted, _ ->
-                if (cont.isActive) cont.resume(granted)
+        val granted = suspendCancellableCoroutine { cont ->
+            val completion: (Boolean, NSError?) -> Unit = { ok, _ ->
+                runCatching {
+                    if (cont.isActive) cont.resume(ok)
+                }
             }
             if (isIos17OrLater()) {
                 store.requestFullAccessToEventsWithCompletion(completion)
@@ -421,11 +465,13 @@ class IosCalendarSync(
                 store.requestAccessToEntityType(EKEntityType.EKEntityTypeEvent, completion)
             }
         }
+        if (granted) store.reset()
+        return granted
     }
 
-    // 系统版本是否不低于 iOS 17
+    // 判断系统版本是否不低于 iOS 17
     private fun isIos17OrLater(): Boolean =
-        (UIDevice.currentDevice.systemVersion.substringBefore('.').toIntOrNull() ?: 0) >= 17
+        NSProcessInfo.processInfo.operatingSystemVersion.useContents { majorVersion >= 17L }
 
     // 是否已获得完整日历权限
     private fun isAuthorizedStatus(status: Long): Boolean =

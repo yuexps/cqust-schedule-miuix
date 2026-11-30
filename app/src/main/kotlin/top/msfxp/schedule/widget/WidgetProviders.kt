@@ -3,6 +3,7 @@ package top.msfxp.schedule.widget
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -11,9 +12,17 @@ import top.msfxp.schedule.service.DndSchedulerWorker
 // 课程表 2x2 桌面微件提供者
 class ScheduleWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
-            updateAllAppWidgets(context)
-            DndSchedulerWorker.triggerImmediately(context)
+            try {
+                updateAllAppWidgets(context)
+                DndSchedulerWorker.triggerImmediately(context)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            } finally {
+                pendingResult.finish()
+            }
         }
     }
 }

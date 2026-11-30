@@ -27,7 +27,7 @@ actual object PlatformConfig {
         supportsInAppApkUpdate = true,
         supportsDesktopWidget = true
     )
-    actual var appVersionName: String = "1.1.4"
+    actual var appVersionName: String = "1.1.5"
 }
 
 // Android 端 Ktor HTTP 客户端工厂
@@ -81,7 +81,9 @@ private object AndroidKeyStoreCredentialCrypto : PlatformCredentialCrypto {
     private const val GCM_IV_LENGTH = 12
     private const val GCM_TAG_LENGTH = 128
 
-    private fun getOrCreateSecretKey(): SecretKey {
+    private val keyLock = Any()
+
+    private fun getOrCreateSecretKey(): SecretKey = synchronized(keyLock) {
         val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
         keyStore.getKey(KEY_ALIAS, null)?.let { return it as SecretKey }
 
@@ -95,7 +97,7 @@ private object AndroidKeyStoreCredentialCrypto : PlatformCredentialCrypto {
             .setKeySize(256)
             .build()
         keyGenerator.init(spec)
-        return keyGenerator.generateKey()
+        keyGenerator.generateKey()
     }
 
     override fun encrypt(rawText: String): String {
@@ -119,7 +121,7 @@ private object AndroidKeyStoreCredentialCrypto : PlatformCredentialCrypto {
         if (encryptedText.isEmpty()) return ""
         return try {
             val combined = Base64.decode(encryptedText)
-            if (combined.size <= GCM_IV_LENGTH) return encryptedText
+            if (combined.size <= GCM_IV_LENGTH) return ""
             val iv = combined.copyOfRange(0, GCM_IV_LENGTH)
             val cipherText = combined.copyOfRange(GCM_IV_LENGTH, combined.size)
             val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -127,8 +129,8 @@ private object AndroidKeyStoreCredentialCrypto : PlatformCredentialCrypto {
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), spec)
             cipher.doFinal(cipherText).decodeToString()
         } catch (e: Exception) {
-            Log.e("LocalCrypto", "KeyStore decryption failed, fallback to encrypted", e)
-            encryptedText
+            Log.e("LocalCrypto", "KeyStore decryption failed", e)
+            ""
         }
     }
 }

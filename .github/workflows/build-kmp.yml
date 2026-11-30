@@ -11,15 +11,115 @@ on:
         description: '构建 Android APK (arm64-v8a)'
         type: boolean
         default: true
+      publish_release:
+        description: '发布构建产物到 GitHub 与 Gitee Release'
+        type: boolean
+        default: false
+      version_name:
+        description: '版本号 (例如 1.1.5，仅勾选发布时生效，留空则保持当前版本)'
+        type: string
+        required: false
+        default: ''
+      release_title:
+        description: 'Release 标题 (选填，留空默认使用 Tag 名)'
+        type: string
+        required: false
+        default: ''
+      release_notes:
+        description: 'Release 更新说明 (选填，留空自动提取至上个 Tag 的提交记录)'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: write
 
 jobs:
+  prepare:
+    name: Resolve Version & Release Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      build_ref: ${{ steps.resolve.outputs.build_ref }}
+      version_name: ${{ steps.resolve.outputs.version_name }}
+      tag_name: ${{ steps.resolve.outputs.tag_name }}
+      release_title: ${{ steps.resolve.outputs.release_title }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve and Optionally Bump Version
+        id: resolve
+        run: |
+          PUBLISH="${{ inputs.publish_release }}"
+          BUILD_ANDROID="${{ inputs.build_android }}"
+          BUILD_IOS="${{ inputs.build_ios }}"
+
+          if [ "$PUBLISH" = "true" ] && [ "$BUILD_ANDROID" != "true" ] && [ "$BUILD_IOS" != "true" ]; then
+            echo "Error: 发布 Release 时至少需要勾选构建 Android 或 iOS 之一"
+            exit 1
+          fi
+
+          RAW_INPUT="${{ inputs.version_name }}"
+          INPUT_VERSION="${RAW_INPUT#v}"
+          CURRENT_VERSION=$(grep -E 'versionName\s*=\s*' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+
+          if [ "$PUBLISH" = "true" ] && [ -n "$INPUT_VERSION" ] && [ "$INPUT_VERSION" != "$CURRENT_VERSION" ]; then
+            echo "Updating project version from $CURRENT_VERSION to $INPUT_VERSION..."
+            OLD_CODE=$(grep -E 'versionCode\s*=\s*' app/build.gradle.kts | head -n 1 | sed -E 's/.*versionCode\s*=\s*([0-9]+).*/\1/')
+            NEW_CODE=$((OLD_CODE + 1))
+
+            sed -i -E "s/(versionCode\s*=\s*)[0-9]+/\1$NEW_CODE/" app/build.gradle.kts
+            sed -i -E "s/(versionName\s*=\s*\")[^\"]+(\")/\1$INPUT_VERSION\2/" app/build.gradle.kts
+            sed -i -E "s/(MARKETING_VERSION:\s*).*/\1$INPUT_VERSION/" iosApp/project.yml
+            sed -i -E "s/(CURRENT_PROJECT_VERSION:\s*)[0-9]+/\1$NEW_CODE/" iosApp/project.yml
+            sed -i -E "s/(appVersionName: String = \")[^\"]+(\")/\1$INPUT_VERSION\2/" shared/src/androidMain/kotlin/top/msfxp/schedule/platform/PlatformAndroid.kt
+            sed -i -E '/CFBundleShortVersionString/s/(\?: ")[^"]+(")/\1'"$INPUT_VERSION"'\2/' shared/src/iosMain/kotlin/top/msfxp/schedule/platform/PlatformIos.kt
+
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add app/build.gradle.kts iosApp/project.yml shared/src/androidMain/kotlin/top/msfxp/schedule/platform/PlatformAndroid.kt shared/src/iosMain/kotlin/top/msfxp/schedule/platform/PlatformIos.kt
+            git commit -m "chore(release): bump version to $INPUT_VERSION (code $NEW_CODE) [skip ci]"
+            git push origin HEAD:${{ github.ref_name }}
+
+            VERSION_NAME="$INPUT_VERSION"
+          else
+            VERSION_NAME="$CURRENT_VERSION"
+          fi
+
+          if [ -z "$VERSION_NAME" ]; then
+            echo "Error: Could not resolve valid version"
+            exit 1
+          fi
+
+          BUILD_REF=$(git rev-parse HEAD)
+          TAG_NAME="v${VERSION_NAME}"
+          if [ -n "${{ inputs.release_title }}" ]; then
+            RELEASE_TITLE="${{ inputs.release_title }}"
+          else
+            RELEASE_TITLE="${TAG_NAME}"
+          fi
+
+          echo "build_ref=$BUILD_REF" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "release_title=$RELEASE_TITLE" >> "$GITHUB_OUTPUT"
+
+          echo "Build Ref: $BUILD_REF"
+          echo "Version: $VERSION_NAME"
+          echo "Tag: $TAG_NAME"
+
   build-android:
     name: Build Android Release APK (arm64-v8a)
+    needs: prepare
     if: ${{ inputs.build_android }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.build_ref }}
 
       - name: Setup Java JDK 21
         uses: actions/setup-java@v4
@@ -33,10 +133,12 @@ jobs:
       - name: Run Unit Tests & Build Release APK (R8)
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon --stacktrace
+          ./gradlew :shared:testAndroidHostTest :app:testDebugUnitTest :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Sign Release APK (If Secrets Configured)
+      - name: Sign Release APK
         env:
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+          PUBLISH_RELEASE: ${{ inputs.publish_release }}
           KEYSTORE_BASE64: ${{ secrets.SIGNING_KEY }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -51,19 +153,24 @@ jobs:
 
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEY_ALIAS" ]; then
             APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+            TARGET_APK="$APK_DIR/cqust-schedule-${TAG_NAME}-arm64-v8a.apk"
             echo "$KEYSTORE_BASE64" | base64 -d > release.jks
             "$APKSIGNER" sign \
               --ks release.jks \
               --ks-key-alias "$KEY_ALIAS" \
               --ks-pass pass:"$KEYSTORE_PASSWORD" \
               --key-pass pass:"$KEY_PASSWORD" \
-              --out "$APK_DIR/cqust-schedule-android-arm64.apk" \
+              --out "$TARGET_APK" \
               "$SRC_APK"
             rm -f release.jks
-            echo "FINAL_APK_PATH=$APK_DIR/cqust-schedule-android-arm64.apk" >> $GITHUB_ENV
+            echo "FINAL_APK_PATH=$TARGET_APK" >> "$GITHUB_ENV"
+          elif [ "$PUBLISH_RELEASE" = "true" ]; then
+            echo "Error: 发布 Release 需要先在仓库 Secrets 中配置 SIGNING_KEY, KEY_ALIAS, KEYSTORE_PASSWORD, KEY_PASSWORD"
+            exit 1
           else
-            cp "$SRC_APK" "$APK_DIR/cqust-schedule-android-arm64-unsigned.apk"
-            echo "FINAL_APK_PATH=$APK_DIR/cqust-schedule-android-arm64-unsigned.apk" >> $GITHUB_ENV
+            TARGET_APK="$APK_DIR/cqust-schedule-${TAG_NAME}-arm64-v8a-unsigned.apk"
+            cp "$SRC_APK" "$TARGET_APK"
+            echo "FINAL_APK_PATH=$TARGET_APK" >> "$GITHUB_ENV"
           fi
 
       - name: Upload Android Release APK
@@ -74,11 +181,14 @@ jobs:
 
   build-ios:
     name: Build iOS Release IPA (arm64)
+    needs: prepare
     if: ${{ inputs.build_ios }}
     runs-on: macos-15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.build_ref }}
 
       - name: Setup Java JDK 21
         uses: actions/setup-java@v4
@@ -110,6 +220,8 @@ jobs:
             build
 
       - name: Verify Info.plist & Compose Resources, Package Release IPA
+        env:
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
         run: |
           APP_PATH=$(find iosApp/build/Build/Products/Release-iphoneos -name "CqustSchedule.app" -type d | head -n 1)
           if [ -z "$APP_PATH" ]; then
@@ -133,10 +245,12 @@ jobs:
             echo "Error: Info.plist 版本 ($ACTUAL_VERSION) 与 project.yml ($EXPECTED_VERSION) 不一致"
             exit 1
           fi
+          IPA_NAME="cqust-schedule-${TAG_NAME}-ios-arm64-unsigned.ipa"
           mkdir -p build_ipa/Payload
           cp -R "$APP_PATH" build_ipa/Payload/
           cd build_ipa
-          zip -qry ../cqust-schedule-ios-arm64-unsigned.ipa Payload
+          zip -qry "../${IPA_NAME}" Payload
+          echo "FINAL_IPA_PATH=${IPA_NAME}" >> "$GITHUB_ENV"
 
       - name: Verify & Package dSYM (用于符号化 .ips 崩溃日志)
         run: |
@@ -162,10 +276,134 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cqust-schedule-ios-arm64
-          path: cqust-schedule-ios-arm64-unsigned.ipa
+          path: ${{ env.FINAL_IPA_PATH }}
 
       - name: Upload iOS Release dSYM
         uses: actions/upload-artifact@v4
         with:
           name: cqust-schedule-ios-dsym
           path: build_dsym/
+
+  publish-release:
+    name: Publish to GitHub & Gitee Release
+    needs: [prepare, build-android, build-ios]
+    if: >-
+      ${{
+        !cancelled() &&
+        inputs.publish_release &&
+        (inputs.build_android || inputs.build_ios) &&
+        (needs.build-android.result == 'success' || needs.build-android.result == 'skipped') &&
+        (needs.build-ios.result == 'success' || needs.build-ios.result == 'skipped')
+      }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.build_ref }}
+          fetch-depth: 0
+
+      - name: Download Android APK Artifact
+        if: ${{ inputs.build_android }}
+        uses: actions/download-artifact@v4
+        with:
+          name: cqust-schedule-android-arm64
+          path: release_assets
+
+      - name: Download iOS IPA Artifact
+        if: ${{ inputs.build_ios }}
+        uses: actions/download-artifact@v4
+        with:
+          name: cqust-schedule-ios-arm64
+          path: release_assets
+
+      - name: Prepare Release Notes & Verify Assets
+        run: |
+          if [ ! -d release_assets ] || [ -z "$(ls -A release_assets)" ]; then
+            echo "Error: release_assets 目录为空，无产物可发布"
+            exit 1
+          fi
+          echo "Assets to publish:"
+          ls -lh release_assets/
+
+          if [ -n "${{ inputs.release_notes }}" ]; then
+            RELEASE_NOTES="${{ inputs.release_notes }}"
+          else
+            PREV_TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
+            if [ -n "$PREV_TAG" ]; then
+              echo "Extracting changelog since previous tag: $PREV_TAG"
+              RELEASE_NOTES=$(git log "${PREV_TAG}..HEAD" --pretty=format:"- %s" --no-merges | grep -v "\[skip ci\]" || true)
+            else
+              echo "No previous tag found, extracting recent commits"
+              RELEASE_NOTES=$(git log -n 10 --pretty=format:"- %s" --no-merges | grep -v "\[skip ci\]" || true)
+            fi
+            if [ -z "$RELEASE_NOTES" ]; then
+              RELEASE_NOTES="常规体验优化与问题修复"
+            fi
+          fi
+
+          {
+            echo "RELEASE_NOTES<<GITHUB_ENV_EOF"
+            echo "$RELEASE_NOTES"
+            echo "GITHUB_ENV_EOF"
+          } >> "$GITHUB_ENV"
+
+      - name: Publish to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag_name }}
+          target_commitish: ${{ needs.prepare.outputs.build_ref }}
+          name: ${{ needs.prepare.outputs.release_title }}
+          body: ${{ env.RELEASE_NOTES }}
+          files: release_assets/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish to Gitee Release
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+          RELEASE_TITLE: ${{ needs.prepare.outputs.release_title }}
+          TARGET_COMMITISH: ${{ github.ref_name }}
+        run: |
+          if [ -z "$GITEE_TOKEN" ]; then
+            echo "GITEE_TOKEN not set, skipping Gitee release publish."
+            exit 0
+          fi
+
+          echo "Checking existing Gitee Release for ${TAG_NAME}..."
+          EXISTING_RELEASE=$(curl -s "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/tags/${TAG_NAME}?access_token=${GITEE_TOKEN}")
+          EXISTING_ID=$(echo "$EXISTING_RELEASE" | jq -r '.id // empty' 2>/dev/null || true)
+
+          if [ -n "$EXISTING_ID" ]; then
+            echo "Found existing Gitee Release (ID: $EXISTING_ID), deleting it to overwrite..."
+            curl -sS --fail-with-body -X DELETE "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/${EXISTING_ID}?access_token=${GITEE_TOKEN}"
+            sleep 1
+          fi
+
+          echo "Creating new Gitee Release for ${TAG_NAME}..."
+          CREATE_PAYLOAD=$(jq -n \
+            --arg access_token "$GITEE_TOKEN" \
+            --arg tag_name "$TAG_NAME" \
+            --arg name "$RELEASE_TITLE" \
+            --arg body "$RELEASE_NOTES" \
+            --arg target_commitish "$TARGET_COMMITISH" \
+            '{access_token: $access_token, tag_name: $tag_name, name: $name, body: $body, prerelease: false, target_commitish: $target_commitish}')
+
+          CREATE_RESP=$(curl -sS --fail-with-body -X POST "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases" \
+            -H "Content-Type: application/json" \
+            -d "$CREATE_PAYLOAD")
+
+          RELEASE_ID=$(echo "$CREATE_RESP" | jq -r '.id // empty' 2>/dev/null || true)
+          if [ -z "$RELEASE_ID" ]; then
+            echo "Error: Failed to create Gitee release: $CREATE_RESP"
+            exit 1
+          fi
+
+          for ASSET_FILE in release_assets/*; do
+            echo "Uploading $(basename "$ASSET_FILE") to Gitee Release (ID: $RELEASE_ID)..."
+            UPLOAD_RESP=$(curl -sS --fail-with-body -X POST "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/${RELEASE_ID}/attach_files" \
+              -F "access_token=${GITEE_TOKEN}" \
+              -F "file=@${ASSET_FILE}")
+            echo "Uploaded $(basename "$ASSET_FILE"): $UPLOAD_RESP"
+          done

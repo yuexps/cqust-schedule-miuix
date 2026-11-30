@@ -13,11 +13,17 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.number
@@ -29,10 +35,12 @@ import platform.Foundation.NSData
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLIsExcludedFromBackupKey
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.writeToFile
+import kotlin.coroutines.resume
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionBadge
 import platform.UserNotifications.UNAuthorizationOptionSound
@@ -76,7 +84,7 @@ import top.msfxp.schedule.util.isoDayOfWeekNumber
 import top.msfxp.schedule.util.plusDays
 import top.msfxp.schedule.util.todayLocalDate
 
-// 获取 iOS 应用沙盒 Documents 目录路径
+// 获取 iOS 应用沙盒 Documents 目录路径并排除 iCloud 备份
 @OptIn(ExperimentalForeignApi::class)
 fun iosDocumentsDirectoryPath(): String {
     val urls = NSFileManager.defaultManager.URLsForDirectory(
@@ -84,6 +92,11 @@ fun iosDocumentsDirectoryPath(): String {
         inDomains = NSUserDomainMask
     )
     val docUrl = urls.firstOrNull() as? NSURL
+    docUrl?.let { url ->
+        runCatching {
+            url.setResourceValue(value = true, forKey = NSURLIsExcludedFromBackupKey, error = null)
+        }
+    }
     return requireNotNull(docUrl?.path) { "Unable to resolve iOS NSDocumentDirectory" }
 }
 
@@ -115,14 +128,17 @@ object IosPlatformWallpaperStorage : PlatformWallpaperStorage {
 
     override suspend fun loadWallpaperImage(): ImageBitmap? = withContext(Dispatchers.IO) {
         if (!hasWallpaperFile()) return@withContext null
-        val nsData = NSData.dataWithContentsOfFile(wallpaperPath) ?: return@withContext null
-        val length = nsData.length.toInt()
-        if (length <= 0) return@withContext null
-        val bytes = ByteArray(length)
-        bytes.usePinned { pinned ->
-            memcpy(pinned.addressOf(0), nsData.bytes, nsData.length)
-        }
-        runCatching { Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
+        runCatching {
+            val nsData = NSData.dataWithContentsOfFile(wallpaperPath) ?: return@runCatching null
+            val length = nsData.length.toInt()
+            val srcBytes = nsData.bytes ?: return@runCatching null
+            if (length <= 0) return@runCatching null
+            val bytes = ByteArray(length)
+            bytes.usePinned { pinned ->
+                memcpy(pinned.addressOf(0), srcBytes, nsData.length)
+            }
+            Image.makeFromEncoded(bytes).toComposeImageBitmap()
+        }.getOrNull()
     }
 
     override suspend fun saveWallpaperBytes(bytes: ByteArray): ImageBitmap? = withContext(Dispatchers.IO) {
@@ -132,7 +148,8 @@ object IosPlatformWallpaperStorage : PlatformWallpaperStorage {
         val nsData = bytes.usePinned { pinned ->
             NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong())
         }
-        nsData.writeToFile(wallpaperPath, atomically = true)
+        val written = nsData.writeToFile(wallpaperPath, atomically = true)
+        if (!written) return@withContext null
         decoded
     }
 
@@ -161,10 +178,15 @@ object IosPlatformStringProvider : PlatformStringProvider {
     override fun testCourseDefaultTeacher(): String = "张老师"
 }
 
-// iOS 端版本发布跳转实现（直接打开浏览器访问 Release 页）
+// iOS 端版本发布跳转实现
 object IosPlatformReleaseInstaller : PlatformReleaseInstaller {
     override fun processReleaseDownload(release: AppRelease, onNotify: (String) -> Unit): Boolean {
-        val url = release.htmlUrl.ifBlank { "https://github.com/yuexps/cqust-schedule-miuix/releases" }
+        val candidate = release.htmlUrl.trim()
+        val url = when {
+            candidate.isNotBlank() && !candidate.endsWith(".apk", ignoreCase = true) -> candidate
+            release.tagName.isNotBlank() -> "https://github.com/yuexps/cqust-schedule-miuix/releases/tag/${release.tagName}"
+            else -> "https://github.com/yuexps/cqust-schedule-miuix/releases"
+        }
         val opened = IosPlatformExternalHandler.openBrowser(url)
         if (opened) onNotify("已在浏览器打开新版本页面")
         return opened
@@ -203,8 +225,27 @@ class IosNotificationScheduler(
     private val examRepository: ExamRepository
 ) : PlatformAutomationTester {
 
-    private val scope = CoroutineScope(SupervisorJob() + iosCoroutineExceptionHandler + Dispatchers.IO)
+    private companion object {
+        const val COURSE_PREFIX = "cqust_course_"
+        const val EXAM_PREFIX = "cqust_exam_"
+    }
 
+    private data class ReminderTriggerKey(
+        val reminderEnabled: Boolean,
+        val remindBeforeMinutes: Int,
+        val semesterId: String?,
+        val semesterStartDate: String?,
+        val totalWeeks: Int?,
+        val courseCount: Int,
+        val adjustmentCount: Int,
+        val examCount: Int,
+        val contentHash: Int
+    )
+
+    private val scope = CoroutineScope(SupervisorJob() + iosCoroutineExceptionHandler + Dispatchers.IO)
+    private val rescheduleMutex = Mutex()
+
+    @OptIn(FlowPreview::class)
     fun startObserving() {
         scope.launch {
             combine(
@@ -213,14 +254,28 @@ class IosNotificationScheduler(
                 scheduleRepository.allCoursesFlow,
                 scheduleRepository.currentAdjustmentsFlow,
                 examRepository.currentSemesterExamsFlow
-            ) { settings, semester, _, _, _ ->
-                settings to semester
-            }.collectLatest { (settings, _) ->
-                if (settings.reminderEnabled) {
-                    requestNotificationPermissionIfNeeded()
-                }
-                rescheduleUpcomingNotifications()
+            ) { settings, semester, courses, adjustments, exams ->
+                val contentHash = 31 * (31 * courses.hashCode() + adjustments.hashCode()) + exams.hashCode()
+                ReminderTriggerKey(
+                    reminderEnabled = settings.reminderEnabled,
+                    remindBeforeMinutes = settings.remindBeforeMinutes,
+                    semesterId = semester?.id,
+                    semesterStartDate = semester?.startDate,
+                    totalWeeks = semester?.totalWeeks,
+                    courseCount = courses.size,
+                    adjustmentCount = adjustments.size,
+                    examCount = exams.size,
+                    contentHash = contentHash
+                )
             }
+                .distinctUntilChanged()
+                .debounce(300L)
+                .collectLatest { trigger ->
+                    if (trigger.reminderEnabled) {
+                        requestNotificationPermissionIfNeeded()
+                    }
+                    rescheduleUpcomingNotifications()
+                }
         }
     }
 
@@ -233,118 +288,141 @@ class IosNotificationScheduler(
         }
     }
 
+    // 清除课表与考试排程通知
+    private suspend fun clearScheduledCourseAndExamNotifications(center: UNUserNotificationCenter) {
+        val idsToRemove = suspendCancellableCoroutine<List<String>> { cont ->
+            center.getPendingNotificationRequestsWithCompletionHandler { requests ->
+                runCatching {
+                    val matched = requests
+                        ?.filterIsInstance<UNNotificationRequest>()
+                        ?.map { it.identifier }
+                        ?.filter { it.startsWith(COURSE_PREFIX) || it.startsWith(EXAM_PREFIX) }
+                        .orEmpty()
+                    if (cont.isActive) cont.resume(matched)
+                }.onFailure {
+                    if (cont.isActive) cont.resume(emptyList())
+                }
+            }
+        }
+        if (idsToRemove.isNotEmpty()) {
+            center.removePendingNotificationRequestsWithIdentifiers(idsToRemove)
+        }
+    }
+
     // 滚动注册未来 7 天课前与考试提醒（最多注册 48 条，预留安全余量低于 iOS 64 条硬上限）
     suspend fun rescheduleUpcomingNotifications() = withContext(Dispatchers.IO) {
-        val center = UNUserNotificationCenter.currentNotificationCenter()
-        center.removeAllPendingNotificationRequests()
+        rescheduleMutex.withLock {
+            val center = UNUserNotificationCenter.currentNotificationCenter()
+            clearScheduledCourseAndExamNotifications(center)
 
-        val settings = settingsRepository.getAppSettingsOnce()
-        if (!settings.reminderEnabled) return@withContext
+            val settings = settingsRepository.getAppSettingsOnce()
+            if (!settings.reminderEnabled) return@withLock
 
-        val semester = scheduleRepository.getCurrentSemesterOnce() ?: return@withContext
-        val tableId = scheduleRepository.getOrCreateDefaultTableId()
-        val allEvents = scheduleRepository.getAllEventsForSemester(tableId, semester.id)
-        val adjustments = scheduleRepository.getAdjustmentsOnce(tableId, semester.id)
-        val exams = examRepository.getExamsOnce(tableId, semester.id)
-        val remindMinutes = settings.remindBeforeMinutes
-        val nowMillis = currentEpochMillis()
-        val today = todayLocalDate()
+            val semester = scheduleRepository.getCurrentSemesterOnce() ?: return@withLock
+            val tableId = scheduleRepository.getOrCreateDefaultTableId()
+            val allEvents = scheduleRepository.getAllEventsForSemester(tableId, semester.id)
+            val adjustments = scheduleRepository.getAdjustmentsOnce(tableId, semester.id)
+            val exams = examRepository.getExamsOnce(tableId, semester.id)
+            val remindMinutes = settings.remindBeforeMinutes
+            val nowMillis = currentEpochMillis()
+            val today = todayLocalDate()
 
-        var scheduledCount = 0
-        val maxPending = 48
+            var scheduledCount = 0
+            val maxPending = 48
 
-        for (offset in 0..6) {
-            if (scheduledCount >= maxPending) break
-            val targetDate = today.plusDays(offset)
-            val weekNumber = SemesterDateHelper.calculateRawWeekNumber(
-                startDate = semester.effectiveStartDate,
-                targetDate = targetDate,
-                totalWeeks = semester.totalWeeks
-            ) ?: continue
-
-            val dayEvents = EffectiveScheduleResolver.resolveDayEvents(
-                allEvents = allEvents,
-                adjustments = adjustments,
-                weekNumber = weekNumber,
-                dayOfWeek = targetDate.isoDayOfWeekNumber
-            )
-            val startEvents = dayEvents
-                .groupBy { it.startSection }
-                .mapValues { (_, group) -> group.firstOrNull { it.isPractical } ?: group.first() }
-
-            for ((section, ev) in startEvents) {
+            for (offset in 0..6) {
                 if (scheduledCount >= maxPending) break
-                val slot = findSectionTimeSlot(section) ?: continue
-                val startTime = runCatching { LocalTime.parse(slot.startTime) }.getOrNull() ?: continue
-                val triggerMillis = targetDate.atTimeEpochMillis(startTime) - remindMinutes * 60_000L
-                if (triggerMillis <= nowMillis) continue
+                val targetDate = today.plusDays(offset)
+                val weekNumber = SemesterDateHelper.calculateRawWeekNumber(
+                    startDate = semester.effectiveStartDate,
+                    targetDate = targetDate,
+                    totalWeeks = semester.totalWeeks
+                ) ?: continue
 
-                val triggerTotalMinutes = (startTime.hour * 60 + startTime.minute) - remindMinutes
-                if (triggerTotalMinutes < 0) continue
-
-                val comps = NSDateComponents().apply {
-                    year = targetDate.year.toLong()
-                    month = targetDate.month.number.toLong()
-                    day = targetDate.day.toLong()
-                    hour = (triggerTotalMinutes / 60).toLong()
-                    minute = (triggerTotalMinutes % 60).toLong()
-                    second = 0
-                }
-                val bodyText = buildNotificationBody(listOf(ev.displayLocation, ev.teacher))
-                val content = UNMutableNotificationContent().apply {
-                    setTitle(ev.inlineTitle)
-                    setBody(bodyText)
-                    setSound(UNNotificationSound.defaultSound)
-                }
-                val trigger = UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(
-                    dateComponents = comps,
-                    repeats = false
+                val dayEvents = EffectiveScheduleResolver.resolveDayEvents(
+                    allEvents = allEvents,
+                    adjustments = adjustments,
+                    weekNumber = weekNumber,
+                    dayOfWeek = targetDate.isoDayOfWeekNumber
                 )
-                val reqId = "cqust_course_${targetDate}_${section}"
-                val request = UNNotificationRequest.requestWithIdentifier(reqId, content, trigger)
-                center.addNotificationRequest(request, withCompletionHandler = null)
-                scheduledCount++
-            }
+                val startEvents = dayEvents
+                    .groupBy { it.startSection }
+                    .mapValues { (_, group) -> group.firstOrNull { it.isPractical } ?: group.first() }
 
-            // 当日考试提醒
-            val dateStr = targetDate.toString()
-            val dayExams = exams.filter { it.isScheduled && it.examDate == dateStr }
-            dayExams.forEachIndexed { idx, exam ->
-                if (scheduledCount >= maxPending) return@forEachIndexed
-                val startTime = exam.startTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
-                    ?: return@forEachIndexed
-                val triggerMillis = targetDate.atTimeEpochMillis(startTime) - remindMinutes * 60_000L
-                if (triggerMillis <= nowMillis) return@forEachIndexed
-                val triggerTotalMinutes = (startTime.hour * 60 + startTime.minute) - remindMinutes
-                if (triggerTotalMinutes < 0) return@forEachIndexed
+                for ((section, ev) in startEvents) {
+                    if (scheduledCount >= maxPending) break
+                    val slot = findSectionTimeSlot(section) ?: continue
+                    val startTime = runCatching { LocalTime.parse(slot.startTime) }.getOrNull() ?: continue
+                    val triggerMillis = targetDate.atTimeEpochMillis(startTime) - remindMinutes * 60_000L
+                    if (triggerMillis <= nowMillis) continue
 
-                val comps = NSDateComponents().apply {
-                    year = targetDate.year.toLong()
-                    month = targetDate.month.number.toLong()
-                    day = targetDate.day.toLong()
-                    hour = (triggerTotalMinutes / 60).toLong()
-                    minute = (triggerTotalMinutes % 60).toLong()
-                    second = 0
+                    val triggerTotalMinutes = (startTime.hour * 60 + startTime.minute) - remindMinutes
+                    if (triggerTotalMinutes < 0) continue
+
+                    val comps = NSDateComponents().apply {
+                        year = targetDate.year.toLong()
+                        month = targetDate.month.number.toLong()
+                        day = targetDate.day.toLong()
+                        hour = (triggerTotalMinutes / 60).toLong()
+                        minute = (triggerTotalMinutes % 60).toLong()
+                        second = 0
+                    }
+                    val bodyText = buildNotificationBody(listOf(ev.displayLocation, ev.teacher))
+                    val content = UNMutableNotificationContent().apply {
+                        setTitle(ev.inlineTitle)
+                        setBody(bodyText)
+                        setSound(UNNotificationSound.defaultSound)
+                    }
+                    val trigger = UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(
+                        dateComponents = comps,
+                        repeats = false
+                    )
+                    val reqId = "$COURSE_PREFIX${targetDate}_${section}"
+                    val request = UNNotificationRequest.requestWithIdentifier(reqId, content, trigger)
+                    center.addNotificationRequest(request, withCompletionHandler = null)
+                    scheduledCount++
                 }
-                val seatText = exam.seatNo
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { getString(Res.string.exam_seat_number_format, it) }
-                    .orEmpty()
-                val titleText = getString(Res.string.calendar_exam_title_format, exam.courseName)
-                val bodyText = buildNotificationBody(listOf(exam.displayPosition, seatText), separator = " ")
-                val content = UNMutableNotificationContent().apply {
-                    setTitle(titleText)
-                    setBody(bodyText)
-                    setSound(UNNotificationSound.defaultSound)
+
+                // 当日考试提醒
+                val dateStr = targetDate.toString()
+                val dayExams = exams.filter { it.isScheduled && it.examDate == dateStr }
+                dayExams.forEachIndexed { idx, exam ->
+                    if (scheduledCount >= maxPending) return@forEachIndexed
+                    val startTime = exam.startTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+                        ?: return@forEachIndexed
+                    val triggerMillis = targetDate.atTimeEpochMillis(startTime) - remindMinutes * 60_000L
+                    if (triggerMillis <= nowMillis) return@forEachIndexed
+                    val triggerTotalMinutes = (startTime.hour * 60 + startTime.minute) - remindMinutes
+                    if (triggerTotalMinutes < 0) return@forEachIndexed
+
+                    val comps = NSDateComponents().apply {
+                        year = targetDate.year.toLong()
+                        month = targetDate.month.number.toLong()
+                        day = targetDate.day.toLong()
+                        hour = (triggerTotalMinutes / 60).toLong()
+                        minute = (triggerTotalMinutes % 60).toLong()
+                        second = 0
+                    }
+                    val seatText = exam.seatNo
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { getString(Res.string.exam_seat_number_format, it) }
+                        .orEmpty()
+                    val titleText = getString(Res.string.calendar_exam_title_format, exam.courseName)
+                    val bodyText = buildNotificationBody(listOf(exam.displayPosition, seatText), separator = " ")
+                    val content = UNMutableNotificationContent().apply {
+                        setTitle(titleText)
+                        setBody(bodyText)
+                        setSound(UNNotificationSound.defaultSound)
+                    }
+                    val trigger = UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(
+                        dateComponents = comps,
+                        repeats = false
+                    )
+                    val reqId = "$EXAM_PREFIX${targetDate}_$idx"
+                    val request = UNNotificationRequest.requestWithIdentifier(reqId, content, trigger)
+                    center.addNotificationRequest(request, withCompletionHandler = null)
+                    scheduledCount++
                 }
-                val trigger = UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(
-                    dateComponents = comps,
-                    repeats = false
-                )
-                val reqId = "cqust_exam_${targetDate}_$idx"
-                val request = UNNotificationRequest.requestWithIdentifier(reqId, content, trigger)
-                center.addNotificationRequest(request, withCompletionHandler = null)
-                scheduledCount++
             }
         }
     }

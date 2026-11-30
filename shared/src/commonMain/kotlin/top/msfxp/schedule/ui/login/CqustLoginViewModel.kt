@@ -2,6 +2,7 @@ package top.msfxp.schedule.ui.login
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,8 +53,9 @@ class CqustLoginViewModel(
 
     // 执行登录并同步课表数据
     fun performLogin(onSuccess: () -> Unit) {
+        if (_uiState.value.isLoading) return
         val sid = _uiState.value.studentId.trim()
-        val pwd = _uiState.value.passwordRaw.trim()
+        val pwd = _uiState.value.passwordRaw
 
         if (sid.isEmpty()) {
             _uiState.update { it.copy(errorMessage = strings.loginEmptyStudentId()) }
@@ -73,22 +75,34 @@ class CqustLoginViewModel(
         }
 
         viewModelScope.launch {
-            val result = cqustSyncManager.syncCourses(
-                studentId = sid,
-                passwordRaw = pwd,
-                onProgress = { msg ->
-                    _uiState.update { it.copy(progressMessage = msg) }
-                }
-            )
+            try {
+                val result = cqustSyncManager.syncCourses(
+                    studentId = sid,
+                    passwordRaw = pwd,
+                    onProgress = { msg ->
+                        _uiState.update { it.copy(progressMessage = msg) }
+                    }
+                )
 
-            if (result.isSuccess) {
-                _uiState.update { it.copy(isLoading = false, isLoginSuccess = true) }
-                onSuccess()
-            } else {
+                if (result.isSuccess) {
+                    _uiState.update { it.copy(isLoading = false, isLoginSuccess = true) }
+                    onSuccess()
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = result.exceptionOrNull()?.message ?: strings.loginFailedGeneral()
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                _uiState.update { it.copy(isLoading = false) }
+                throw e
+            } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = result.exceptionOrNull()?.message ?: strings.loginFailedGeneral()
+                        errorMessage = e.message ?: strings.loginFailedGeneral()
                     )
                 }
             }

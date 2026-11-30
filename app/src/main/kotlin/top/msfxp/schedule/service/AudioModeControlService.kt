@@ -12,11 +12,13 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.getSystemService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.msfxp.schedule.R
 import top.msfxp.schedule.data.model.AutoControlMode
 import top.msfxp.schedule.widget.updateAllAppWidgets
@@ -33,21 +35,25 @@ class AudioModeControlService : Service() {
         const val EXTRA_IS_ENABLED = "extra_is_enabled"
         const val EXTRA_MODE_TYPE = "extra_mode_type"
 
-        // 启动短期前台服务以在后台合法切换音频模式
-        fun start(context: Context, isEnabled: Boolean, mode: AutoControlMode) {
+        // 切换系统音频或勿扰模式
+        suspend fun applyMode(context: Context, isEnabled: Boolean, mode: AutoControlMode) {
             val intent = Intent(context, AudioModeControlService::class.java).apply {
                 putExtra(EXTRA_IS_ENABLED, isEnabled)
                 putExtra(EXTRA_MODE_TYPE, mode.value)
             }
-            try {
+            val started = try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
                 } else {
                     context.startService(intent)
                 }
+                true
             } catch (e: Exception) {
                 Log.e(TAG, "Start AudioModeControlService failed, fallback to direct toggle", e)
-                CoroutineScope(Dispatchers.IO).launch {
+                false
+            }
+            if (!started) {
+                withContext(Dispatchers.IO) {
                     CourseAlarmReceiver.toggleMode(context, isEnabled, mode)
                     updateAllAppWidgets(context)
                 }
@@ -57,14 +63,16 @@ class AudioModeControlService : Service() {
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val activeTasks = AtomicInteger(0)
+    private val latestStartId = AtomicInteger(0)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId.set(startId)
         ensureNotificationChannel()
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_graduation_cap)
             .setContentTitle(getString(R.string.notification_audio_control_running))
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
@@ -76,21 +84,39 @@ class AudioModeControlService : Service() {
             0
         }
 
-        try {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, foregroundType)
-        } catch (e: Exception) {
-            Log.w(TAG, "startForeground failed: ${e.message}")
-        }
-
         val isEnabled = intent?.getBooleanExtra(EXTRA_IS_ENABLED, false) ?: false
         val modeStr = intent?.getStringExtra(EXTRA_MODE_TYPE)
         val mode = AutoControlMode.fromString(modeStr)
+
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, foregroundType)
+        } catch (e: Exception) {
+            Log.w(TAG, "startForeground failed, executing fallback and stopping service: ${e.message}")
+            activeTasks.incrementAndGet()
+            serviceScope.launch {
+                try {
+                    CourseAlarmReceiver.toggleMode(this@AudioModeControlService, isEnabled, mode)
+                    updateAllAppWidgets(this@AudioModeControlService)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (ex: Exception) {
+                    Log.e(TAG, "Fallback toggleMode failed", ex)
+                } finally {
+                    if (activeTasks.decrementAndGet() <= 0) {
+                        stopSelf(latestStartId.get())
+                    }
+                }
+            }
+            return START_NOT_STICKY
+        }
 
         activeTasks.incrementAndGet()
         serviceScope.launch {
             try {
                 CourseAlarmReceiver.toggleMode(this@AudioModeControlService, isEnabled, mode)
                 updateAllAppWidgets(this@AudioModeControlService)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 Log.e(TAG, "Execute toggleMode in foreground service failed", e)
             } finally {
@@ -100,7 +126,7 @@ class AudioModeControlService : Service() {
                     } catch (e: Exception) {
                         Log.w(TAG, "stopForeground in finally failed: ${e.message}")
                     }
-                    stopSelf(startId)
+                    stopSelf(latestStartId.get())
                 }
             }
         }

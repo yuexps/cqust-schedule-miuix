@@ -68,6 +68,16 @@ class CqustWebVpnSession(
         }
     }
 
+    // 校验 URL 主机是否属于校内域名
+    internal fun isTrustedCampusHost(url: String): Boolean {
+        val host = try {
+            Url(url).host.lowercase()
+        } catch (_: Exception) {
+            return false
+        }
+        return host == "cqust.edu.cn" || host.endsWith(".cqust.edu.cn")
+    }
+
     // 格式化当前会话 Cookie 请求头
     fun getCookieHeader(): String {
         return cookieMap.entries.joinToString("; ") { "${it.key}=${it.value}" }
@@ -124,6 +134,7 @@ class CqustWebVpnSession(
         isAjax: Boolean = false,
         headers: Map<String, String> = emptyMap()
     ): HttpResponse {
+        val trusted = isTrustedCampusHost(url)
         val resp = httpClient.get(url) {
             header(HttpHeaders.UserAgent, USER_AGENT)
             header(HttpHeaders.Accept, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
@@ -131,10 +142,12 @@ class CqustWebVpnSession(
             if (referer != null) header(HttpHeaders.Referrer, referer)
             if (isAjax) header("X-Requested-With", "XMLHttpRequest")
             headers.forEach { (k, v) -> header(k, v) }
-            val cookies = getCookieHeader()
-            if (cookies.isNotEmpty()) header(HttpHeaders.Cookie, cookies)
+            if (trusted) {
+                val cookies = getCookieHeader()
+                if (cookies.isNotEmpty()) header(HttpHeaders.Cookie, cookies)
+            }
         }
-        updateCookies(resp)
+        if (trusted) updateCookies(resp)
         return resp
     }
 
@@ -147,6 +160,7 @@ class CqustWebVpnSession(
         contentType: String = ContentType.Application.FormUrlEncoded.toString(),
         headers: Map<String, String> = emptyMap()
     ): HttpResponse {
+        val trusted = isTrustedCampusHost(url)
         val resp = httpClient.post(url) {
             header(HttpHeaders.UserAgent, USER_AGENT)
             header(HttpHeaders.Accept, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
@@ -155,11 +169,13 @@ class CqustWebVpnSession(
             if (isAjax) header("X-Requested-With", "XMLHttpRequest")
             headers.forEach { (k, v) -> header(k, v) }
             header(HttpHeaders.ContentType, contentType)
-            val cookies = getCookieHeader()
-            if (cookies.isNotEmpty()) header(HttpHeaders.Cookie, cookies)
+            if (trusted) {
+                val cookies = getCookieHeader()
+                if (cookies.isNotEmpty()) header(HttpHeaders.Cookie, cookies)
+            }
             setBody(body)
         }
-        updateCookies(resp)
+        if (trusted) updateCookies(resp)
         return resp
     }
 
@@ -186,6 +202,9 @@ class CqustWebVpnSession(
                 val nextUrl = resolveUrl(currentUrl, location)
 
                 if (stopOnUrlContains != null && nextUrl.contains(stopOnUrlContains)) {
+                    return nextUrl to response
+                }
+                if (!isTrustedCampusHost(nextUrl)) {
                     return nextUrl to response
                 }
 

@@ -1,11 +1,13 @@
 package top.msfxp.schedule.service
 
 import android.content.Context
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import java.util.concurrent.atomic.AtomicBoolean
 import top.msfxp.schedule.data.model.AutoControlMode
 import top.msfxp.schedule.data.model.CourseAdjustment
 import top.msfxp.schedule.data.model.CourseWithEvents
@@ -67,9 +70,16 @@ class CourseAlarmObserver(
         val examsSignature: String
     )
 
+    companion object {
+        private const val TAG = "CourseAlarmObserver"
+    }
+
+    private val isStarted = AtomicBoolean(false)
+
     // 启动响应式监听管道
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     fun startObserving() {
+        if (!isStarted.compareAndSet(false, true)) return
         val adjustmentsFlow = scheduleRepository.currentSemesterFlow.flatMapLatest { semester ->
             scheduleRepository.getAdjustmentsFlow(semesterId = semester?.id.orEmpty())
         }
@@ -98,6 +108,7 @@ class CourseAlarmObserver(
             .distinctUntilChanged()
             .debounce(500L)
             .onEach { DndSchedulerWorker.triggerImmediately(context) }
+            .catch { e -> Log.e(TAG, "Alarm observer pipeline error", e) }
             .launchIn(scope)
 
         // 2. 桌面小组件刷新管道
@@ -122,6 +133,7 @@ class CourseAlarmObserver(
             .distinctUntilChanged()
             .debounce(500L)
             .onEach { updateAllAppWidgets(context) }
+            .catch { e -> Log.e(TAG, "Widget observer pipeline error", e) }
             .launchIn(scope)
 
         // 3. 日历自动同步管道
@@ -149,6 +161,7 @@ class CourseAlarmObserver(
                     calendarSyncHelper.syncCurrentScheduleToCalendar()
                 }
             }
+            .catch { e -> Log.e(TAG, "Calendar observer pipeline error", e) }
             .launchIn(scope)
     }
 

@@ -18,11 +18,8 @@ class MainActivity : ComponentActivity() {
         val platformSubScreens = PlatformSubScreens(
             preClassReminder = { onBack -> PreClassReminderScreen(onBack = onBack) },
             calendarSync = { onBack -> CalendarSyncScreen(onBack = onBack) },
-            classAutomation = { onBack, onNavigateToPermissions ->
-                ClassAutomationScreen(
-                    onBack = onBack,
-                    onNavigateToPermissions = onNavigateToPermissions
-                )
+            classAutomation = { onBack, _ ->
+                ClassAutomationScreen(onBack = onBack)
             },
             permissionManagement = { onBack -> PermissionManagementScreen(onBack = onBack) }
         )

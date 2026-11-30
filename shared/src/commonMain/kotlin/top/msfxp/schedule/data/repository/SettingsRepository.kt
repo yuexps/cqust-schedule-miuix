@@ -2,14 +2,19 @@ package top.msfxp.schedule.data.repository
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.IOException
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -26,11 +31,18 @@ class SettingsRepository(
     private val dataStore: DataStore<Preferences>,
     private val wallpaperStorage: PlatformWallpaperStorage
 ) {
-    private val repositoryScope = CoroutineScope(SupervisorJob() + ioDispatcher)
+    private val exceptionHandler = CoroutineExceptionHandler { _, _ -> }
+    private val repositoryScope = CoroutineScope(SupervisorJob() + ioDispatcher + exceptionHandler)
+
+    // 底层设置源流
+    private val settingsSourceFlow: Flow<AppSettings> = dataStore.data
+        .catch { e ->
+            if (e is IOException) emit(emptyPreferences()) else throw e
+        }
+        .map { prefs -> AppSettings.fromPreferences(prefs) }
 
     // 应用偏好设置热流
-    val appSettingsFlow: StateFlow<AppSettings> = dataStore.data
-        .map { prefs -> AppSettings.fromPreferences(prefs) }
+    val appSettingsFlow: StateFlow<AppSettings> = settingsSourceFlow
         .stateIn(
             scope = repositoryScope,
             started = SharingStarted.Eagerly,
@@ -75,7 +87,8 @@ class SettingsRepository(
         ok
     }
 
-    suspend fun getAppSettingsOnce(): AppSettings = appSettingsFlow.first()
+    // 读取磁盘持久化的最新应用设置
+    suspend fun getAppSettingsOnce(): AppSettings = settingsSourceFlow.first()
 
     // 更新全局设置项
     suspend fun updateSettings(transform: (AppSettings) -> AppSettings) {

@@ -54,16 +54,20 @@ jobs:
           if [ -n "$INPUT_VERSION" ] && [ "$INPUT_VERSION" != "$CURRENT_VERSION" ]; then
             echo "Updating project version from $CURRENT_VERSION to $INPUT_VERSION..."
             
-            # 自增 versionCode
+            # 自增 versionCode 并同步更新双端版本号
             OLD_CODE=$(grep -E 'versionCode\s*=\s*' app/build.gradle.kts | head -n 1 | sed -E 's/.*versionCode\s*=\s*([0-9]+).*/\1/')
             NEW_CODE=$((OLD_CODE + 1))
             sed -i -E "s/(versionCode\s*=\s*)[0-9]+/\1$NEW_CODE/" app/build.gradle.kts
             sed -i -E "s/(versionName\s*=\s*\")[^\"]+(\")/\1$INPUT_VERSION\2/" app/build.gradle.kts
+            sed -i -E "s/(MARKETING_VERSION:\s*).*/\1$INPUT_VERSION/" iosApp/project.yml
+            sed -i -E "s/(CURRENT_PROJECT_VERSION:\s*)[0-9]+/\1$NEW_CODE/" iosApp/project.yml
+            sed -i -E "s/(appVersionName: String = \")[^\"]+(\")/\1$INPUT_VERSION\2/" shared/src/androidMain/kotlin/top/msfxp/schedule/platform/PlatformAndroid.kt
+            sed -i -E '/CFBundleShortVersionString/s/(\?: ")[^"]+(")/\1'"$INPUT_VERSION"'\2/' shared/src/iosMain/kotlin/top/msfxp/schedule/platform/PlatformIos.kt
 
             # 提交并推送版本更新至仓库
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add app/build.gradle.kts
+            git add app/build.gradle.kts iosApp/project.yml shared/src/androidMain/kotlin/top/msfxp/schedule/platform/PlatformAndroid.kt shared/src/iosMain/kotlin/top/msfxp/schedule/platform/PlatformIos.kt
             git commit -m "chore(release): bump version to $INPUT_VERSION (code $NEW_CODE) [skip ci]"
             git push origin HEAD:${{ github.ref_name }}
 
@@ -115,8 +119,8 @@ jobs:
           echo "Resolved Tag: $TAG_NAME"
           echo "Resolved Title: $RELEASE_TITLE"
 
-      - name: Build arm64-v8a Release APK
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Run Unit Tests & Build arm64-v8a Release APK
+        run: ./gradlew :shared:testAndroidHostTest :app:testDebugUnitTest :app:assembleRelease --no-daemon --stacktrace
 
       - name: Sign and Prepare APK
         id: sign_apk
@@ -214,7 +218,7 @@ jobs:
 
           if [ -n "$RELEASE_ID" ]; then
             echo "Uploading APK attachment to Gitee Release (ID: $RELEASE_ID)..."
-            UPLOAD_RESP=$(curl -s -X POST "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/${RELEASE_ID}/attach_files" \
+            UPLOAD_RESP=$(curl -sS --fail-with-body -X POST "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/${RELEASE_ID}/attach_files" \
               -F "access_token=${GITEE_TOKEN}" \
               -F "file=@${FINAL_APK_PATH}")
             echo "Gitee Release upload completed. Response: $UPLOAD_RESP"

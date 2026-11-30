@@ -1,6 +1,9 @@
 package top.msfxp.schedule.data.api
 
 import io.ktor.client.statement.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.datetime.LocalDate
 import top.msfxp.schedule.data.model.EXAM_TYPE_DEFAULT
 import top.msfxp.schedule.data.model.ExamFetchResult
@@ -69,9 +72,12 @@ object CqustExamParser {
                     allItems.addAll(parseExamHtml(html))
                 }
             } finally {
-                if (hasSwitchedProject && targetProjects.last() != primaryProjectId) {
-                    runCatching {
+                if (hasSwitchedProject && targetProjects.last() != primaryProjectId && currentCoroutineContext().isActive) {
+                    try {
                         session.getFollowingRedirects("$baseUrl/stdExamTable!index.action?projectId=$primaryProjectId")
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
                     }
                 }
             }
@@ -80,6 +86,8 @@ object CqustExamParser {
                 return ExamFetchResult(success = false, errorMessage = lastError)
             }
             ExamFetchResult(success = true, items = sortAndDeduplicate(allItems))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             ExamFetchResult(success = false, errorMessage = "考试信息获取异常: ${e.message}")
         }

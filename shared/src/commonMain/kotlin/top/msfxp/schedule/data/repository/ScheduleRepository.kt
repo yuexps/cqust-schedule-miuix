@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalTime
 import top.msfxp.schedule.data.db.ScheduleDao
 import top.msfxp.schedule.data.model.*
@@ -18,21 +20,24 @@ import top.msfxp.schedule.util.nowLocalTime
 class ScheduleRepository(
     private val dao: ScheduleDao
 ) {
+    private val defaultTableMutex = Mutex()
     val defaultTableFlow: Flow<CourseTable?> = dao.getDefaultCourseTable()
     val allSemestersFlow: Flow<List<Semester>> = dao.getAllSemesters()
     val currentSemesterFlow: Flow<Semester?> = dao.getCurrentSemester()
 
     // 获取或创建默认课表 ID
     suspend fun getOrCreateDefaultTableId(): String {
-        val existing = defaultTableFlow.first()
-        if (existing != null) return existing.id
-        val newTable = CourseTable(
-            id = "default",
-            name = "重科课表",
-            createdAt = currentEpochMillis()
-        )
-        dao.insertCourseTable(newTable)
-        return "default"
+        defaultTableFlow.first()?.let { return it.id }
+        return defaultTableMutex.withLock {
+            defaultTableFlow.first()?.let { return@withLock it.id }
+            val newTable = CourseTable(
+                id = "default",
+                name = "重科课表",
+                createdAt = currentEpochMillis()
+            )
+            dao.insertCourseTable(newTable)
+            "default"
+        }
     }
 
     // 观察当前激活学期的全部课程及事件
@@ -187,6 +192,25 @@ class ScheduleRepository(
         day: Int,
         startSection: Int
     ): CourseAdjustment? = dao.getAdjustmentForEvent(
+        tableId = tableId,
+        semesterId = semesterId,
+        courseId = courseId,
+        eventType = eventType,
+        week = week,
+        day = day,
+        startSection = startSection
+    )
+
+    // 按原始或生效目标坐标查询调课记录
+    suspend fun findAdjustmentForSlot(
+        tableId: String = "default",
+        semesterId: String,
+        courseId: String,
+        eventType: String,
+        week: Int,
+        day: Int,
+        startSection: Int
+    ): CourseAdjustment? = dao.findAdjustmentForSlot(
         tableId = tableId,
         semesterId = semesterId,
         courseId = courseId,

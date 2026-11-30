@@ -186,4 +186,24 @@ class CqustParsersTest {
             PlatformExternalActions.buildWalkingDestination("金凤校区B201")
         )
     }
+
+    @Test
+    fun webVpnSessionAllowsOnlyTrustedCampusHosts() {
+        val session = CqustWebVpnSession()
+        assertTrue(session.isTrustedCampusHost("https://web.cqust.edu.cn/login"))
+        assertTrue(session.isTrustedCampusHost("http://jwnew.cqust.edu.cn/eams/home.action"))
+        assertTrue(session.isTrustedCampusHost("https://cqust.edu.cn/"))
+        assertFalse(session.isTrustedCampusHost("https://evil-cqust.edu.cn/steal"))
+        assertFalse(session.isTrustedCampusHost("https://cqust.edu.cn.attacker.com/login"))
+        assertFalse(session.isTrustedCampusHost("not a valid url"))
+    }
+
+    @Test
+    fun parsersClampAbnormalWeekRangesSafely() {
+        val eamsWeeks = CqustEamsParser.parseWeekRangeText("1-5,999,0,28-50")
+        assertEquals(listOf(1, 2, 3, 4, 5, 28, 29, 30), eamsWeeks)
+
+        val practicalWeeks = CqustPracticalParser.parseWeeksList("1-3,100,29-999")
+        assertEquals(listOf(1, 2, 3, 29, 30), practicalWeeks)
+    }
 }

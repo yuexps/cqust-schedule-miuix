@@ -283,8 +283,11 @@ fun CourseDetailWeeksMatrix(
     label: String,
     activeWeeksSet: Set<Int>,
     currentWeekNumber: Int,
-    courseThemeColor: Color
+    courseThemeColor: Color,
+    totalWeeks: Int = 20
 ) {
+    val effectiveTotalWeeks = maxOf(totalWeeks, activeWeeksSet.maxOrNull() ?: 0, 20)
+    val rowCount = (effectiveTotalWeeks + 9) / 10
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -303,13 +306,17 @@ fun CourseDetailWeeksMatrix(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                repeat(2) { rowIdx ->
+                repeat(rowCount) { rowIdx ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         for (col in 1..10) {
                             val weekNum = rowIdx * 10 + col
+                            if (weekNum > effectiveTotalWeeks) {
+                                Spacer(modifier = Modifier.weight(1f))
+                                continue
+                            }
                             val hasClass = activeWeeksSet.contains(weekNum)
                             val isThisWeek = weekNum == currentWeekNumber
 

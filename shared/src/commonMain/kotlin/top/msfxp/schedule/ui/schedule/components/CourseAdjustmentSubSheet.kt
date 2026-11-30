@@ -77,6 +77,12 @@ fun CourseAdjustmentSubSheet(
         )
     }
 
+    // 保留原排课坐标用于更新已有调课记录
+    val origWeek = existingAdjustment?.originalWeek ?: currentWeek
+    val origDay = existingAdjustment?.originalDay ?: event.day
+    val origStartSection = existingAdjustment?.originalStartSection ?: event.startSection
+    val origEndSection = existingAdjustment?.originalEndSection ?: event.endSection
+
     // 数据变更检测
     val normalizedTargetLocation = CourseLocationFormatter.formatDisplay(targetLocation)
     val normalizedEventLocation = event.displayLocation
@@ -86,7 +92,12 @@ fun CourseAdjustmentSubSheet(
             targetEndSection != event.endSection
     val isLocationChanged = normalizedTargetLocation.trim() != normalizedEventLocation.trim()
 
-    val isSameAsOriginal = !isSlotChanged && !isLocationChanged
+    val isSameAsOriginal = targetWeek == origWeek &&
+            targetDay == origDay &&
+            targetStartSection == origStartSection &&
+            targetEndSection == origEndSection &&
+            normalizedTargetLocation.trim() ==
+            CourseLocationFormatter.formatDisplay(existingAdjustment?.originalLocation ?: event.location).trim()
 
     val isSameAsExisting = existingAdjustment != null &&
             targetWeek == existingAdjustment.targetWeek &&
@@ -118,10 +129,10 @@ fun CourseAdjustmentSubSheet(
         else getExamAtSlot(targetWeek, targetDay, targetStartSection, targetEndSection)
     }
 
-    // 调换时对方课程移入原时段，需校验原时段考试冲突
-    val sourceExamConflict = remember(targetWeek, mode, targetConflictCourse) {
+    // 校验调换时原时段的考试冲突
+    val sourceExamConflict = remember(currentWeek, mode, targetConflictCourse, event) {
         if (mode != CourseAdjustmentMode.SWAP || targetConflictCourse == null) null
-        else getExamAtSlot(targetWeek, event.day, event.startSection, event.endSection)
+        else getExamAtSlot(currentWeek, event.day, event.startSection, event.endSection)
     }
 
     val isSpanMatched = targetConflictCourse == null ||
@@ -204,10 +215,10 @@ fun CourseAdjustmentSubSheet(
                                 semesterId = currentSemesterId,
                                 courseId = event.courseId,
                                 eventType = event.courseType,
-                                originalWeek = currentWeek,
-                                originalDay = event.day,
-                                originalStartSection = event.startSection,
-                                originalEndSection = event.endSection,
+                                originalWeek = origWeek,
+                                originalDay = origDay,
+                                originalStartSection = origStartSection,
+                                originalEndSection = origEndSection,
                                 originalLocation = origLoc,
                                 targetWeek = targetWeek,
                                 targetDay = targetDay,
@@ -226,10 +237,10 @@ fun CourseAdjustmentSubSheet(
                                 semesterId = currentSemesterId,
                                 courseId = event.courseId,
                                 eventType = event.courseType,
-                                originalWeek = currentWeek,
-                                originalDay = event.day,
-                                originalStartSection = event.startSection,
-                                originalEndSection = event.endSection,
+                                originalWeek = origWeek,
+                                originalDay = origDay,
+                                originalStartSection = origStartSection,
+                                originalEndSection = origEndSection,
                                 originalLocation = origLoc,
                                 targetWeek = targetWeek,
                                 targetDay = conflict.day,
@@ -265,10 +276,10 @@ fun CourseAdjustmentSubSheet(
                                 semesterId = currentSemesterId,
                                 courseId = event.courseId,
                                 eventType = event.courseType,
-                                originalWeek = currentWeek,
-                                originalDay = event.day,
-                                originalStartSection = event.startSection,
-                                originalEndSection = event.endSection,
+                                originalWeek = origWeek,
+                                originalDay = origDay,
+                                originalStartSection = origStartSection,
+                                originalEndSection = origEndSection,
                                 originalLocation = origLoc,
                                 targetWeek = currentWeek,
                                 targetDay = event.day,
@@ -658,25 +669,6 @@ fun CourseAdjustmentSubSheet(
                                     )
                                 }
                             }
-                        }
-                    } else if (mode == CourseAdjustmentMode.DELETE) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MiuixTheme.colorScheme.error.copy(alpha = 0.12f))
-                                .padding(12.dp)
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    Res.string.course_edit_hint_delete,
-                                    origDayStr,
-                                    event.startSection,
-                                    event.endSection
-                                ),
-                                style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.SemiBold),
-                                color = MiuixTheme.colorScheme.error
-                            )
                         }
                     }
                 }

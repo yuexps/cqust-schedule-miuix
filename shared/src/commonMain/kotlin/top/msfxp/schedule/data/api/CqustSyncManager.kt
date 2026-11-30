@@ -4,6 +4,7 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import top.msfxp.schedule.util.currentEpochMillis
 import top.msfxp.schedule.util.ioDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
@@ -64,7 +65,7 @@ class CqustSyncManager(
         onProgress: ((String) -> Unit)? = null
     ): Result<SyncResultSummary> = withContext(ioDispatcher) {
         val sid = studentId.trim()
-        val pwd = passwordRaw.trim()
+        val pwd = passwordRaw
 
         if (sid.isEmpty()) return@withContext Result.failure(IllegalArgumentException("学号不能为空"))
         if (pwd.isEmpty()) return@withContext Result.failure(IllegalArgumentException("密码不能为空"))
@@ -137,7 +138,11 @@ class CqustSyncManager(
                         courses = buildResult.courses,
                         events = buildResult.events
                     )
-                    scheduleRepository.replaceSemesters(semesterEntities, semesterId)
+                    if (semesterEntities.isNotEmpty()) {
+                        scheduleRepository.replaceSemesters(semesterEntities, semesterId)
+                    } else {
+                        scheduleRepository.setActiveSemester(semesterId)
+                    }
                     if (examRecords != null) {
                         examRepository.replaceSemesterExams(tableId, semesterId, examRecords)
                     }
@@ -156,6 +161,8 @@ class CqustSyncManager(
                     gradeCount = gradeRecords?.size ?: 0
                 )
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("课表数据入库失败: ${e.message}", e))
         }

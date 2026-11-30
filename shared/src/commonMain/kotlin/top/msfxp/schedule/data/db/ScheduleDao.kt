@@ -21,7 +21,7 @@ interface ScheduleDao {
     @Query("SELECT * FROM course_tables LIMIT 1")
     fun getDefaultCourseTable(): Flow<CourseTable?>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCourseTable(table: CourseTable)
 
     // 提取指定学期全部已排教学事件
@@ -189,6 +189,27 @@ interface ScheduleDao {
         LIMIT 1
     """)
     suspend fun getAdjustmentForEvent(
+        tableId: String,
+        semesterId: String,
+        courseId: String,
+        eventType: String,
+        week: Int,
+        day: Int,
+        startSection: Int
+    ): CourseAdjustment?
+
+    // 按原始或调课后生效坐标匹配对应调课记录
+    @Query("""
+        SELECT * FROM course_adjustments
+        WHERE tableId = :tableId AND semesterId = :semesterId
+          AND courseId = :courseId AND eventType = :eventType
+          AND (
+              (originalWeek = :week AND originalDay = :day AND originalStartSection = :startSection)
+              OR (isSuspended = 0 AND targetWeek = :week AND targetDay = :day AND targetStartSection = :startSection)
+          )
+        LIMIT 1
+    """)
+    suspend fun findAdjustmentForSlot(
         tableId: String,
         semesterId: String,
         courseId: String,

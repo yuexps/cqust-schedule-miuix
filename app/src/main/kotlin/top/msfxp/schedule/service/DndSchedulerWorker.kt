@@ -12,6 +12,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import top.msfxp.schedule.R
@@ -78,7 +79,18 @@ class DndSchedulerWorker(
 
         // 计算基于节次时隙的唯一请求码
         fun buildRequestCode(tag: String, date: LocalDate, section: Int): Int {
-            return ("${tag}_${date}_$section").hashCode() and 0x7FFFFFFF
+            val tagCode = when (tag) {
+                "REMIND" -> 1
+                "NOTIFY" -> 2
+                "DND_START" -> 3
+                "DND_END" -> 4
+                "EXAM_REMIND" -> 5
+                "EXAM_NOTIFY" -> 6
+                else -> (tag.hashCode() and 0x0F) + 7
+            }
+            val daySlot = (date.toEpochDays().toInt() % 3660 + 3660) % 3660
+            val sectionSlot = (section + 32).coerceIn(0, 63)
+            return ((tagCode shl 18) or (daySlot shl 6) or sectionSlot) and 0x7FFFFFFF
         }
     }
 
@@ -115,6 +127,8 @@ class DndSchedulerWorker(
                 syncExamReminders(targetDate, scheduleContext, alarmManager)
             }
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             Result.retry()
         }

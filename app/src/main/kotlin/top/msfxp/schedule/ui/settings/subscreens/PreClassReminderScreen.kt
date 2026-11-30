@@ -136,28 +136,43 @@ private fun rememberAndroidReminderPermissions(
     val isExactAlarmEnabled = remember(refreshTrigger) {
         PermissionHelper.isExactAlarmGranted(context)
     }
-    val permissionLauncher = rememberLauncherForActivityResult(
+    val togglePermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         refreshTrigger++
-        if (granted) viewModel.updateReminderEnabled(true)
-        else feedback.show(feedback.messages.notificationPermissionNotice)
+        if (granted && PermissionHelper.isNotificationGranted(context)) {
+            viewModel.updateReminderEnabled(true)
+        } else {
+            feedback.show(feedback.messages.notificationPermissionNotice)
+        }
+    }
+    val testPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        refreshTrigger++
+        if (!granted || !PermissionHelper.isNotificationGranted(context)) {
+            feedback.show(feedback.messages.notificationPermissionNotice)
+        }
     }
 
     return AndroidReminderPermissions(
         isNotificationEnabled = isNotificationEnabled,
         isExactAlarmEnabled = isExactAlarmEnabled,
         requestForToggle = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !PermissionHelper.hasRuntimeNotificationPermission(context)
+            ) {
+                togglePermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 pendingEnableOnResume.value = true
                 PermissionHelper.openNotificationSettings(context)
             }
         },
         requestForTest = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !PermissionHelper.hasRuntimeNotificationPermission(context)
+            ) {
+                testPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 PermissionHelper.openNotificationSettings(context)
             }

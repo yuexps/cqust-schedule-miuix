@@ -202,6 +202,7 @@ fun CellDetailSheet(
                         is CellDetailPage.Course -> CourseDetailPage(
                             event = item.event,
                             currentWeekNumber = currentWeekNumber,
+                            totalWeeks = totalWeeks,
                             courseThemeColor = courseColors.getCourseColor(item.event.colorIndex).light,
                             dayNames = dayNames,
                             onOpenMap = openMap
@@ -277,6 +278,7 @@ fun CellDetailSheet(
 private fun CourseDetailPage(
     event: CourseEventWithMeta,
     currentWeekNumber: Int,
+    totalWeeks: Int,
     courseThemeColor: Color,
     dayNames: List<String>,
     onOpenMap: (String) -> Unit
@@ -325,6 +327,7 @@ private fun CourseDetailPage(
             label = stringResource(Res.string.course_sheet_label_weeks),
             activeWeeksSet = activeWeeksSet,
             currentWeekNumber = currentWeekNumber,
+            totalWeeks = totalWeeks,
             courseThemeColor = courseThemeColor
         )
     }

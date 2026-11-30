@@ -63,6 +63,7 @@ fun SettingsScreen(
     LaunchedEffect(uiState.syncMessage) {
         uiState.syncMessage?.let { msg ->
             scope.launch { snackbarHostState.showSnackbar(msg) }
+            viewModel.clearSyncMessage()
         }
     }
 

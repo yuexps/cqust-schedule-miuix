@@ -75,12 +75,18 @@ actual fun rememberPlatformWallpaperPicker(
             ): ByteArray? = withContext(Dispatchers.IO) {
                 val bitmap = source.nativePayload as? Bitmap ?: return@withContext null
                 val cropped = cropAndroidBitmap(bitmap, region) ?: return@withContext null
-                runCatching {
-                    ByteArrayOutputStream().use { out ->
-                        cropped.compress(Bitmap.CompressFormat.JPEG, 92, out)
-                        out.toByteArray()
+                try {
+                    runCatching {
+                        ByteArrayOutputStream().use { out ->
+                            cropped.compress(Bitmap.CompressFormat.JPEG, 92, out)
+                            out.toByteArray()
+                        }
+                    }.getOrNull()
+                } finally {
+                    if (cropped !== bitmap && !cropped.isRecycled) {
+                        cropped.recycle()
                     }
-                }.getOrNull()
+                }
             }
         }
     }
