@@ -47,8 +47,8 @@ targets:
         PRODUCT_NAME: CqustSchedule
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: 1.1.5
-        CURRENT_PROJECT_VERSION: 15
+        MARKETING_VERSION: 1.1.6
+        CURRENT_PROJECT_VERSION: 16
         OTHER_LDFLAGS:
           - $(inherited)
           - -framework

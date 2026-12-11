@@ -1,6 +1,7 @@
 package top.msfxp.schedule.ui.courses
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -8,10 +9,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,6 +34,7 @@ import top.msfxp.schedule.data.model.formatWeeksSummary
 import top.msfxp.schedule.data.model.getCourseColor
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.basic.Search
 import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.datetime.LocalDate
@@ -44,6 +50,22 @@ fun CourseOverviewScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    var isSearching by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+
+    val query = searchQuery.trim()
+    val visibleCourses = if (query.isEmpty()) uiState.courses else uiState.courses.filter { it.matchesSearch(query) }
+    val visibleUnmatchedExams =
+        if (query.isEmpty()) uiState.unmatchedExams else uiState.unmatchedExams.filter { it.matchesSearch(query) }
+    val visibleUnmatchedGrades =
+        if (query.isEmpty()) uiState.unmatchedGrades else uiState.unmatchedGrades.filter { it.matchesSearch(query) }
+    val exitSearch = {
+        searchQuery = ""
+        isSearching = false
+        focusManager.clearFocus()
+    }
+
     val dayNames = listOf(
         stringResource(Res.string.day_monday),
         stringResource(Res.string.day_tuesday),
@@ -56,18 +78,35 @@ fun CourseOverviewScreen(
 
     Scaffold(
         topBar = {
-            SmallTopAppBar(
-                title = stringResource(Res.string.course_overview_title),
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = MiuixIcons.ChevronBackward,
-                            contentDescription = stringResource(Res.string.common_back),
-                            modifier = Modifier.size(24.dp)
-                        )
+            if (isSearching) {
+                CourseSearchTopBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    onCancel = exitSearch
+                )
+            } else {
+                SmallTopAppBar(
+                    title = stringResource(Res.string.course_overview_title),
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = MiuixIcons.ChevronBackward,
+                                contentDescription = stringResource(Res.string.common_back),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { isSearching = true }) {
+                            Icon(
+                                imageVector = MiuixIcons.Basic.Search,
+                                contentDescription = stringResource(Res.string.course_search_action),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
-                }
-            )
+                )
+            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -76,42 +115,49 @@ fun CourseOverviewScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
         ) {
             // 顶部精简三栏指标卡（与设置页概览卡同款，有成绩时聚焦成绩与 GPA，无成绩时展示课表统计）
-            if (uiState.courses.isNotEmpty() || uiState.gradeSummary != null) {
-                item {
-                    OverviewSummaryCard(
-                        theoryCount = uiState.theoryCount,
-                        practicalCount = uiState.practicalCount,
-                        totalCredits = uiState.totalCredits,
-                        gradeSummary = uiState.gradeSummary
-                    )
+            if (!isSearching && (uiState.courses.isNotEmpty() || uiState.gradeSummary != null)) {
+                item(key = "summary") {
+                    Box(modifier = Modifier.animateItem()) {
+                        OverviewSummaryCard(
+                            theoryCount = uiState.theoryCount,
+                            practicalCount = uiState.practicalCount,
+                            totalCredits = uiState.totalCredits,
+                            gradeSummary = uiState.gradeSummary
+                        )
+                    }
                 }
             }
 
             // 课程列表
-            if (uiState.courses.isEmpty() && uiState.unmatchedGrades.isEmpty() && uiState.unmatchedExams.isEmpty()) {
-                item {
+            if (visibleCourses.isEmpty() && visibleUnmatchedGrades.isEmpty() && visibleUnmatchedExams.isEmpty()) {
+                item(key = "empty") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 80.dp),
+                            .padding(vertical = 80.dp)
+                            .animateItem(),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = stringResource(Res.string.course_empty_data),
+                            text = stringResource(
+                                if (query.isEmpty()) Res.string.course_empty_data else Res.string.course_search_empty
+                            ),
                             style = MiuixTheme.textStyles.body1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
                     }
                 }
             } else {
-                items(uiState.courses, key = { it.courseId }) { item ->
+                items(visibleCourses, key = { it.courseId }) { item ->
                     val courseThemeColor = uiState.courseColors.getCourseColor(item.colorIndex).light
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
+                            .animateItem()
                     ) {
                         Column(
                             modifier = Modifier
@@ -284,16 +330,20 @@ fun CourseOverviewScreen(
             }
 
             // 未匹配课程的考试记录
-            if (uiState.unmatchedExams.isNotEmpty()) {
-                item {
-                    UnmatchedExamCard(exams = uiState.unmatchedExams, dayNames = dayNames)
+            if (visibleUnmatchedExams.isNotEmpty()) {
+                item(key = "unmatched_exams") {
+                    Box(modifier = Modifier.animateItem()) {
+                        UnmatchedExamCard(exams = visibleUnmatchedExams, dayNames = dayNames)
+                    }
                 }
             }
 
             // 未匹配课程的成绩记录（如四级转换免修课程）
-            if (uiState.unmatchedGrades.isNotEmpty()) {
-                item {
-                    UnmatchedGradeCard(grades = uiState.unmatchedGrades)
+            if (visibleUnmatchedGrades.isNotEmpty()) {
+                item(key = "unmatched_grades") {
+                    Box(modifier = Modifier.animateItem()) {
+                        UnmatchedGradeCard(grades = visibleUnmatchedGrades)
+                    }
                 }
             }
 
@@ -303,6 +353,76 @@ fun CourseOverviewScreen(
         }
     }
 }
+
+// 搜索态顶栏：状态栏下整行搜索胶囊 + 取消
+@Composable
+private fun CourseSearchTopBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onCancel: () -> Unit
+) {
+    val focusManager = LocalFocusManager.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MiuixTheme.colorScheme.surface)
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SearchBar(
+                modifier = Modifier.weight(1f),
+                inputField = {
+                    InputField(
+                        query = query,
+                        onQueryChange = onQueryChange,
+                        onSearch = { focusManager.clearFocus() },
+                        expanded = true,
+                        onExpandedChange = { if (!it) onCancel() },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                expanded = true,
+                onExpandedChange = { if (!it) onCancel() },
+                outsideEndAction = {
+                    Text(
+                        text = stringResource(Res.string.common_cancel),
+                        modifier = Modifier
+                            .padding(end = 12.dp)
+                            .clickable { onCancel() },
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.primary
+                    )
+                },
+                content = {}
+            )
+        }
+    }
+}
+
+// 课程搜索匹配：课程名、课程号与教师姓名
+private fun CourseGroupItem.matchesSearch(query: String): Boolean =
+    name.matchesSearchText(query) ||
+        courseCode.matchesSearchText(query) ||
+        theoryTeacher.matchesSearchText(query) ||
+        practicalTeacher.matchesSearchText(query)
+
+// 未匹配记录按课程名或课程号匹配
+private fun ExamRecord.matchesSearch(query: String): Boolean =
+    courseName.matchesSearchText(query) || courseCode.matchesSearchText(query)
+
+private fun CourseGradeRecord.matchesSearch(query: String): Boolean =
+    courseName.matchesSearchText(query) || courseCode.matchesSearchText(query)
+
+private fun String.matchesSearchText(query: String): Boolean = contains(query, ignoreCase = true)
 
 // 课程时段区块（标题 + 时段列表）
 @Composable

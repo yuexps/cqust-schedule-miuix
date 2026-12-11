@@ -216,6 +216,8 @@
 
     <!-- 课程总览与详情页面 -->
     <string name="course_overview_title">课程总览</string>
+    <string name="course_search_action">搜索课程</string>
+    <string name="course_search_empty">没有匹配的课程，试试课程名、课程号或教师姓名</string>
     <string name="course_overview_credit_format">%1$s 学分</string>
     <string name="course_summary_label_theory">理论课</string>
     <string name="course_summary_label_practical">实践课</string>
