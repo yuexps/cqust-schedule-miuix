@@ -27,7 +27,7 @@ actual object PlatformConfig {
         supportsInAppApkUpdate = true,
         supportsDesktopWidget = true
     )
-    actual var appVersionName: String = "1.1.5"
+    actual var appVersionName: String = "1.1.6"
 }
 
 // Android 端 Ktor HTTP 客户端工厂
