@@ -7,6 +7,7 @@ import kotlinx.coroutines.isActive
 import top.msfxp.schedule.data.model.GradeFetchResult
 import top.msfxp.schedule.data.model.RawGradeItem
 import top.msfxp.schedule.data.model.extractBaseCourseCode
+import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.currentEpochMillis
 
 // 教务课程成绩解析器
@@ -63,6 +64,7 @@ object CqustGradeParser {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppLogger.e("GradeParser", "fetchAndParse failed", e)
             GradeFetchResult(success = false, errorMessage = "课程成绩获取失败，请稍后重试")
         }
     }
@@ -84,15 +86,21 @@ object CqustGradeParser {
             }
             val html = fetchSemesterGradeHtml(session, baseUrl, semesterId)
             if (isSessionExpired(html)) {
+                AppLogger.w("GradeParser", "fetchSingleProject session expired (semesterId=$semesterId, htmlLen=${html.length})")
                 return GradeFetchResult(success = false, errorMessage = "教务登录已失效，请重新登录", isSessionExpired = true)
             }
             if (html.contains("FreeMarker template error", ignoreCase = true)) {
+                AppLogger.w("GradeParser", "fetchSingleProject FreeMarker template error (semesterId=$semesterId)")
                 return GradeFetchResult(success = true, items = emptyList())
+            }
+            if (!html.contains("gridtable", ignoreCase = true) && !html.contains("课程代码")) {
+                AppLogger.w("GradeParser", "fetchSingleProject unexpected html without grade table (semesterId=$semesterId, htmlLen=${html.length})")
             }
             GradeFetchResult(success = true, items = parseGradeTableHtml(html))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppLogger.e("GradeParser", "fetchSingleProject failed", e)
             GradeFetchResult(success = false, errorMessage = "课程成绩获取失败，请稍后重试")
         }
     }

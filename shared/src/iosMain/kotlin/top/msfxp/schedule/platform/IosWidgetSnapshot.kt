@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
@@ -48,10 +49,21 @@ private const val SNAPSHOT_VERSION = 1
 private const val EXPORT_DAYS_AHEAD = 30
 
 private var globalWidgetReloadHandler: (() -> Unit)? = null
+private var activeWidgetSnapshotExporter: IosWidgetSnapshotExporter? = null
 
 // 供 Swift 侧注册 WidgetCenter.shared.reloadTimelines 回调
 fun registerIosWidgetReloadHandler(handler: () -> Unit) {
     globalWidgetReloadHandler = handler
+}
+
+// 供平台桥接手动触发真实课表快照刷新
+fun requestIosWidgetRefresh(): Boolean {
+    return activeWidgetSnapshotExporter?.triggerManualRefresh() ?: false
+}
+
+// 供平台桥接写入模拟课表快照用于小组件联调
+fun requestIosWidgetMockPreview(): Boolean {
+    return activeWidgetSnapshotExporter?.exportMockSnapshot() ?: false
 }
 
 @Serializable
@@ -94,6 +106,7 @@ class IosWidgetSnapshotExporter(
 
     @OptIn(FlowPreview::class)
     fun startObserving() {
+        activeWidgetSnapshotExporter = this
         if (isObserving) return
         isObserving = true
         combine(
@@ -118,11 +131,79 @@ class IosWidgetSnapshotExporter(
             .launchIn(observerScope)
     }
 
-    suspend fun exportSnapshot(): Boolean {
+    fun triggerManualRefresh(): Boolean {
+        val hasAppGroup = NSFileManager.defaultManager
+            .containerURLForSecurityApplicationGroupIdentifier(IOS_WIDGET_APP_GROUP) != null
+        if (!hasAppGroup) return false
+        observerScope.launch { exportSnapshot(force = true) }
+        return true
+    }
+
+    fun exportMockSnapshot(): Boolean {
+        return try {
+            val today = todayLocalDate()
+            val tomorrow = today.plusDays(1)
+            val payload = WidgetSnapshotPayload(
+                generatedDate = today.toString(),
+                expiresDate = tomorrow.toString(),
+                days = listOf(
+                    WidgetSnapshotDay(
+                        date = today.toString(),
+                        weekday = today.isoDayOfWeekNumber,
+                        weekNumber = 16,
+                        isVacation = false,
+                        items = listOf(
+                            WidgetSnapshotItem(
+                                title = "高等数学",
+                                subtitle = "笃行楼 201 · 张老师",
+                                startTime = "08:30",
+                                endTime = "10:10",
+                                colorHex = "#4A90E2"
+                            ),
+                            WidgetSnapshotItem(
+                                title = "大学物理",
+                                subtitle = "慎思楼 305 · 李老师",
+                                startTime = "10:30",
+                                endTime = "12:10",
+                                colorHex = "#50BFA5"
+                            )
+                        )
+                    ),
+                    WidgetSnapshotDay(
+                        date = tomorrow.toString(),
+                        weekday = tomorrow.isoDayOfWeekNumber,
+                        weekNumber = 16,
+                        isVacation = false,
+                        items = listOf(
+                            WidgetSnapshotItem(
+                                title = "程序设计基础",
+                                subtitle = "实验楼 B304 · 王老师",
+                                startTime = "14:00",
+                                endTime = "15:40",
+                                colorHex = "#9B72CF"
+                            )
+                        )
+                    )
+                )
+            )
+            val encoded = json.encodeToString(payload)
+            val written = writeSnapshotAtomically(encoded)
+            if (written) {
+                lastPayloadJson = null
+                globalWidgetReloadHandler?.invoke()
+            }
+            written
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "Export mock widget snapshot failed: ${e.message}")
+            false
+        }
+    }
+
+    suspend fun exportSnapshot(force: Boolean = false): Boolean {
         return try {
             val payload = buildSnapshotPayload()
             val encoded = json.encodeToString(payload)
-            if (encoded == lastPayloadJson) return false
+            if (!force && encoded == lastPayloadJson) return false
 
             val written = writeSnapshotAtomically(encoded)
             if (written) {

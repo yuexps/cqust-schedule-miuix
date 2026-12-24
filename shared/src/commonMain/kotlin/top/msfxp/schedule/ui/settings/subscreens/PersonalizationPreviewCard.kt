@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
@@ -208,6 +209,105 @@ internal fun PersonalizationPreviewCard(
                             .fillMaxWidth()
                     )
                 }
+            }
+        }
+    }
+}
+
+// 默认无壁纸状态下的迷你课表缩略图
+@Composable
+fun DefaultScheduleThumbnail(
+    courseColors: List<CourseColor>,
+    modifier: Modifier = Modifier
+) {
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val bgTop = if (isDark) Color(0xFF1F232B) else Color(0xFFF3F6FC)
+    val bgBottom = if (isDark) Color(0xFF181B22) else Color(0xFFE9EFFA)
+    val lineColor = MiuixTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.08f else 0.06f)
+    val blockAlpha = if (isDark) 0.42f else 0.34f
+    val block0 = (courseColors.getOrNull(4)?.light ?: Color(0xFF4A90E2)).copy(alpha = blockAlpha)
+    val block1 = (courseColors.getOrNull(1)?.light ?: Color(0xFFF5A623)).copy(alpha = blockAlpha)
+    val block2 = (courseColors.getOrNull(2)?.light ?: Color(0xFF50BFA5)).copy(alpha = blockAlpha)
+    val block3 = (courseColors.getOrNull(3)?.light ?: Color(0xFF9B72CF)).copy(alpha = blockAlpha)
+
+    Box(
+        modifier = modifier
+            .background(Brush.linearGradient(colors = listOf(bgTop, bgBottom)))
+            .padding(6.dp)
+    ) {
+        // 3 列 × 3 行极简网格与课程色块
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1.35f)
+                        .background(block0, RoundedCornerShape(4.dp))
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .background(lineColor, RoundedCornerShape(4.dp))
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1.1f)
+                        .background(block2, RoundedCornerShape(4.dp))
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(0.95f)
+                        .background(lineColor, RoundedCornerShape(4.dp))
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1.5f)
+                        .background(block1, RoundedCornerShape(4.dp))
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .background(lineColor, RoundedCornerShape(4.dp))
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1.1f)
+                        .background(block3, RoundedCornerShape(4.dp))
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1.15f)
+                        .background(lineColor, RoundedCornerShape(4.dp))
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1.2f)
+                        .background(block0, RoundedCornerShape(4.dp))
+                )
             }
         }
     }

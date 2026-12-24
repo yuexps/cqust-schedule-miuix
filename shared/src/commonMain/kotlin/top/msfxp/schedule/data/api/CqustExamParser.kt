@@ -9,6 +9,7 @@ import top.msfxp.schedule.data.model.EXAM_TYPE_DEFAULT
 import top.msfxp.schedule.data.model.ExamFetchResult
 import top.msfxp.schedule.data.model.RawExamItem
 import top.msfxp.schedule.data.model.requireBaseCourseCode
+import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.currentEpochMillis
 
 // 教务考试信息解析器
@@ -80,6 +81,7 @@ object CqustExamParser {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppLogger.e("ExamParser", "fetchAndParse failed", e)
             ExamFetchResult(success = false, errorMessage = "考试信息获取失败，请稍后重试")
         }
     }
@@ -98,18 +100,21 @@ object CqustExamParser {
             }
             val html = fetchExamTableHtml(session, baseUrl, semesterId)
             if (isSessionExpired(html)) {
+                AppLogger.w("ExamParser", "fetchSingleProject session expired (semesterId=${semesterId.orEmpty()}, htmlLen=${html.length})")
                 return ExamFetchResult(success = false, errorMessage = "教务登录已失效，请重新登录", isSessionExpired = true)
             }
             if (isEmptyExamPage(html)) {
                 return ExamFetchResult(success = true, items = emptyList())
             }
             if (!html.contains("formTable", ignoreCase = true)) {
+                AppLogger.w("ExamParser", "fetchSingleProject unexpected html without formTable (semesterId=${semesterId.orEmpty()}, htmlLen=${html.length})")
                 return ExamFetchResult(success = false, errorMessage = "考试页面结构异常")
             }
             ExamFetchResult(success = true, items = parseExamHtml(html))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppLogger.e("ExamParser", "fetchSingleProject failed", e)
             ExamFetchResult(success = false, errorMessage = "考试信息获取失败，请稍后重试")
         }
     }

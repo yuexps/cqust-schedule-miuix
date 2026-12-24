@@ -340,6 +340,8 @@ jobs:
           path: release_assets
 
       - name: Prepare Release Notes & Verify Assets
+        env:
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
         run: |
           if [ ! -d release_assets ] || [ -z "$(ls -A release_assets)" ]; then
             echo "Error: release_assets 目录为空，无产物可发布"
@@ -364,11 +366,19 @@ jobs:
             fi
           fi
 
-          RELEASE_BODY=$(printf '%s\n\n### 安装包说明\n| 文件 | 说明 |\n| --- | --- |\n| `*-arm64-v8a.apk` | Android 64 位（绝大多数手机） |\n| `*-x86_64.apk` | Android x86_64 / 模拟器 |\n| `*.ipa` | iOS 自签（推荐） |\n| `*-widget.ipa` | iOS 含小组件（需 TrollStore / App Group） |' "$RELEASE_NOTES")
+          if printf '%s' "$RELEASE_NOTES" | grep -q '^### 更新日志'; then
+            CHANGELOG_SECTION="$RELEASE_NOTES"
+            PLAIN_NOTES=$(printf '%s' "$RELEASE_NOTES" | sed '1{/^### 更新日志[[:space:]]*$/d;}')
+          else
+            CHANGELOG_SECTION=$(printf '### 更新日志\n%s' "$RELEASE_NOTES")
+            PLAIN_NOTES="$RELEASE_NOTES"
+          fi
+
+          RELEASE_BODY=$(printf '%s\n\n### 安装包说明\n| 文件 | 说明 |\n| --- | --- |\n| `cqust-schedule-%s-arm64-v8a.apk` | Android 64 位（绝大多数手机） |\n| `cqust-schedule-%s-x86_64.apk` | Android x86_64 / 模拟器 |\n| `cqust-schedule-%s-ios-arm64-unsigned.ipa` | iOS 自签（推荐） |\n| `cqust-schedule-%s-ios-arm64-widget-unsigned.ipa` | iOS 含小组件（需 TrollStore / App Group） |' "$CHANGELOG_SECTION" "$TAG_NAME" "$TAG_NAME" "$TAG_NAME" "$TAG_NAME")
 
           {
             echo "RELEASE_NOTES<<GITHUB_ENV_EOF"
-            echo "$RELEASE_NOTES"
+            echo "$PLAIN_NOTES"
             echo "GITHUB_ENV_EOF"
             echo "RELEASE_BODY<<GITHUB_ENV_EOF"
             echo "$RELEASE_BODY"

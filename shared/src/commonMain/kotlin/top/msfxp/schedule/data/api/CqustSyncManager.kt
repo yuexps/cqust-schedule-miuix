@@ -79,6 +79,7 @@ class CqustSyncManager(
         allowEmpty: Boolean = true,
         captchaChallenge: CasCaptchaChallenge? = null,
         captchaInput: String = "",
+        syncSource: String = "manual",
         onProgress: ((String) -> Unit)? = null
     ): Result<SyncResultSummary> = withContext(ioDispatcher) {
         val sid = studentId.trim()
@@ -89,7 +90,7 @@ class CqustSyncManager(
 
         // 1. 统一身份认证登录获取 WebVPN 会话
         val syncStartMs = currentEpochMillis()
-        AppLogger.i("SyncManager", "Start sync (hasTargetSemester=${!targetSemesterId.isNullOrBlank()}, withCaptcha=${captchaChallenge != null})")
+        AppLogger.i("SyncManager", "Start sync (source=$syncSource, hasTargetSemester=${!targetSemesterId.isNullOrBlank()}, withCaptcha=${captchaChallenge != null})")
         onProgress?.invoke("正在登录")
         val casResult = CqustCasAuthClient.login(
             studentId = sid,
@@ -108,6 +109,7 @@ class CqustSyncManager(
             return@withContext Result.failure(Exception(errMsg))
         }
         val session = casResult.session
+        val casElapsedMs = currentEpochMillis() - syncStartMs
 
         // 2. 预查本地学期映射，避免实践分支等待教务系统
         val localPracticalTerm = targetSemesterId?.takeIf { it.isNotBlank() }?.let { semId ->
@@ -116,6 +118,7 @@ class CqustSyncManager(
 
         // 3. 并行接入教务系统与实践系统并抓取全量数据
         onProgress?.invoke("正在接入系统")
+        val fetchStartMs = currentEpochMillis()
         val fetchBundle = fetchScheduleData(
             session = session,
             studentId = sid,
@@ -123,18 +126,30 @@ class CqustSyncManager(
             localPracticalTerm = localPracticalTerm,
             onProgress = onProgress
         )
+        val fetchElapsedMs = currentEpochMillis() - fetchStartMs
         val eamsResult = fetchBundle.eamsResult
         val practicalItems = fetchBundle.practicalItems
 
         if (!eamsResult.success) {
-            return@withContext Result.failure(Exception(eamsResult.errorMessage ?: "教务课表解析失败"))
+            val errMsg = eamsResult.errorMessage ?: "教务课表解析失败"
+            AppLogger.e("SyncManager", "EAMS fetch failed: $errMsg")
+            return@withContext Result.failure(Exception(errMsg))
         }
         if (fetchBundle.practicalError != null) {
+            AppLogger.e("SyncManager", "Practical fetch failed, abort sync: ${fetchBundle.practicalError}")
             return@withContext Result.failure(Exception(fetchBundle.practicalError))
+        }
+        val gradeRes = fetchBundle.gradeResult
+        if (gradeRes != null && !gradeRes.success) {
+            AppLogger.w("SyncManager", "Grade fetch failed, keep local grades: ${gradeRes.errorMessage ?: "unknown"}")
         }
         val examRes = fetchBundle.examResult
         if (examRes != null && !examRes.success && examRes.errorMessage?.contains("缺少课程代码") == true) {
+            AppLogger.e("SyncManager", "Exam validation failed, abort sync: ${examRes.errorMessage}")
             return@withContext Result.failure(Exception(examRes.errorMessage))
+        }
+        if (examRes != null && !examRes.success) {
+            AppLogger.w("SyncManager", "Exam fetch failed, keep local exams: ${examRes.errorMessage ?: "unknown"}")
         }
         if (!allowEmpty && eamsResult.courses.isEmpty()) {
             return@withContext Result.failure(Exception("返回课程数为 0，不覆盖本地课表"))
@@ -214,7 +229,7 @@ class CqustSyncManager(
             val elapsedMs = currentEpochMillis() - syncStartMs
             AppLogger.i(
                 "SyncManager",
-                "Sync completed in ${elapsedMs}ms: regular=${summary.regularCount}, practical=${summary.practicalCount}, exam=${summary.examCount}, grade=${summary.gradeCount}"
+                "Sync completed in ${elapsedMs}ms (cas=${casElapsedMs}ms, fetch=${fetchElapsedMs}ms): regular=${summary.regularCount}, practical=${summary.practicalCount}, exam=${summary.examCount}, grade=${summary.gradeCount}"
             )
             Result.success(summary)
         } catch (e: CancellationException) {
@@ -286,8 +301,8 @@ class CqustSyncManager(
         val practicalResult = practicalDeferred.await()
 
         val practicalItems = if (practicalResult.success) practicalResult.items else emptyList()
-        val practicalError = if (!practicalResult.success && practicalResult.errorMessage?.contains("缺少课程代码") == true) {
-            practicalResult.errorMessage
+        val practicalError = if (!practicalResult.success) {
+            practicalResult.errorMessage ?: "实践课表获取失败，请稍后重试"
         } else {
             null
         }
@@ -434,6 +449,7 @@ class CqustSyncManager(
             passwordRaw = pwd,
             targetSemesterId = currentSemester?.id,
             allowEmpty = false,
+            syncSource = "silent",
             onProgress = onProgress
         )
     }

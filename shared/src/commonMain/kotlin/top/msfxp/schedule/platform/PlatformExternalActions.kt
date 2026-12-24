@@ -35,6 +35,7 @@ interface PlatformExternalHandler {
     fun requestRefreshWidgets(): Boolean = false
     fun requestPreviewMockWidgets(): Boolean = false
     fun isWidgetExtensionAvailable(): Boolean = true
+    fun isWidgetDataSharingAvailable(): Boolean = true
 }
 
 // 跨平台外部交互与地图导航门面
@@ -77,6 +78,7 @@ object PlatformExternalActions : PlatformExternalHandler {
     override fun requestRefreshWidgets(): Boolean = delegate.requestRefreshWidgets()
     override fun requestPreviewMockWidgets(): Boolean = delegate.requestPreviewMockWidgets()
     override fun isWidgetExtensionAvailable(): Boolean = delegate.isWidgetExtensionAvailable()
+    override fun isWidgetDataSharingAvailable(): Boolean = delegate.isWidgetDataSharingAvailable()
 }
 
 private object NoOpPlatformExternalHandler : PlatformExternalHandler {
@@ -90,4 +92,5 @@ private object NoOpPlatformExternalHandler : PlatformExternalHandler {
     override fun requestRefreshWidgets(): Boolean = false
     override fun requestPreviewMockWidgets(): Boolean = false
     override fun isWidgetExtensionAvailable(): Boolean = false
+    override fun isWidgetDataSharingAvailable(): Boolean = false
 }

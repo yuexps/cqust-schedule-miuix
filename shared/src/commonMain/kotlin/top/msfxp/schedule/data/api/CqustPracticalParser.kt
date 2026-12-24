@@ -75,6 +75,7 @@ object CqustPracticalParser {
             val ssoEntryUrl = "$sjjxVpnBase/cqust_sso"
             val (actualSsoUrl, ssoResp) = session.getFollowingRedirects(ssoEntryUrl)
             if (ssoResp.status != HttpStatusCode.OK) {
+                AppLogger.w("PracticalParser", "initSession SSO failed: HTTP ${ssoResp.status.value}")
                 return Result.failure(Exception("实践系统登录失败(HTTP ${ssoResp.status.value})"))
             }
 
@@ -92,7 +93,10 @@ object CqustPracticalParser {
 
             val ssoHtml = ssoResp.bodyAsText()
             val jsLocationMatch = Regex("""(?:self|window)\.location\s*=\s*['"]([^'"]+)['"]""").find(ssoHtml)
-                ?: return Result.failure(Exception("实践系统登录跳转失败"))
+                ?: run {
+                    AppLogger.w("PracticalParser", "initSession SSO redirect missing (status=${ssoResp.status.value}, htmlLen=${ssoHtml.length})")
+                    return Result.failure(Exception("实践系统登录跳转失败"))
+                }
 
             val step2Url = resolveSjjxUrl(session, actualBase, actualSsoUrl, jsLocationMatch.groupValues[1])
             val (step2ActualUrl, step2Resp) = session.getFollowingRedirects(step2Url, referer = actualSsoUrl)
@@ -124,6 +128,7 @@ object CqustPracticalParser {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppLogger.e("PracticalParser", "initSession failed", e)
             Result.failure(Exception("实践课表初始化失败，请稍后重试", e))
         }
     }
@@ -137,6 +142,7 @@ object CqustPracticalParser {
         return try {
             val activeYearTerm = targetYearTerm?.ifBlank { null } ?: context.detectedCurrentTerm.orEmpty()
             if (activeYearTerm.isBlank()) {
+                AppLogger.w("PracticalParser", "fetchPages skipped: blank yearTerm")
                 return PracticalFetchResult(
                     success = false,
                     errorMessage = "未能识别实践课学期",
@@ -193,6 +199,7 @@ object CqustPracticalParser {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppLogger.e("PracticalParser", "fetchPages failed", e)
             PracticalFetchResult(
                 success = false,
                 errorMessage = "实践课表获取失败，请稍后重试",

@@ -70,6 +70,8 @@ import top.msfxp.schedule.shared.resources.widget_preview_today_desc
 import top.msfxp.schedule.shared.resources.widget_preview_today_title
 import top.msfxp.schedule.shared.resources.widget_preview_today_tomorrow_desc
 import top.msfxp.schedule.shared.resources.widget_preview_today_tomorrow_title
+import top.msfxp.schedule.shared.resources.widget_settings_app_group_missing_desc
+import top.msfxp.schedule.shared.resources.widget_settings_app_group_missing_title
 import top.msfxp.schedule.shared.resources.widget_settings_debug_section
 import top.msfxp.schedule.shared.resources.widget_settings_mock_preview
 import top.msfxp.schedule.shared.resources.widget_settings_mock_preview_desc
@@ -124,6 +126,7 @@ fun WidgetSettingsScreen(
     onBack: () -> Unit
 ) {
     val isAndroidWidgetSupported = PlatformConfig.capabilities.supportsDesktopWidget
+    val isDataSharingAvailable = remember { PlatformExternalActions.isWidgetDataSharingAvailable() }
     val pages = remember(isAndroidWidgetSupported) {
         if (isAndroidWidgetSupported) {
             listOf(
@@ -284,8 +287,27 @@ fun WidgetSettingsScreen(
                     }
                 }
 
-                // 刷新操作按钮（仅在支持刷新能力时展示）
-                if (isAndroidWidgetSupported) {
+                // iOS 签名缺少 App Group 时明确提示原因与解决方式
+                if (!isDataSharingAvailable) {
+                    item {
+                        SmallTitle(text = stringResource(Res.string.widget_settings_app_group_missing_title))
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .squircleClip(16.dp)
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.widget_settings_app_group_missing_desc),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.error,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 刷新操作按钮（仅在支持数据共享时展示）
+                if (isDataSharingAvailable) {
                     item {
                         Button(
                             colors = ButtonDefaults.buttonColorsPrimary(),
@@ -321,8 +343,8 @@ fun WidgetSettingsScreen(
                     }
                 }
 
-                // 联调测试分组（仅在开启「测试功能」且支持桌面小部件时显示）
-                if (isAndroidWidgetSupported && appSettings.showTestFeatures) {
+                // 联调测试分组（仅在开启「测试功能」且支持数据共享时显示）
+                if (isDataSharingAvailable && appSettings.showTestFeatures) {
                     item {
                         SmallTitle(text = stringResource(Res.string.widget_settings_debug_section))
                         Card(

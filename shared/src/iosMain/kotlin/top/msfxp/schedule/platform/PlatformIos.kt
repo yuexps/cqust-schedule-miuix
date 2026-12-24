@@ -85,7 +85,7 @@ actual object PlatformConfig {
         supportsDesktopWidget = false
     )
     actual var appVersionName: String =
-        (NSBundle.mainBundle.infoDictionary?.get("CFBundleShortVersionString") as? String) ?: "1.1.7"
+        (NSBundle.mainBundle.infoDictionary?.get("CFBundleShortVersionString") as? String) ?: "1.1.8"
 }
 
 // iOS 端 Ktor Darwin HTTP 客户端工厂
@@ -434,13 +434,19 @@ object IosPlatformExternalHandler : PlatformExternalHandler {
         return openBrowser(urlStr)
     }
 
+    override fun requestRefreshWidgets(): Boolean = requestIosWidgetRefresh()
+
+    override fun requestPreviewMockWidgets(): Boolean = requestIosWidgetMockPreview()
+
     override fun isWidgetExtensionAvailable(): Boolean {
         val pluginPath = platform.Foundation.NSBundle.mainBundle.builtInPlugInsURL
             ?.URLByAppendingPathComponent("CourseWidget.appex")
             ?.path
             ?: return false
-        val hasExtension = platform.Foundation.NSFileManager.defaultManager.fileExistsAtPath(pluginPath)
-        if (!hasExtension) return false
+        return platform.Foundation.NSFileManager.defaultManager.fileExistsAtPath(pluginPath)
+    }
+
+    override fun isWidgetDataSharingAvailable(): Boolean {
         return platform.Foundation.NSFileManager.defaultManager
             .containerURLForSecurityApplicationGroupIdentifier(IOS_WIDGET_APP_GROUP) != null
     }

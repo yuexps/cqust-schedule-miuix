@@ -79,6 +79,7 @@ object CqustCasAuthClient {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppLogger.e("CasAuth", "EAMS SSO exception", e)
             Result.failure(Exception("接入教务系统失败，请检查网络", e))
         }
     }
@@ -107,6 +108,7 @@ object CqustCasAuthClient {
                 // 1. 访问网关登录入口，获取网关初始 Cookie 并跟随重定向至 CAS 登录页
                 val (resolvedUrl, loginPageResp) = session.getFollowingRedirects("$GATEWAY/login")
                 if (loginPageResp.status.value == 403) {
+                    AppLogger.w("CasAuth", "CAS login entry blocked (HTTP 403)")
                     return CasAuthResult(
                         success = false,
                         errorMessage = "访问被网关拦截(403)，请切换网络后重试",
@@ -115,6 +117,7 @@ object CqustCasAuthClient {
                     )
                 }
                 if (loginPageResp.status != HttpStatusCode.OK) {
+                    AppLogger.w("CasAuth", "CAS login entry unreachable (HTTP ${loginPageResp.status.value})")
                     return CasAuthResult(
                         success = false,
                         errorMessage = "认证服务不可达(HTTP ${loginPageResp.status.value})",
@@ -129,8 +132,10 @@ object CqustCasAuthClient {
 
                 if (extractedSalt.isNullOrBlank()) {
                     if (session.hasVpnTicket()) {
+                        AppLogger.i("CasAuth", "CAS login skipped: existing VPN ticket")
                         return CasAuthResult(success = true, session = session)
                     }
+                    AppLogger.w("CasAuth", "CAS login page missing pwdEncryptSalt (htmlLen=${html.length})")
                     return CasAuthResult(
                         success = false,
                         errorMessage = "认证页面解析失败，请稍后重试",
@@ -227,6 +232,7 @@ object CqustCasAuthClient {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppLogger.e("CasAuth", "CAS login network exception", e)
             CasAuthResult(
                 success = false,
                 errorMessage = "登录网络异常，请检查网络",
@@ -264,11 +270,13 @@ object CqustCasAuthClient {
                 val bytes = resp.readRawBytes()
                 if (bytes.isNotEmpty()) bytes else null
             } else {
+                AppLogger.w("CasAuth", "Fetch captcha image failed (HTTP ${resp.status.value})")
                 null
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppLogger.w("CasAuth", "Fetch captcha image exception", e)
             null
         }
     }
@@ -313,7 +321,8 @@ object CqustCasAuthClient {
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppLogger.w("CasAuth", "checkNeedCaptcha exception", e)
             false
         }
     }

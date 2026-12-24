@@ -184,20 +184,17 @@ fun PersonalizationScreen(
                                         contentScale = ContentScale.Crop
                                     )
                                 } else {
-                                    Box(
+                                    DefaultScheduleThumbnail(
+                                        courseColors = uiState.courseColors,
                                         modifier = Modifier
                                             .size(56.dp)
                                             .clip(RoundedCornerShape(10.dp))
-                                            .background(MiuixTheme.colorScheme.surfaceVariant),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Image),
-                                            contentDescription = null,
-                                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                    }
+                                            .border(
+                                                width = 1.dp,
+                                                color = MiuixTheme.colorScheme.outline.copy(alpha = 0.16f),
+                                                shape = RoundedCornerShape(10.dp)
+                                            )
+                                    )
                                 }
 
                                 Column(

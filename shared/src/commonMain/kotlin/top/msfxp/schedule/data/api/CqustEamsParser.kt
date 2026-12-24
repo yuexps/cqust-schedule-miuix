@@ -13,6 +13,7 @@ import top.msfxp.schedule.data.model.RawGradeItem
 import top.msfxp.schedule.data.model.Semester
 import top.msfxp.schedule.data.model.StudentProfile
 import top.msfxp.schedule.data.model.requireBaseCourseCode
+import top.msfxp.schedule.util.AppLogger
 
 // 原始教务课程排课条目模型
 data class RawEamsCourse(
@@ -86,6 +87,7 @@ object CqustEamsParser {
                 val profileDeferred = async { fetchStudentProfile(session, baseUrl, studentId) }
                 val entryInfo = fetchCourseTableEntry(session, baseUrl)
                 if (entryInfo.scheduleIds.isBlank()) {
+                    AppLogger.w("EamsParser", "fetchAllWithExtras: blank scheduleIds")
                     onSemesterCalendarReady?.invoke(emptyList(), targetSemesterId.orEmpty())
                     return@coroutineScope EamsBundleResult(
                         eamsResult = EamsFetchResult(success = false, errorMessage = "未能获取排课信息，请稍后重试")
@@ -142,6 +144,7 @@ object CqustEamsParser {
                 val primaryGradeRes = gradeDeferred.await()
 
                 if (isSessionExpiredHtml(primaryTableHtml)) {
+                    AppLogger.w("EamsParser", "fetchAllWithExtras: session expired (htmlLen=${primaryTableHtml.length})")
                     return@coroutineScope EamsBundleResult(
                         eamsResult = EamsFetchResult(
                             success = false,
@@ -261,9 +264,11 @@ object CqustEamsParser {
         } catch (e: CancellationException) {
             throw e
         } catch (e: IllegalStateException) {
+            AppLogger.e("EamsParser", "fetchAllWithExtras validation failed", e)
             onSemesterCalendarReady?.invoke(emptyList(), targetSemesterId.orEmpty())
             EamsBundleResult(EamsFetchResult(success = false, errorMessage = "教务课表校验失败: ${e.message}", isNetworkError = false))
         } catch (e: Exception) {
+            AppLogger.e("EamsParser", "fetchAllWithExtras failed", e)
             onSemesterCalendarReady?.invoke(emptyList(), targetSemesterId.orEmpty())
             EamsBundleResult(EamsFetchResult(success = false, errorMessage = "教务课表获取失败，请稍后重试", isNetworkError = true))
         }
@@ -288,6 +293,7 @@ object CqustEamsParser {
             }
 
             if (entryInfo.scheduleIds.isBlank()) {
+                AppLogger.w("EamsParser", "fetchAndParse: blank scheduleIds")
                 return EamsFetchResult(
                     success = false,
                     errorMessage = "未能获取排课信息，请稍后重试"
@@ -324,6 +330,7 @@ object CqustEamsParser {
             }
 
             if (isSessionExpiredHtml(primaryTableHtml)) {
+                AppLogger.w("EamsParser", "fetchAndParse: session expired (htmlLen=${primaryTableHtml.length})")
                 return EamsFetchResult(
                     success = false,
                     errorMessage = "教务登录已失效，请重新登录",
@@ -395,12 +402,14 @@ object CqustEamsParser {
         } catch (e: CancellationException) {
             throw e
         } catch (e: IllegalStateException) {
+            AppLogger.e("EamsParser", "fetchAndParse validation failed", e)
             EamsFetchResult(
                 success = false,
                 errorMessage = "教务课表校验失败: ${e.message}",
                 isNetworkError = false
             )
         } catch (e: Exception) {
+            AppLogger.e("EamsParser", "fetchAndParse failed", e)
             EamsFetchResult(
                 success = false,
                 errorMessage = "教务课表获取失败，请稍后重试",
@@ -433,7 +442,8 @@ object CqustEamsParser {
             courses to planMap
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppLogger.w("EamsParser", "fetchExtraProjectData failed (projectId=$projectId)", e)
             emptyList<RawEamsCourse>() to emptyMap()
         }
     }

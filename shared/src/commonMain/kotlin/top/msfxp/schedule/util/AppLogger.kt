@@ -93,10 +93,10 @@ object AppLogger {
 
     // 写入一条日志并按上限裁剪旧条目
     private fun log(level: LogLevel, tag: String, message: String, throwable: Throwable?) {
-        val finalMessage = if (throwable != null && !throwable.message.isNullOrBlank()) {
-            "$message (${throwable::class.simpleName}: ${throwable.message})"
-        } else if (throwable != null) {
-            "$message (${throwable::class.simpleName})"
+        val finalMessage = if (throwable != null) {
+            val causeSuffix = throwable.cause?.let { ", cause=${it::class.simpleName}" }.orEmpty()
+            val detail = throwable.message?.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()
+            "$message (${throwable::class.simpleName}$detail$causeSuffix)"
         } else {
             message
         }

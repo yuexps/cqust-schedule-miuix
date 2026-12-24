@@ -137,11 +137,13 @@ object UpdateCheckService {
         }
     }
 
-    // 剥离 Release 正文末尾的安装包说明表格
-    private fun stripPackageGuideSection(body: String?): String? {
+    // 提取更新日志正文：剥离末尾的安装包说明表格与开头的“### 更新日志”标题
+    internal fun stripPackageGuideSection(body: String?): String? {
         val raw = body ?: return null
         val markerIndex = raw.indexOf("### 安装包说明")
-        return if (markerIndex >= 0) raw.substring(0, markerIndex).trimEnd() else raw
+        val withoutGuide = if (markerIndex >= 0) raw.substring(0, markerIndex) else raw
+        val withoutHeader = withoutGuide.trimStart().removePrefix("### 更新日志")
+        return withoutHeader.trim()
     }
 
     // 按优先级解析单个资源的下载地址 (Gitee -> GitHub -> 原生 browser_download_url)

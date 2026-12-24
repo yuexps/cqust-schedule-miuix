@@ -48,6 +48,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import top.msfxp.schedule.data.model.CourseColor
 import top.msfxp.schedule.platform.CustomWallpaperEntry
 import top.msfxp.schedule.platform.MAX_CUSTOM_WALLPAPERS
 import top.msfxp.schedule.platform.PlatformCropSource
@@ -62,6 +63,9 @@ import top.msfxp.schedule.shared.resources.personalization_card_alpha_title
 import top.msfxp.schedule.shared.resources.personalization_grid_lines_summary
 import top.msfxp.schedule.shared.resources.personalization_grid_lines_title
 import top.msfxp.schedule.shared.resources.personalization_preset_album
+import top.msfxp.schedule.shared.resources.personalization_preset_doodle_cream
+import top.msfxp.schedule.shared.resources.personalization_preset_doodle_mint
+import top.msfxp.schedule.shared.resources.personalization_preset_doodle_sky
 import top.msfxp.schedule.shared.resources.personalization_preset_mint
 import top.msfxp.schedule.shared.resources.personalization_preset_none
 import top.msfxp.schedule.shared.resources.personalization_preset_sakura
@@ -73,6 +77,9 @@ import top.msfxp.schedule.shared.resources.personalization_wallpaper_add
 import top.msfxp.schedule.shared.resources.personalization_wallpaper_custom_item
 import top.msfxp.schedule.shared.resources.personalization_wallpaper_limit_toast
 import top.msfxp.schedule.shared.resources.personalization_wallpaper_mask_dim_title
+import top.msfxp.schedule.shared.resources.preset_wallpaper_doodle_cream
+import top.msfxp.schedule.shared.resources.preset_wallpaper_doodle_mint
+import top.msfxp.schedule.shared.resources.preset_wallpaper_doodle_sky
 import top.msfxp.schedule.shared.resources.preset_wallpaper_mint
 import top.msfxp.schedule.shared.resources.preset_wallpaper_sakura
 import top.msfxp.schedule.shared.resources.preset_wallpaper_sky
@@ -113,6 +120,9 @@ private data class PresetWallpaperItem(
 )
 
 private val PresetWallpapers = listOf(
+    PresetWallpaperItem("doodle_cream", Res.string.personalization_preset_doodle_cream, Res.drawable.preset_wallpaper_doodle_cream, "drawable/preset_wallpaper_doodle_cream.jpg"),
+    PresetWallpaperItem("doodle_mint", Res.string.personalization_preset_doodle_mint, Res.drawable.preset_wallpaper_doodle_mint, "drawable/preset_wallpaper_doodle_mint.jpg"),
+    PresetWallpaperItem("doodle_sky", Res.string.personalization_preset_doodle_sky, Res.drawable.preset_wallpaper_doodle_sky, "drawable/preset_wallpaper_doodle_sky.jpg"),
     PresetWallpaperItem("sky", Res.string.personalization_preset_sky, Res.drawable.preset_wallpaper_sky, "drawable/preset_wallpaper_sky.jpg"),
     PresetWallpaperItem("sakura", Res.string.personalization_preset_sakura, Res.drawable.preset_wallpaper_sakura, "drawable/preset_wallpaper_sakura.jpg"),
     PresetWallpaperItem("mint", Res.string.personalization_preset_mint, Res.drawable.preset_wallpaper_mint, "drawable/preset_wallpaper_mint.jpg"),
@@ -340,9 +350,10 @@ fun ScheduleThemeEditorScreen(
                     ) {
                         rowItems.forEach { item ->
                             when (item) {
-                                WallpaperGridItem.None -> WallpaperActionTile(
+                                WallpaperGridItem.None -> DefaultWallpaperTile(
                                     label = stringResource(Res.string.personalization_preset_none),
                                     isSelected = !hasDraftWallpaper,
+                                    courseColors = uiState.courseColors,
                                     onClick = {
                                         pendingWallpaperBytes = null
                                         pendingWallpaperPreview = null
@@ -576,14 +587,14 @@ private fun CustomWallpaperTile(
 }
 
 @Composable
-private fun WallpaperActionTile(
+private fun DefaultWallpaperTile(
     label: String,
     isSelected: Boolean,
-    showImageIcon: Boolean = false,
+    courseColors: List<CourseColor>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val borderColor = if (isSelected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.outline.copy(alpha = 0.25f)
+    val borderColor = if (isSelected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.outline.copy(alpha = 0.22f)
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -595,28 +606,16 @@ private fun WallpaperActionTile(
                 .aspectRatio(0.75f)
                 .clip(RoundedCornerShape(14.dp))
                 .clickable(onClick = onClick)
-                .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                 .border(
                     width = if (isSelected) 2.dp else 1.dp,
                     color = borderColor,
                     shape = RoundedCornerShape(14.dp)
-                ),
-            contentAlignment = Alignment.Center
+                )
         ) {
-            if (showImageIcon) {
-                Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Image),
-                    contentDescription = label,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.size(28.dp)
-                )
-            } else {
-                Text(
-                    text = label,
-                    style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            }
+            DefaultScheduleThumbnail(
+                courseColors = courseColors,
+                modifier = Modifier.fillMaxSize()
+            )
         }
         Text(
             text = label,

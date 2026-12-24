@@ -341,6 +341,9 @@
     <string name="personalization_preset_sakura">樱雾粉</string>
     <string name="personalization_preset_mint">薄荷青</string>
     <string name="personalization_preset_sunset">暖暮橙</string>
+    <string name="personalization_preset_doodle_cream">暖纸涂鸦</string>
+    <string name="personalization_preset_doodle_mint">森绿涂鸦</string>
+    <string name="personalization_preset_doodle_sky">晴空涂鸦</string>
     <string name="personalization_wallpaper_add">添加壁纸</string>
     <string name="personalization_wallpaper_custom_item">自定义</string>
     <string name="personalization_wallpaper_limit_toast">最多保留 %1$d 张自定义壁纸，请先删除旧壁纸</string>
@@ -361,6 +364,8 @@
     <string name="widget_settings_mock_preview_success">已推送模拟课程到桌面小部件</string>
     <string name="widget_settings_restore_real">恢复真实课表数据</string>
     <string name="widget_settings_restore_real_desc">重新读取本地数据库并覆盖小组件内容</string>
+    <string name="widget_settings_app_group_missing_title">数据共享未生效</string>
+    <string name="widget_settings_app_group_missing_desc">当前签名未包含 App Group 权限，小组件无法读取课表（将显示「未同步」）。\n请使用 TrollStore（巨魔）安装，或使用保留 group.top.msfxp.schedule.ios 权限的证书重签；免费 Apple ID 自签暂不支持。</string>
     <string name="widget_settings_tip_title">添加方式</string>
     <string name="widget_settings_tip_android">国内定制系统通常将原生小组件收起在较深位置：\n• 小米 HyperOS / MIUI：双指捏合桌面 → 添加小部件 → 底部「Android 小部件」\n• OPPO ColorOS / realme UI：长按桌面 → 卡片 → 底部「其他 / 传统小部件」\n• vivo OriginOS：上滑或长按桌面 → 原子组件 → 底部「小部件」\n• 其他系统：长按桌面空白处进入「小组件」，向下滑动查找本应用</string>
     <string name="widget_settings_tip_ios">长按主屏幕进入编辑，点击左上角「+」，搜索本应用并选择小/中/大尺寸添加。\n需使用「小组件完整版」IPA 并配合 TrollStore 或支持 App Group 的付费/证书签名；iLoader / Sideloadly 免费 Apple ID 自签版不包含小组件。</string>
