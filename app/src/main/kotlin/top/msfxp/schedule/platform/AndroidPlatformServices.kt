@@ -7,15 +7,16 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
-import top.msfxp.schedule.util.AppLogger
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.Path.Companion.toPath
 import top.msfxp.schedule.R
@@ -24,6 +25,7 @@ import top.msfxp.schedule.data.model.AutoControlMode
 import top.msfxp.schedule.service.AudioModeControlService
 import top.msfxp.schedule.service.CourseAlarmReceiver
 import top.msfxp.schedule.util.AppActionHelper
+import top.msfxp.schedule.util.AppLogger
 import java.io.File
 
 // 创建 Android 端 DataStore（复用原 cqust_schedule_prefs 路径，保持存量数据零迁移）
@@ -102,6 +104,65 @@ class AndroidPlatformWallpaperStorage(private val context: Context) : PlatformWa
             if (file.exists()) file.delete()
             true
         }.getOrDefault(false)
+    }
+
+    private fun getCustomDir(): File {
+        val dir = File(context.filesDir, "wallpaper/custom")
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    override suspend fun listCustomWallpapers(): List<CustomWallpaperEntry> = withContext(Dispatchers.IO) {
+        runCatching {
+            getCustomDir()
+                .listFiles { f -> f.isFile && f.name.endsWith(".jpg") && f.length() > 0 }
+                ?.sortedByDescending { it.lastModified() }
+                ?.mapNotNull { file ->
+                    decodeSampledFile(file)?.asImageBitmap()?.let { bmp ->
+                        CustomWallpaperEntry(id = file.name, bitmap = bmp)
+                    }
+                }
+                .orEmpty()
+        }.getOrDefault(emptyList())
+    }
+
+    override suspend fun addCustomWallpaper(bytes: ByteArray): CustomWallpaperEntry? = withContext(Dispatchers.IO) {
+        if (bytes.isEmpty()) return@withContext null
+        runCatching {
+            val dir = getCustomDir()
+            val fileName = "custom_${System.currentTimeMillis()}.jpg"
+            val target = File(dir, fileName)
+            target.writeBytes(bytes)
+            val bmp = decodeSampledBytes(bytes)?.asImageBitmap() ?: run {
+                target.delete()
+                return@runCatching null
+            }
+            CustomWallpaperEntry(id = fileName, bitmap = bmp)
+        }.getOrNull()
+    }
+
+    override suspend fun deleteCustomWallpaper(id: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val file = File(getCustomDir(), id)
+            if (file.exists()) file.delete() else true
+        }.getOrDefault(false)
+    }
+
+    override suspend fun selectCustomWallpaper(id: String): ImageBitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            val source = File(getCustomDir(), id)
+            if (!source.exists() || source.length() <= 0) return@runCatching null
+            val bytes = source.readBytes()
+            getWallpaperFile().writeBytes(bytes)
+            decodeSampledBytes(bytes)?.asImageBitmap()
+        }.getOrNull()
+    }
+
+    override suspend fun readCustomWallpaperBytes(id: String): ByteArray? = withContext(Dispatchers.IO) {
+        runCatching {
+            val source = File(getCustomDir(), id)
+            if (!source.exists() || source.length() <= 0) null else source.readBytes()
+        }.getOrNull()
     }
 }
 
@@ -304,6 +365,20 @@ class AndroidPlatformExternalHandler(private val context: Context) : PlatformExt
             MapAppType.TENCENT -> top.msfxp.schedule.util.MapAppType.TENCENT
         }
         top.msfxp.schedule.util.MapNavigationHelper.openMapWalkingNavigation(context, legacyType, destination)
+        return true
+    }
+
+    override fun requestRefreshWidgets(): Boolean {
+        CoroutineScope(Dispatchers.IO).launch {
+            top.msfxp.schedule.widget.updateAllAppWidgets(context)
+        }
+        return true
+    }
+
+    override fun requestPreviewMockWidgets(): Boolean {
+        CoroutineScope(Dispatchers.IO).launch {
+            top.msfxp.schedule.widget.pushMockAppWidgets(context)
+        }
         return true
     }
 

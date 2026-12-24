@@ -12,6 +12,7 @@ import top.msfxp.schedule.platform.IosCalendarSync
 import top.msfxp.schedule.platform.IosLogFileStore
 import top.msfxp.schedule.platform.IosNotificationScheduler
 import top.msfxp.schedule.platform.IosPlatformExternalHandler
+import top.msfxp.schedule.platform.IosWidgetSnapshotExporter
 import top.msfxp.schedule.platform.PlatformExternalActions
 import top.msfxp.schedule.platform.PlatformSubScreens
 import top.msfxp.schedule.platform.installIosNotificationCenterDelegate
@@ -19,8 +20,8 @@ import top.msfxp.schedule.platform.iosModule
 import top.msfxp.schedule.ui.IosCalendarSyncScreen
 import top.msfxp.schedule.ui.IosPreClassReminderScreen
 import top.msfxp.schedule.util.AppLogger
-import top.msfxp.schedule.util.iosCoroutineExceptionHandler
 import top.msfxp.schedule.util.ioDispatcher
+import top.msfxp.schedule.util.iosCoroutineExceptionHandler
 
 private var isIosInitialized = false
 private val iosLifecycleScope =
@@ -52,6 +53,12 @@ fun onAppForeground() {
     runCatching { koin.get<IosNotificationScheduler>() }.getOrNull()?.let { scheduler ->
         iosLifecycleScope.launch {
             scheduler.rescheduleUpcomingNotifications()
+        }
+    }
+
+    runCatching { koin.get<IosWidgetSnapshotExporter>() }.getOrNull()?.let { exporter ->
+        iosLifecycleScope.launch {
+            exporter.exportSnapshot()
         }
     }
 

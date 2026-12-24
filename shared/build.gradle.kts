@@ -74,6 +74,7 @@ kotlin {
 
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.exifinterface)
             implementation(libs.ktor.client.android)
             implementation(libs.kotlinx.coroutines.android)
         }
@@ -101,16 +102,6 @@ compose.resources {
 
 room {
     schemaDirectory("$projectDir/schemas")
-}
-
-// Room 插件不覆盖 KMP androidLibrary 变体的 KSP 任务，Android 侧单独启用 schema 导出
-tasks.withType<com.google.devtools.ksp.gradle.KspAATask>().configureEach {
-    if (name.startsWith("kspAndroid")) {
-        val schemaDir = layout.projectDirectory.dir("schemas").asFile.absolutePath
-        commandLineArgumentProviders.add(
-            org.gradle.process.CommandLineArgumentProvider { listOf("room.schemaLocation=$schemaDir") }
-        )
-    }
 }
 
 dependencies {

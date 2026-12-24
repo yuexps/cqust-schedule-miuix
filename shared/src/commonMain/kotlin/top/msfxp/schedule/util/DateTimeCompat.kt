@@ -4,7 +4,10 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.ExperimentalTransitionHandlerApi
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atTime
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
@@ -22,18 +25,13 @@ fun currentEpochMillis(): Long = Clock.System.now().toEpochMilliseconds()
 
 // 获取当前系统时区日期
 @OptIn(ExperimentalTime::class)
-fun todayLocalDate(timeZone: TimeZone = TimeZone.currentSystemDefault()): LocalDate =
+fun todayLocalDate(timeZone: TimeZone = TimeZoneContext.System.currentTimeZone()): LocalDate =
     Clock.System.now().toLocalDateTime(timeZone).date
 
 // 获取当前系统时区本地时刻
 @OptIn(ExperimentalTime::class)
-fun nowLocalTime(timeZone: TimeZone = TimeZone.currentSystemDefault()): LocalTime =
+fun nowLocalTime(timeZone: TimeZone = TimeZoneContext.System.currentTimeZone()): LocalTime =
     Clock.System.now().toLocalDateTime(timeZone).time
-
-// 获取当前系统时区日期时间
-@OptIn(ExperimentalTime::class)
-fun nowLocalDateTime(timeZone: TimeZone = TimeZone.currentSystemDefault()): LocalDateTime =
-    Clock.System.now().toLocalDateTime(timeZone)
 
 // ISO 星期序号（周一=1 .. 周日=7）
 val LocalDate.isoDayOfWeekNumber: Int
@@ -69,41 +67,20 @@ fun LocalDate.formatYmd(): String {
     return "$year-$m-$d"
 }
 
-// 格式化为 yyyy/MM/dd
-fun LocalDate.formatSlashYmd(): String {
-    val m = month.number.toString().padStart(2, '0')
-    val d = day.toString().padStart(2, '0')
-    return "$year/$m/$d"
-}
-
-// 格式化为 HH:mm
-fun LocalTime.formatHm(): String {
-    val h = hour.toString().padStart(2, '0')
-    val m = minute.toString().padStart(2, '0')
-    return "$h:$m"
-}
-
 // 计算从 this 到 other 的分钟差
 fun LocalTime.minutesUntil(other: LocalTime): Int =
     (other.hour * 60 + other.minute) - (this.hour * 60 + this.minute)
 
 // 将本地日期时间转为 Epoch 毫秒
-@OptIn(ExperimentalTime::class)
+@OptIn(ExperimentalTime::class, ExperimentalTransitionHandlerApi::class)
 fun LocalDate.atTimeEpochMillis(
     time: LocalTime,
-    timeZone: TimeZone = TimeZone.currentSystemDefault()
-): Long = this.atTime(time).toInstant(timeZone).toEpochMilliseconds()
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone()
+): Long = this.atTime(time).toInstant(timeZone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
 // 安全解析 yyyy-MM-dd
 fun parseLocalDateOrNull(text: String?): LocalDate? {
     val trimmed = text?.trim().orEmpty()
     if (trimmed.isEmpty()) return null
     return runCatching { LocalDate.parse(trimmed) }.getOrNull()
-}
-
-// 安全解析 HH:mm 或 HH:mm:ss
-fun parseLocalTimeOrNull(text: String?): LocalTime? {
-    val trimmed = text?.trim().orEmpty()
-    if (trimmed.isEmpty()) return null
-    return runCatching { LocalTime.parse(trimmed) }.getOrNull()
 }

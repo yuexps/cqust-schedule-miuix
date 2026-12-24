@@ -128,7 +128,8 @@ object UpdateCheckService {
         return when (response.status) {
             HttpStatusCode.OK -> {
                 val bodyText = response.bodyAsText()
-                json.decodeFromString<AppRelease>(bodyText)
+                val release = json.decodeFromString<AppRelease>(bodyText)
+                release.copy(body = stripPackageGuideSection(release.body))
             }
             HttpStatusCode.NotFound -> throw IllegalStateException("HTTP 404 Not Found")
             HttpStatusCode.Forbidden -> throw IllegalStateException("HTTP 403 Forbidden")
@@ -136,11 +137,41 @@ object UpdateCheckService {
         }
     }
 
-    // 解析直链 APK 地址
-    fun resolveApkDownloadUrl(release: AppRelease): String {
-        return release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }?.browserDownloadUrl
-            ?.takeIf { it.isNotBlank() }
-            ?: release.htmlUrl
+    // 剥离 Release 正文末尾的安装包说明表格
+    private fun stripPackageGuideSection(body: String?): String? {
+        val raw = body ?: return null
+        val markerIndex = raw.indexOf("### 安装包说明")
+        return if (markerIndex >= 0) raw.substring(0, markerIndex).trimEnd() else raw
+    }
+
+    // 按优先级解析单个资源的下载地址 (Gitee -> GitHub -> 原生 browser_download_url)
+    fun resolveDownloadUrl(asset: AppAsset): String {
+        return listOf(asset.giteeDownloadUrl, asset.githubDownloadUrl, asset.browserDownloadUrl)
+            .firstOrNull { it.isNotBlank() }
+            .orEmpty()
+    }
+
+    // 严格按设备支持 ABI 匹配对应 APK 资源，未命中返回 null
+    fun resolveApkAsset(
+        release: AppRelease,
+        preferredAbis: List<String> = listOf("arm64-v8a")
+    ): AppAsset? {
+        val apkAssets = release.assets.filter {
+            it.name.endsWith(".apk", ignoreCase = true) && resolveDownloadUrl(it).isNotBlank()
+        }
+        for (abi in preferredAbis) {
+            val matched = apkAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }
+            if (matched != null) return matched
+        }
+        return null
+    }
+
+    // 解析直链 APK 地址，无匹配架构时返回发布页地址
+    fun resolveApkDownloadUrl(
+        release: AppRelease,
+        preferredAbis: List<String> = listOf("arm64-v8a")
+    ): String {
+        return resolveApkAsset(release, preferredAbis)?.let(::resolveDownloadUrl) ?: release.htmlUrl
     }
 
     // 版本号比较逻辑

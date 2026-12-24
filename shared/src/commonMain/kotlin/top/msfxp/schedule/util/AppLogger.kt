@@ -3,11 +3,10 @@ package top.msfxp.schedule.util
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.concurrent.Volatile
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 // 日志级别枚举
@@ -27,11 +26,10 @@ data class AppLogEntry(
     val rawLine: String? = null
 ) {
     // 格式化为标准单行诊断日志（yyyy-MM-dd HH:mm:ss.SSS [LEVEL] [Tag] message）
-    @OptIn(ExperimentalTime::class)
     fun format(): String {
         if (!rawLine.isNullOrEmpty()) return rawLine
         val dt = Instant.fromEpochMilliseconds(timestampMillis)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
+            .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         val ms = ((timestampMillis % 1000L) + 1000L) % 1000L
         val time = buildString {
             append(dt.year.toString().padStart(4, '0'))
@@ -124,9 +122,6 @@ object AppLogger {
     // 分享持久化日志文件
     fun shareLogFile(title: String): Boolean = fileStore?.shareLogFile(title) ?: false
 
-    // 导出全部内存日志文本
-    fun formatAll(): String = _entries.value.joinToString("\n") { it.format() }
-
     // 清空内存与持久化日志
     fun clear() {
         _entries.value = emptyList()
@@ -137,16 +132,16 @@ object AppLogger {
     private fun parseEntryLine(line: String): AppLogEntry? {
         val trimmed = line.trimEnd()
         if (trimmed.isEmpty()) return null
-        val match = Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \[(DEBUG|INFO |WARN |ERROR)\] \[([^\]]+)\] (.*)$""").find(trimmed)
-        if (match == null) {
-            return AppLogEntry(
+        val match =
+            Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \[(DEBUG|INFO |WARN |ERROR)\] \[([^\]]+)\] (.*)$""").find(
+                trimmed
+            ) ?: return AppLogEntry(
                 timestampMillis = currentEpochMillis(),
                 level = LogLevel.INFO,
                 tag = "History",
                 message = trimmed,
                 rawLine = trimmed
             )
-        }
         val level = when (match.groupValues[1].trim()) {
             "DEBUG" -> LogLevel.DEBUG
             "INFO" -> LogLevel.INFO

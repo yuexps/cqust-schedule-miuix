@@ -32,6 +32,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.skia.Image
 import org.koin.dsl.module
 import platform.Foundation.NSData
+import platform.Foundation.NSDateComponents
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
@@ -40,7 +41,6 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.writeToFile
-import kotlin.coroutines.resume
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionBadge
 import platform.UserNotifications.UNAuthorizationOptionSound
@@ -56,7 +56,6 @@ import platform.UserNotifications.UNNotificationSound
 import platform.UserNotifications.UNTimeIntervalNotificationTrigger
 import platform.UserNotifications.UNUserNotificationCenter
 import platform.UserNotifications.UNUserNotificationCenterDelegateProtocol
-import platform.Foundation.NSDateComponents
 import platform.darwin.NSObject
 import platform.posix.memcpy
 import top.msfxp.schedule.data.api.AppRelease
@@ -83,6 +82,7 @@ import top.msfxp.schedule.util.iosCoroutineExceptionHandler
 import top.msfxp.schedule.util.isoDayOfWeekNumber
 import top.msfxp.schedule.util.plusDays
 import top.msfxp.schedule.util.todayLocalDate
+import kotlin.coroutines.resume
 
 // 获取 iOS 应用沙盒 Documents 目录路径并排除 iCloud 备份
 @OptIn(ExperimentalForeignApi::class)
@@ -158,6 +158,79 @@ object IosPlatformWallpaperStorage : PlatformWallpaperStorage {
             NSFileManager.defaultManager.removeItemAtPath(wallpaperPath, error = null)
         }
         true
+    }
+
+    private fun customDirPath(): String {
+        val dir = "${iosDocumentsDirectoryPath()}/custom_wallpapers"
+        NSFileManager.defaultManager.createDirectoryAtPath(
+            path = dir,
+            withIntermediateDirectories = true,
+            attributes = null,
+            error = null
+        )
+        return dir
+    }
+
+    private fun readFileBytes(path: String): ByteArray? {
+        val nsData = NSData.dataWithContentsOfFile(path) ?: return null
+        val length = nsData.length.toInt()
+        val srcBytes = nsData.bytes ?: return null
+        if (length <= 0) return null
+        val bytes = ByteArray(length)
+        bytes.usePinned { pinned ->
+            memcpy(pinned.addressOf(0), srcBytes, nsData.length)
+        }
+        return bytes
+    }
+
+    override suspend fun listCustomWallpapers(): List<CustomWallpaperEntry> = withContext(Dispatchers.IO) {
+        runCatching {
+            val dir = customDirPath()
+            val names = NSFileManager.defaultManager.contentsOfDirectoryAtPath(dir, error = null)
+                ?.filterIsInstance<String>()
+                ?.filter { it.endsWith(".jpg") }
+                ?.sortedDescending()
+                .orEmpty()
+            names.mapNotNull { name ->
+                val bytes = readFileBytes("$dir/$name") ?: return@mapNotNull null
+                runCatching {
+                    CustomWallpaperEntry(
+                        id = name,
+                        bitmap = Image.makeFromEncoded(bytes).toComposeImageBitmap()
+                    )
+                }.getOrNull()
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    override suspend fun addCustomWallpaper(bytes: ByteArray): CustomWallpaperEntry? = withContext(Dispatchers.IO) {
+        if (bytes.isEmpty()) return@withContext null
+        val decoded = runCatching { Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
+            ?: return@withContext null
+        val id = "custom_${currentEpochMillis()}.jpg"
+        val path = "${customDirPath()}/$id"
+        val nsData = bytes.usePinned { pinned ->
+            NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong())
+        }
+        val written = nsData.writeToFile(path, atomically = true)
+        if (!written) null else CustomWallpaperEntry(id = id, bitmap = decoded)
+    }
+
+    override suspend fun deleteCustomWallpaper(id: String): Boolean = withContext(Dispatchers.IO) {
+        val path = "${customDirPath()}/$id"
+        if (NSFileManager.defaultManager.fileExistsAtPath(path)) {
+            NSFileManager.defaultManager.removeItemAtPath(path, error = null)
+        }
+        true
+    }
+
+    override suspend fun selectCustomWallpaper(id: String): ImageBitmap? = withContext(Dispatchers.IO) {
+        val bytes = readFileBytes("${customDirPath()}/$id") ?: return@withContext null
+        saveWallpaperBytes(bytes)
+    }
+
+    override suspend fun readCustomWallpaperBytes(id: String): ByteArray? = withContext(Dispatchers.IO) {
+        readFileBytes("${customDirPath()}/$id")
     }
 }
 
@@ -498,4 +571,10 @@ val iosModule = module {
         }
     }
     single<PlatformAutomationTester> { get<IosNotificationScheduler>() }
+
+    single(createdAtStart = true) {
+        IosWidgetSnapshotExporter(get(), get(), get()).apply {
+            startObserving()
+        }
+    }
 }

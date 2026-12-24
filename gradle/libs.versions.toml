@@ -1,11 +1,10 @@
 [versions]
 # Android SDK & Tools
 agp = "9.5.3"
-android-compileSdk = "37"
 android-minSdk = "33"
 android-targetSdk = "37"
 kotlin = "2.5.0"
-ksp = "2.3.10"
+ksp = "2.3.16"
 
 # Miuix (HyperOS Compose UI)
 miuix = "0.9.5-rc06"
@@ -13,28 +12,29 @@ composeMultiplatform = "1.13.0"
 jetbrainsLifecycle = "2.11.0"
 
 # Jetpack & Compose
-activityCompose = "1.13.0"
-coreKtx = "1.19.0"
-lifecycle = "2.11.0"
-composeBom = "2025.02.00"
+activityCompose = "1.13.1"
+coreKtx = "1.20.0"
+lifecycle = "2.11.1"
+composeBom = "2026.12.00"
 
 # Room & DataStore
-room = "2.7.0"
-sqlite = "2.5.0"
-datastore = "1.2.1"
-workRuntime = "2.11.2"
+room = "2.8.5"
+sqlite = "2.7.1"
+datastore = "1.3.0"
+workRuntime = "2.12.0"
 
 # Ktor & Serialization
-ktor = "3.5.2"
+ktor = "3.6.3"
 kotlinxSerialization = "1.13.0"
 kotlinxCoroutines = "1.11.0"
-kotlinxDatetime = "0.7.1"
+kotlinxDatetime = "0.9.1"
 
 # Koin
 koin = "4.2.2"
 
 # Test
 junit = "4.13.2"
+exifinterface = "1.4.2"
 
 [libraries]
 # AndroidX Core
@@ -78,7 +78,6 @@ jetbrains-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecyc
 
 # Room & SQLite
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
-androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 androidx-sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "sqlite" }
 
@@ -108,11 +107,11 @@ koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", versi
 # Unit Test
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

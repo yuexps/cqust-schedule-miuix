@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import org.koin.compose.koinInject
 import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.navigation.Route
-import top.msfxp.schedule.ui.theme.LocalMaterialTier
 import top.msfxp.schedule.platform.PlatformSubScreens
 import top.msfxp.schedule.ui.courses.CourseOverviewScreen
 import top.msfxp.schedule.ui.login.CqustLoginScreen
@@ -19,6 +18,9 @@ import top.msfxp.schedule.ui.settings.SettingsScreen
 import top.msfxp.schedule.ui.settings.subscreens.AboutScreen
 import top.msfxp.schedule.ui.settings.subscreens.DiagnosticLogsScreen
 import top.msfxp.schedule.ui.settings.subscreens.PersonalizationScreen
+import top.msfxp.schedule.ui.settings.subscreens.ScheduleThemeEditorScreen
+import top.msfxp.schedule.ui.settings.subscreens.WidgetSettingsScreen
+import top.msfxp.schedule.ui.theme.LocalMaterialTier
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
@@ -84,6 +86,9 @@ fun App(platformSubScreens: PlatformSubScreens) {
                         onNavigateToPersonalization = {
                             navigate(Route.PersonalizationSettings)
                         },
+                        onNavigateToWidgets = {
+                            navigate(Route.WidgetSettings)
+                        },
                         onNavigateToAbout = {
                             navigate(Route.About)
                         },
@@ -96,6 +101,27 @@ fun App(platformSubScreens: PlatformSubScreens) {
                 // 个性化设置页面（双端共享 UI）
                 entry<Route.PersonalizationSettings> {
                     PersonalizationScreen(
+                        onOpenEditor = {
+                            navigate(Route.ScheduleThemeEditor)
+                        },
+                        onBack = {
+                            backStack.removeLastOrNull()
+                        }
+                    )
+                }
+
+                // 沉浸式课表外观编辑器（三级全屏页面）
+                entry<Route.ScheduleThemeEditor> {
+                    ScheduleThemeEditorScreen(
+                        onBack = {
+                            backStack.removeLastOrNull()
+                        }
+                    )
+                }
+
+                // 桌面小部件预览与设置页面（双端共享 UI）
+                entry<Route.WidgetSettings> {
+                    WidgetSettingsScreen(
                         onBack = {
                             backStack.removeLastOrNull()
                         }

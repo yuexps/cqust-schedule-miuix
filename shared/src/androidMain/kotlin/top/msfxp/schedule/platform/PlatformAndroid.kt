@@ -3,9 +3,9 @@ package top.msfxp.schedule.platform
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import io.ktor.client.HttpClient
-import top.msfxp.schedule.util.AppLogger
 import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.HttpTimeout
+import top.msfxp.schedule.util.AppLogger
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher

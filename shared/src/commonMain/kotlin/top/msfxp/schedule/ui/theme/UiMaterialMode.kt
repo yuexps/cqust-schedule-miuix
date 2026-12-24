@@ -3,6 +3,11 @@ package top.msfxp.schedule.ui.theme
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
@@ -19,36 +24,27 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.KeyboardActionHandler
-import androidx.compose.foundation.text.input.OutputTransformation
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassDialogDefaults
-import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
-import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassBottomSheetSurface
 import top.yukonga.miuix.kmp.glass.glassDialogSurface
 import top.yukonga.miuix.kmp.layout.DialogMotion
 import top.yukonga.miuix.kmp.layout.SheetMotion
-import top.yukonga.miuix.kmp.material.isRenderEffectSupported
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// 用户在个性化设置中选择的界面材质档位
-val LocalMaterialTier = compositionLocalOf { AppMaterialTier.SOFT_GLASS }
+// 用户在个性化设置中选择的界面材质档位（玻璃 / 纯色）
+val LocalMaterialTier = compositionLocalOf { AppMaterialTier.GLASS }
 
 // 当前页面记录的背景采样源，供顶栏与浮层按需读取
 val LocalBackdrop = compositionLocalOf<Backdrop?> { null }
@@ -58,83 +54,14 @@ val LocalBackdrop = compositionLocalOf<Backdrop?> { null }
 fun currentMaterialTier(): AppMaterialTier {
     val selected = LocalMaterialTier.current
     val shaderSupported = remember { isRuntimeShaderSupported() }
-    val blurSupported = remember { isRenderEffectSupported() }
-    return when (selected) {
-        AppMaterialTier.SOFT_GLASS -> when {
-            shaderSupported -> AppMaterialTier.SOFT_GLASS
-            blurSupported -> AppMaterialTier.FROSTED
-            else -> AppMaterialTier.SOLID
-        }
-        AppMaterialTier.FROSTED -> if (blurSupported) AppMaterialTier.FROSTED else AppMaterialTier.SOLID
-        AppMaterialTier.SOLID -> AppMaterialTier.SOLID
-    }
-}
-
-// 统一大标题顶栏：按材质档位切换柔光玻璃、清透磨砂与纯色样式
-@Composable
-fun AppTopAppBar(
-    title: String,
-    modifier: Modifier = Modifier,
-    color: Color = MiuixTheme.colorScheme.surface,
-    largeTitle: String = title,
-    navigationIcon: @Composable () -> Unit = {},
-    actions: @Composable RowScope.() -> Unit = {},
-    scrollBehavior: ScrollBehavior? = null,
-    isContentScrolled: Boolean? = null,
-    backdrop: Backdrop? = LocalBackdrop.current,
-    defaultWindowInsetsPadding: Boolean = true,
-) {
-    val tier = currentMaterialTier()
-    if (tier != AppMaterialTier.SOLID) {
-        val isFrosted = tier == AppMaterialTier.FROSTED
-        val stroke = if (isFrosted) null else GlassTopAppBarDefaults.buttonStroke()
-        val shadow = if (isFrosted) null else GlassShadows.Regular
-        val resolvedBackdrop = backdrop
-        if (isContentScrolled != null) {
-            GlassTopAppBar(
-                title = title,
-                largeTitle = largeTitle,
-                modifier = modifier,
-                expandable = true,
-                backdrop = resolvedBackdrop,
-                scrollBehavior = scrollBehavior,
-                isContentScrolled = isContentScrolled,
-                stroke = stroke,
-                buttonShadow = shadow,
-                navigationIcon = navigationIcon,
-                actions = actions,
-                defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-            )
-        } else {
-            GlassTopAppBar(
-                title = title,
-                largeTitle = largeTitle,
-                modifier = modifier,
-                expandable = true,
-                backdrop = resolvedBackdrop,
-                scrollBehavior = scrollBehavior,
-                stroke = stroke,
-                buttonShadow = shadow,
-                navigationIcon = navigationIcon,
-                actions = actions,
-                defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-            )
-        }
+    return if (selected == AppMaterialTier.GLASS && shaderSupported) {
+        AppMaterialTier.GLASS
     } else {
-        TopAppBar(
-            title = title,
-            modifier = modifier,
-            color = color,
-            largeTitle = largeTitle,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            scrollBehavior = scrollBehavior,
-            defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-        )
+        AppMaterialTier.SOLID
     }
 }
 
-// 统一紧凑顶栏：按材质档位切换柔光玻璃、清透磨砂与纯色样式
+// 统一紧凑顶栏：按材质档位切换玻璃与纯色样式
 @Composable
 fun AppSmallTopAppBar(
     title: String,
@@ -147,11 +74,7 @@ fun AppSmallTopAppBar(
     backdrop: Backdrop? = LocalBackdrop.current,
     defaultWindowInsetsPadding: Boolean = true,
 ) {
-    val tier = currentMaterialTier()
-    if (tier != AppMaterialTier.SOLID) {
-        val isFrosted = tier == AppMaterialTier.FROSTED
-        val stroke = if (isFrosted) null else GlassTopAppBarDefaults.buttonStroke()
-        val shadow = if (isFrosted) null else GlassShadows.Regular
+    if (currentMaterialTier() == AppMaterialTier.GLASS) {
         if (isContentScrolled != null) {
             GlassTopAppBar(
                 title = title,
@@ -160,8 +83,6 @@ fun AppSmallTopAppBar(
                 backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
                 isContentScrolled = isContentScrolled,
-                stroke = stroke,
-                buttonShadow = shadow,
                 navigationIcon = navigationIcon,
                 actions = actions,
                 defaultWindowInsetsPadding = defaultWindowInsetsPadding,
@@ -173,8 +94,6 @@ fun AppSmallTopAppBar(
                 expandable = false,
                 backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
-                stroke = stroke,
-                buttonShadow = shadow,
                 navigationIcon = navigationIcon,
                 actions = actions,
                 defaultWindowInsetsPadding = defaultWindowInsetsPadding,
@@ -193,7 +112,7 @@ fun AppSmallTopAppBar(
     }
 }
 
-// 统一顶栏与抽屉图标按钮：柔光/磨砂模式下自动渲染 GlassIconButton
+// 统一顶栏与抽屉图标按钮：玻璃模式下渲染 GlassIconButton
 @Composable
 fun AppIconButton(
     onClick: () -> Unit,
@@ -202,8 +121,7 @@ fun AppIconButton(
     backdrop: Backdrop? = LocalBackdrop.current,
     content: @Composable () -> Unit,
 ) {
-    val tier = currentMaterialTier()
-    if (tier != AppMaterialTier.SOLID) {
+    if (currentMaterialTier() == AppMaterialTier.GLASS) {
         GlassIconButton(
             onClick = { if (enabled) onClick() },
             modifier = modifier,
@@ -234,9 +152,7 @@ fun AppDialog(
     backdrop: Backdrop? = LocalBackdrop.current,
     content: @Composable () -> Unit,
 ) {
-    val tier = currentMaterialTier()
-    val useGlassSurface = tier != AppMaterialTier.SOLID
-    val useGlassMotion = tier == AppMaterialTier.SOFT_GLASS
+    val useGlass = currentMaterialTier() == AppMaterialTier.GLASS
     OverlayDialog(
         show = show,
         modifier = modifier,
@@ -246,12 +162,9 @@ fun AppDialog(
         insideMargin = insideMargin,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
-        dimColor = if (useGlassSurface) GlassDialogDefaults.ScrimColor else MiuixTheme.colorScheme.windowDimming,
-        motion = if (useGlassMotion) DialogMotion.Glass else DialogMotion.Default,
-        surface = if (useGlassSurface) {
-            if (useGlassMotion) glassDialogSurface(backdrop = backdrop)
-            else glassDialogSurface(backdrop = backdrop, stroke = null)
-        } else null,
+        dimColor = if (useGlass) GlassDialogDefaults.ScrimColor else MiuixTheme.colorScheme.windowDimming,
+        motion = if (useGlass) DialogMotion.Glass else DialogMotion.Default,
+        surface = if (useGlass) glassDialogSurface(backdrop = backdrop) else null,
         content = content,
     )
 }
@@ -272,9 +185,7 @@ fun AppBottomSheet(
     backdrop: Backdrop? = LocalBackdrop.current,
     content: @Composable () -> Unit,
 ) {
-    val tier = currentMaterialTier()
-    val useGlassSurface = tier != AppMaterialTier.SOLID
-    val useGlassMotion = tier == AppMaterialTier.SOFT_GLASS
+    val useGlass = currentMaterialTier() == AppMaterialTier.GLASS
     OverlayBottomSheet(
         show = show,
         modifier = modifier,
@@ -286,16 +197,13 @@ fun AppBottomSheet(
         insideMargin = insideMargin,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
-        motion = if (useGlassMotion) SheetMotion.Glass else SheetMotion.Default,
-        surface = if (useGlassSurface) {
-            if (useGlassMotion) glassBottomSheetSurface(backdrop = backdrop)
-            else glassBottomSheetSurface(backdrop = backdrop, stroke = null)
-        } else null,
+        motion = if (useGlass) SheetMotion.Glass else SheetMotion.Default,
+        surface = if (useGlass) glassBottomSheetSurface(backdrop = backdrop) else null,
         content = content,
     )
 }
 
-// 玻璃抽屉/弹窗内部卡片：柔光与磨砂档位使用 GlassCard 半透明填充，纯色档位使用普通 Card
+// 玻璃抽屉/弹窗内部卡片：玻璃档位使用 GlassCard 半透明填充，纯色档位使用普通 Card
 @Composable
 fun AppGlassCard(
     modifier: Modifier = Modifier,
@@ -303,7 +211,7 @@ fun AppGlassCard(
     insideMargin: PaddingValues = CardDefaults.InsideMargin,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (currentMaterialTier() != AppMaterialTier.SOLID) {
+    if (currentMaterialTier() == AppMaterialTier.GLASS) {
         GlassCard(
             modifier = modifier,
             cornerRadius = cornerRadius,
@@ -320,17 +228,17 @@ fun AppGlassCard(
     }
 }
 
-// 玻璃抽屉/弹窗内部容器背景色：非纯色档位返回 GlassCard 半透明填充色
+// 玻璃抽屉/弹窗内部容器背景色：玻璃档位返回 GlassCard 半透明填充色
 @Composable
 fun appGlassCardColor(fallback: Color = MiuixTheme.colorScheme.surfaceContainer): Color {
-    return if (currentMaterialTier() != AppMaterialTier.SOLID) {
+    return if (currentMaterialTier() == AppMaterialTier.GLASS) {
         GlassCardDefaults.color()
     } else {
         fallback
     }
 }
 
-// 统一弹窗操作按钮：柔光与磨砂档位使用 GlassDialogButton，纯色档位回退普通 Button
+// 统一弹窗操作按钮：玻璃档位使用 GlassDialogButton，纯色档位回退普通 Button
 @Composable
 fun AppDialogButton(
     onClick: () -> Unit,
@@ -339,7 +247,7 @@ fun AppDialogButton(
     role: GlassDialogButtonRole = GlassDialogButtonRole.Normal,
     content: @Composable RowScope.() -> Unit,
 ) {
-    if (currentMaterialTier() != AppMaterialTier.SOLID) {
+    if (currentMaterialTier() == AppMaterialTier.GLASS) {
         GlassDialogButton(
             onClick = onClick,
             modifier = modifier,
@@ -363,7 +271,7 @@ fun AppDialogButton(
     }
 }
 
-// 统一弹窗输入框：柔光与磨砂档位使用 GlassTextField，纯色档位回退普通 TextField
+// 统一弹窗输入框：玻璃档位使用 GlassTextField，纯色档位回退普通 TextField
 @Composable
 fun AppGlassTextField(
     state: TextFieldState,
@@ -375,7 +283,7 @@ fun AppGlassTextField(
     outputTransformation: OutputTransformation? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
-    if (currentMaterialTier() != AppMaterialTier.SOLID) {
+    if (currentMaterialTier() == AppMaterialTier.GLASS) {
         GlassTextField(
             state = state,
             label = label,

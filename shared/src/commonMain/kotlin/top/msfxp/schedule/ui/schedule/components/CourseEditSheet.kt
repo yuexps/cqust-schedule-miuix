@@ -1,16 +1,32 @@
 package top.msfxp.schedule.ui.schedule.components
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
-import top.msfxp.schedule.shared.resources.*
-import top.msfxp.schedule.data.model.*
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import org.jetbrains.compose.resources.stringResource
+import top.msfxp.schedule.data.model.CourseAdjustment
+import top.msfxp.schedule.data.model.CourseAdjustmentWithMeta
+import top.msfxp.schedule.data.model.CourseColor
+import top.msfxp.schedule.data.model.CourseEventWithMeta
+import top.msfxp.schedule.data.model.ExamRecord
+import top.msfxp.schedule.shared.resources.Res
+import top.msfxp.schedule.shared.resources.course_edit_menu_adjust
+import top.msfxp.schedule.shared.resources.course_edit_menu_adjust_desc
+import top.msfxp.schedule.shared.resources.course_edit_menu_color
+import top.msfxp.schedule.shared.resources.course_edit_menu_color_desc
+import top.msfxp.schedule.shared.resources.course_edit_menu_records
+import top.msfxp.schedule.shared.resources.course_edit_menu_records_desc
+import top.msfxp.schedule.shared.resources.course_edit_menu_title
 import top.msfxp.schedule.ui.theme.AppBottomSheet
 import top.msfxp.schedule.ui.theme.AppGlassCard
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 
 // 调课编辑流程子页面枚举
 enum class CourseEditPage {

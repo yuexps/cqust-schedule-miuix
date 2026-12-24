@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 小组件浅色模式色彩系统 -->
-    <color name="widget_card_bg">#FFFFFF</color>
-    <color name="widget_text_primary">#1D2129</color>
-    <color name="widget_text_secondary">#86909C</color>
-    <color name="widget_text_tertiary">#B4B9C2</color>
+    <color name="widget_card_bg">#FFF7F7F7</color>
+    <color name="widget_card_stroke">#00000000</color>
+    <color name="widget_item_bg">#00000000</color>
+    <color name="widget_item_stroke">#00000000</color>
+    <color name="widget_item_active_bg">#1A2196F3</color>
+    <color name="widget_item_active_stroke">#00000000</color>
+    <color name="widget_accent">#FF2196F3</color>
+    <color name="widget_divider">#1A000000</color>
+    <color name="widget_text_primary">#FF1A1A1A</color>
+    <color name="widget_text_secondary">#88000000</color>
+    <color name="widget_text_tertiary">#55000000</color>
     <color name="widget_preview_indicator_1">#0D84FF</color>
     <color name="widget_preview_indicator_2">#34C759</color>
 </resources>

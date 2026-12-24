@@ -21,6 +21,7 @@ import platform.Foundation.NSString
 import platform.Foundation.NSURL
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.NSUserDomainMask
+import platform.Foundation.closeFile
 import platform.Foundation.create
 import platform.Foundation.dataWithBytes
 import platform.Foundation.dataWithContentsOfFile

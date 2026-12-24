@@ -27,10 +27,23 @@ function extractReleaseInfo(data, source) {
   if (!data || !data.tag_name) return null
   const tagName = data.tag_name
   const assets = Array.isArray(data.assets) ? data.assets : []
-  const apkAsset = assets.find((a) => a.name && a.name.toLowerCase().endsWith('.apk'))
-  const ipaAsset = assets.find((a) => a.name && a.name.toLowerCase().endsWith('.ipa'))
+  const apkAssets = assets.filter((a) => a.name && a.name.toLowerCase().endsWith('.apk'))
+  const ipaAssets = assets.filter((a) => a.name && a.name.toLowerCase().endsWith('.ipa'))
+
+  const apkAsset =
+    apkAssets.find((a) => a.name.toLowerCase().includes('arm64-v8a')) || apkAssets[0] || null
+  const apkX86Asset =
+    apkAssets.find((a) => a.name.toLowerCase().includes('x86_64')) || null
+
+  const ipaWidgetAsset =
+    ipaAssets.find((a) => a.name.toLowerCase().includes('-widget')) || null
+  const ipaAsset =
+    ipaAssets.find((a) => !a.name.toLowerCase().includes('-widget')) || ipaAssets[0] || null
 
   const apk = buildPlatformUrls(tagName, apkAsset, `cqust-schedule-${tagName}-arm64-v8a.apk`, source)
+  const apkX86 = apkX86Asset
+    ? buildPlatformUrls(tagName, apkX86Asset, apkX86Asset.name, source)
+    : null
   const ipa = ipaAsset
     ? buildPlatformUrls(tagName, ipaAsset, ipaAsset.name, source)
     : {
@@ -38,16 +51,27 @@ function extractReleaseInfo(data, source) {
         githubUrl: DEFAULT_GITHUB_URL,
         giteeUrl: DEFAULT_GITEE_URL,
       }
+  const ipaWidget = ipaWidgetAsset
+    ? buildPlatformUrls(tagName, ipaWidgetAsset, ipaWidgetAsset.name, source)
+    : null
 
   return {
     tagName,
     apkName: apk.name,
     apkGithubUrl: apk.githubUrl,
     apkGiteeUrl: apk.giteeUrl,
+    apkX86Name: apkX86?.name || '',
+    apkX86GithubUrl: apkX86?.githubUrl || '',
+    apkX86GiteeUrl: apkX86?.giteeUrl || '',
     ipaName: ipa.name,
     ipaGithubUrl: ipa.githubUrl,
     ipaGiteeUrl: ipa.giteeUrl,
+    ipaWidgetName: ipaWidget?.name || '',
+    ipaWidgetGithubUrl: ipaWidget?.githubUrl || '',
+    ipaWidgetGiteeUrl: ipaWidget?.giteeUrl || '',
     hasIpaAsset: Boolean(ipaAsset),
+    hasIpaWidgetAsset: Boolean(ipaWidgetAsset),
+    hasApkX86Asset: Boolean(apkX86Asset),
     isReady: true,
   }
 }
@@ -58,10 +82,18 @@ const releaseInfo = ref({
   apkName: '',
   apkGithubUrl: DEFAULT_GITHUB_URL,
   apkGiteeUrl: DEFAULT_GITEE_URL,
+  apkX86Name: '',
+  apkX86GithubUrl: '',
+  apkX86GiteeUrl: '',
   ipaName: '',
   ipaGithubUrl: DEFAULT_GITHUB_URL,
   ipaGiteeUrl: DEFAULT_GITEE_URL,
+  ipaWidgetName: '',
+  ipaWidgetGithubUrl: '',
+  ipaWidgetGiteeUrl: '',
   hasIpaAsset: false,
+  hasIpaWidgetAsset: false,
+  hasApkX86Asset: false,
   isReady: false,
 })
 const versionText = ref('')

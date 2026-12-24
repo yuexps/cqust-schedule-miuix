@@ -10,7 +10,16 @@ import kotlinx.coroutines.launch
 import top.msfxp.schedule.service.DndSchedulerWorker
 
 // 课程表 2x2 桌面微件提供者
-class ScheduleWidgetProvider : AppWidgetProvider() {
+class ScheduleWidgetProvider : BaseScheduleWidgetProvider()
+
+// 今日课程 4x2 桌面微件提供者
+class TodayWideWidgetProvider : BaseScheduleWidgetProvider()
+
+// 今明课程 4x2 桌面微件提供者
+class TodayTomorrowWidgetProvider : BaseScheduleWidgetProvider()
+
+// 桌面微件公共异步刷新基类
+abstract class BaseScheduleWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {

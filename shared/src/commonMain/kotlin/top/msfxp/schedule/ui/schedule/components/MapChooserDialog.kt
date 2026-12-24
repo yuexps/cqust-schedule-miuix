@@ -19,16 +19,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import top.msfxp.schedule.platform.PlatformExternalActions
-import top.msfxp.schedule.shared.resources.*
+import top.msfxp.schedule.shared.resources.Res
+import top.msfxp.schedule.shared.resources.map_navigate_destination_label
+import top.msfxp.schedule.shared.resources.map_navigate_title
+import top.msfxp.schedule.ui.theme.AppDialog
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.icon.symbol.MapAlbum
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.msfxp.schedule.ui.theme.AppDialog
-import top.yukonga.miuix.kmp.squircle.squircleClip
 
 // 地图步行导航选择弹窗
 @Composable

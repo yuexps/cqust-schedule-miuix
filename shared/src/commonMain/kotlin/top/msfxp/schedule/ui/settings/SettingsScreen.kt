@@ -2,55 +2,119 @@ package top.msfxp.schedule.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import top.msfxp.schedule.shared.resources.*
 import top.msfxp.schedule.data.model.effectiveStartDate
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.icon.symbol.Ok
-import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
-import top.yukonga.miuix.kmp.icon.symbol.Import
-import androidx.compose.foundation.background
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.CompositionLocalProvider
-import top.msfxp.schedule.ui.theme.AppIconButton
-import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
-import top.msfxp.schedule.ui.theme.LocalBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.msfxp.schedule.shared.resources.Res
+import top.msfxp.schedule.shared.resources.common_back
+import top.msfxp.schedule.shared.resources.common_cancel
+import top.msfxp.schedule.shared.resources.common_confirm
+import top.msfxp.schedule.shared.resources.common_day_suffix
+import top.msfxp.schedule.shared.resources.common_monday_format
+import top.msfxp.schedule.shared.resources.common_month_suffix
+import top.msfxp.schedule.shared.resources.common_year_suffix
+import top.msfxp.schedule.shared.resources.school_name
+import top.msfxp.schedule.shared.resources.settings_auto_calibrate_monday_hint
+import top.msfxp.schedule.shared.resources.settings_avatar_default
+import top.msfxp.schedule.shared.resources.settings_current_semester_entry
+import top.msfxp.schedule.shared.resources.settings_desc_about
+import top.msfxp.schedule.shared.resources.settings_desc_calendar_sync
+import top.msfxp.schedule.shared.resources.settings_desc_class_automation
+import top.msfxp.schedule.shared.resources.settings_desc_permission_management
+import top.msfxp.schedule.shared.resources.settings_desc_personalization
+import top.msfxp.schedule.shared.resources.settings_desc_pre_class_reminder
+import top.msfxp.schedule.shared.resources.settings_desc_widgets
+import top.msfxp.schedule.shared.resources.settings_dialog_logout_message
+import top.msfxp.schedule.shared.resources.settings_dialog_logout_title
+import top.msfxp.schedule.shared.resources.settings_dialog_set_start_date
+import top.msfxp.schedule.shared.resources.settings_item_about
+import top.msfxp.schedule.shared.resources.settings_item_calendar_sync
+import top.msfxp.schedule.shared.resources.settings_item_class_automation
+import top.msfxp.schedule.shared.resources.settings_item_permission_management
+import top.msfxp.schedule.shared.resources.settings_item_personalization
+import top.msfxp.schedule.shared.resources.settings_item_pre_class_reminder
+import top.msfxp.schedule.shared.resources.settings_item_start_date
+import top.msfxp.schedule.shared.resources.settings_item_widgets
+import top.msfxp.schedule.shared.resources.settings_login_prompt
+import top.msfxp.schedule.shared.resources.settings_login_sub_prompt
+import top.msfxp.schedule.shared.resources.settings_overview_entry
+import top.msfxp.schedule.shared.resources.settings_section_about
+import top.msfxp.schedule.shared.resources.settings_section_general
+import top.msfxp.schedule.shared.resources.settings_section_notifications
+import top.msfxp.schedule.shared.resources.settings_semester_code_format
+import top.msfxp.schedule.shared.resources.settings_semester_display_format
+import top.msfxp.schedule.shared.resources.settings_sheet_switch_semester
+import top.msfxp.schedule.shared.resources.settings_title
 import top.msfxp.schedule.ui.theme.AppBottomSheet
 import top.msfxp.schedule.ui.theme.AppDialog
 import top.msfxp.schedule.ui.theme.AppDialogButton
+import top.msfxp.schedule.ui.theme.AppIconButton
+import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.ui.theme.appGlassCardColor
-import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.number
 import top.msfxp.schedule.util.daysInMonth
 import top.msfxp.schedule.util.formatYmd
 import top.msfxp.schedule.util.previousOrSameMonday
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.NumberPicker
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Import
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 // 设置主界面
 @Composable
@@ -62,6 +126,7 @@ fun SettingsScreen(
     onNavigateToClassAutomation: () -> Unit,
     onNavigateToPermissions: () -> Unit,
     onNavigateToPersonalization: () -> Unit,
+    onNavigateToWidgets: () -> Unit,
     onNavigateToAbout: () -> Unit,
     onBack: (() -> Unit)? = null,
     viewModel: SettingsViewModel = koinViewModel()
@@ -120,6 +185,8 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
                 .background(surfaceColor)
+                .overScrollVertical()
+                .scrollEndHaptic()
         ) {
             // 用户信息卡片
             item {
@@ -151,7 +218,8 @@ fun SettingsScreen(
                 GeneralSettingsSection(
                     startDate = uiState.currentSemester.effectiveStartDate.toString(),
                     onStartDateClick = { showSetDateDialog = true },
-                    onPersonalizationClick = onNavigateToPersonalization
+                    onPersonalizationClick = onNavigateToPersonalization,
+                    onWidgetsClick = onNavigateToWidgets
                 )
             }
 
@@ -441,7 +509,8 @@ private fun OverviewAndSemesterCard(
 private fun GeneralSettingsSection(
     startDate: String,
     onStartDateClick: () -> Unit,
-    onPersonalizationClick: () -> Unit
+    onPersonalizationClick: () -> Unit,
+    onWidgetsClick: () -> Unit
 ) {
     SmallTitle(text = stringResource(Res.string.settings_section_general))
     Card(
@@ -461,6 +530,17 @@ private fun GeneralSettingsSection(
                 summary = stringResource(Res.string.settings_desc_personalization),
                 onClick = onPersonalizationClick
             )
+
+            val showWidgetEntry = remember {
+                top.msfxp.schedule.platform.PlatformExternalActions.isWidgetExtensionAvailable()
+            }
+            if (showWidgetEntry) {
+                ArrowPreference(
+                    title = stringResource(Res.string.settings_item_widgets),
+                    summary = stringResource(Res.string.settings_desc_widgets),
+                    onClick = onWidgetsClick
+                )
+            }
         }
     }
 }

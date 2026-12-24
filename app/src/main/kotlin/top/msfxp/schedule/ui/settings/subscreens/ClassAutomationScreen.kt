@@ -1,9 +1,20 @@
 package top.msfxp.schedule.ui.settings.subscreens
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -24,34 +35,28 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
-import androidx.compose.foundation.background
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.CompositionLocalProvider
-import top.msfxp.schedule.ui.theme.AppIconButton
-import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
-import top.msfxp.schedule.ui.theme.LocalBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.msfxp.schedule.R
 import top.msfxp.schedule.data.model.AutoControlMode
 import top.msfxp.schedule.ui.settings.SettingsViewModel
+import top.msfxp.schedule.ui.theme.AppIconButton
+import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.util.PermissionHelper
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 课中自动化设置界面
@@ -71,6 +76,11 @@ fun ClassAutomationScreen(
     var refreshTrigger by remember { mutableIntStateOf(0) }
     var pendingEnableOnResume by remember { mutableStateOf(false) }
 
+    val dndPermissionToast = stringResource(R.string.automation_test_dnd_permission_toast)
+    val immediateToast = stringResource(R.string.automation_test_immediate_toast)
+    val alarmPermissionToast = stringResource(R.string.automation_test_alarm_permission_toast)
+    val delayedScheduledToast = stringResource(R.string.automation_test_delayed_scheduled_toast)
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -80,7 +90,7 @@ fun ClassAutomationScreen(
                         viewModel.updateAutoDndEnabled(true)
                     } else {
                         scope.launch {
-                            snackbarHostState.showSnackbar(context.getString(R.string.automation_test_dnd_permission_toast))
+                            snackbarHostState.showSnackbar(dndPermissionToast)
                         }
                     }
                     pendingEnableOnResume = false
@@ -202,12 +212,12 @@ fun ClassAutomationScreen(
                                 summary = stringResource(R.string.automation_test_immediate_desc),
                                 onClick = {
                                     if (!hasDndPermission) {
-                                        scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.automation_test_dnd_permission_toast)) }
+                                        scope.launch { snackbarHostState.showSnackbar(dndPermissionToast) }
                                         PermissionHelper.openDndSettings(context)
                                     } else {
                                         viewModel.testToggleModeImmediately()
                                         scope.launch {
-                                            snackbarHostState.showSnackbar(context.getString(R.string.automation_test_immediate_toast))
+                                            snackbarHostState.showSnackbar(immediateToast)
                                         }
                                     }
                                 }
@@ -218,15 +228,15 @@ fun ClassAutomationScreen(
                                 summary = stringResource(R.string.automation_test_delayed_desc),
                                 onClick = {
                                     if (!hasDndPermission) {
-                                        scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.automation_test_dnd_permission_toast)) }
+                                        scope.launch { snackbarHostState.showSnackbar(dndPermissionToast) }
                                         PermissionHelper.openDndSettings(context)
                                     } else if (!isExactAlarmEnabled) {
-                                        scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.automation_test_alarm_permission_toast)) }
+                                        scope.launch { snackbarHostState.showSnackbar(alarmPermissionToast) }
                                         PermissionHelper.openExactAlarmSettings(context)
                                     } else {
                                         viewModel.scheduleDelayed30sDndTest()
                                         scope.launch {
-                                            snackbarHostState.showSnackbar(context.getString(R.string.automation_test_delayed_scheduled_toast))
+                                            snackbarHostState.showSnackbar(delayedScheduledToast)
                                         }
                                     }
                                 }

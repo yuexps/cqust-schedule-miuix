@@ -13,6 +13,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import top.msfxp.schedule.R
@@ -28,8 +30,6 @@ import top.msfxp.schedule.data.repository.ExamRepository
 import top.msfxp.schedule.data.repository.ScheduleRepository
 import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.domain.EffectiveScheduleResolver
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
 import top.msfxp.schedule.util.atTimeEpochMillis
 import top.msfxp.schedule.util.isoDayOfWeekNumber
 import top.msfxp.schedule.util.plusDays
@@ -54,7 +54,7 @@ class DndSchedulerWorker(
 
         // 需排程与注销的节次集合，含非标准作息节次
         private val SCHEDULABLE_SECTIONS =
-            NonStandardTimeSlots.map { it.sectionNumber } + (1..MAX_SECTION_COUNT)
+            NonStandardTimeSlots.map { it.sectionNumber } + (1..MAX_SECTION_COUNT).toList()
         private const val MAX_EXAM_PER_DAY = 6
 
         // 注册后台周期性调度任务

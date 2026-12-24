@@ -21,10 +21,11 @@ class AndroidLogFileStore(
 
     override fun appendLine(line: String) {
         executor.execute {
-            runCatching {
+            try {
                 val file = logFile
                 file.appendText("$line\n", Charsets.UTF_8)
                 trimIfNeeded(file)
+            } catch (_: Exception) {
             }
         }
     }
@@ -43,9 +44,10 @@ class AndroidLogFileStore(
 
     override fun clear() {
         executor.execute {
-            runCatching {
+            try {
                 val file = logFile
                 if (file.exists()) file.writeText("", Charsets.UTF_8)
+            } catch (_: Exception) {
             }
         }
     }

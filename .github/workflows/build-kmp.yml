@@ -135,7 +135,7 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :shared:testAndroidHostTest :app:testDebugUnitTest :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Sign Release APK
+      - name: Sign Release APKs
         env:
           TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
           PUBLISH_RELEASE: ${{ inputs.publish_release }}
@@ -145,39 +145,50 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           APK_DIR="app/build/outputs/apk/release"
-          SRC_APK=$(find "$APK_DIR" -maxdepth 1 -name "*.apk" | head -n 1)
-          if [ -z "$SRC_APK" ]; then
-            echo "Error: Release APK not found in $APK_DIR"
+          ARM64_SRC=$(find "$APK_DIR" -maxdepth 1 -name "*arm64-v8a*.apk" | head -n 1)
+          X86_SRC=$(find "$APK_DIR" -maxdepth 1 -name "*x86_64*.apk" | head -n 1)
+          if [ -z "$ARM64_SRC" ] || [ -z "$X86_SRC" ]; then
+            echo "Error: Expected both arm64-v8a and x86_64 APKs in $APK_DIR"
+            ls -la "$APK_DIR" || true
             exit 1
           fi
 
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEY_ALIAS" ]; then
             APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
-            TARGET_APK="$APK_DIR/cqust-schedule-${TAG_NAME}-arm64-v8a.apk"
+            ARM64_OUT="$APK_DIR/cqust-schedule-${TAG_NAME}-arm64-v8a.apk"
+            X86_OUT="$APK_DIR/cqust-schedule-${TAG_NAME}-x86_64.apk"
             echo "$KEYSTORE_BASE64" | base64 -d > release.jks
-            "$APKSIGNER" sign \
-              --ks release.jks \
-              --ks-key-alias "$KEY_ALIAS" \
-              --ks-pass pass:"$KEYSTORE_PASSWORD" \
-              --key-pass pass:"$KEY_PASSWORD" \
-              --out "$TARGET_APK" \
-              "$SRC_APK"
+            for pair in "$ARM64_SRC:$ARM64_OUT" "$X86_SRC:$X86_OUT"; do
+              SRC="${pair%%:*}"
+              OUT="${pair##*:}"
+              "$APKSIGNER" sign \
+                --ks release.jks \
+                --ks-key-alias "$KEY_ALIAS" \
+                --ks-pass pass:"$KEYSTORE_PASSWORD" \
+                --key-pass pass:"$KEY_PASSWORD" \
+                --out "$OUT" \
+                "$SRC"
+            done
             rm -f release.jks
-            echo "FINAL_APK_PATH=$TARGET_APK" >> "$GITHUB_ENV"
           elif [ "$PUBLISH_RELEASE" = "true" ]; then
             echo "Error: 发布 Release 需要先在仓库 Secrets 中配置 SIGNING_KEY, KEY_ALIAS, KEYSTORE_PASSWORD, KEY_PASSWORD"
             exit 1
           else
-            TARGET_APK="$APK_DIR/cqust-schedule-${TAG_NAME}-arm64-v8a-unsigned.apk"
-            cp "$SRC_APK" "$TARGET_APK"
-            echo "FINAL_APK_PATH=$TARGET_APK" >> "$GITHUB_ENV"
+            ARM64_OUT="$APK_DIR/cqust-schedule-${TAG_NAME}-arm64-v8a-unsigned.apk"
+            X86_OUT="$APK_DIR/cqust-schedule-${TAG_NAME}-x86_64-unsigned.apk"
+            cp "$ARM64_SRC" "$ARM64_OUT"
+            cp "$X86_SRC" "$X86_OUT"
           fi
+          echo "FINAL_APK_ARM64_PATH=$ARM64_OUT" >> "$GITHUB_ENV"
+          echo "FINAL_APK_X86_64_PATH=$X86_OUT" >> "$GITHUB_ENV"
 
-      - name: Upload Android Release APK
+      - name: Upload Android Release APKs
         uses: actions/upload-artifact@v4
         with:
           name: cqust-schedule-android-arm64
-          path: ${{ env.FINAL_APK_PATH }}
+          path: |
+            ${{ env.FINAL_APK_ARM64_PATH }}
+            ${{ env.FINAL_APK_X86_64_PATH }}
 
   build-ios:
     name: Build iOS Release IPA (arm64)
@@ -245,12 +256,21 @@ jobs:
             echo "Error: Info.plist 版本 ($ACTUAL_VERSION) 与 project.yml ($EXPECTED_VERSION) 不一致"
             exit 1
           fi
+          # 主推纯净自签版（移除 CourseWidget 扩展，避免免费 Apple ID 多占 App ID 且无 App Group 权限）
           IPA_NAME="cqust-schedule-${TAG_NAME}-ios-arm64-unsigned.ipa"
-          mkdir -p build_ipa/Payload
+          # 小组件完整版（保留 CourseWidget 扩展，供 TrollStore / 付费或支持 App Group 的证书签使用）
+          IPA_WIDGET_NAME="cqust-schedule-${TAG_NAME}-ios-arm64-widget-unsigned.ipa"
+
+          rm -rf build_ipa build_ipa_widget
+          mkdir -p build_ipa/Payload build_ipa_widget/Payload
           cp -R "$APP_PATH" build_ipa/Payload/
-          cd build_ipa
-          zip -qry "../${IPA_NAME}" Payload
+          cp -R "$APP_PATH" build_ipa_widget/Payload/
+          rm -rf build_ipa/Payload/*.app/PlugIns/CourseWidget.appex
+
+          (cd build_ipa && zip -qry "../${IPA_NAME}" Payload)
+          (cd build_ipa_widget && zip -qry "../${IPA_WIDGET_NAME}" Payload)
           echo "FINAL_IPA_PATH=${IPA_NAME}" >> "$GITHUB_ENV"
+          echo "FINAL_IPA_WIDGET_PATH=${IPA_WIDGET_NAME}" >> "$GITHUB_ENV"
 
       - name: Verify & Package dSYM (用于符号化 .ips 崩溃日志)
         run: |
@@ -276,7 +296,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cqust-schedule-ios-arm64
-          path: ${{ env.FINAL_IPA_PATH }}
+          path: |
+            ${{ env.FINAL_IPA_PATH }}
+            ${{ env.FINAL_IPA_WIDGET_PATH }}
 
       - name: Upload iOS Release dSYM
         uses: actions/upload-artifact@v4
@@ -342,9 +364,14 @@ jobs:
             fi
           fi
 
+          RELEASE_BODY=$(printf '%s\n\n### 安装包说明\n| 文件 | 说明 |\n| --- | --- |\n| `*-arm64-v8a.apk` | Android 64 位（绝大多数手机） |\n| `*-x86_64.apk` | Android x86_64 / 模拟器 |\n| `*.ipa` | iOS 自签（推荐） |\n| `*-widget.ipa` | iOS 含小组件（需 TrollStore / App Group） |' "$RELEASE_NOTES")
+
           {
             echo "RELEASE_NOTES<<GITHUB_ENV_EOF"
             echo "$RELEASE_NOTES"
+            echo "GITHUB_ENV_EOF"
+            echo "RELEASE_BODY<<GITHUB_ENV_EOF"
+            echo "$RELEASE_BODY"
             echo "GITHUB_ENV_EOF"
           } >> "$GITHUB_ENV"
 
@@ -354,7 +381,7 @@ jobs:
           tag_name: ${{ needs.prepare.outputs.tag_name }}
           target_commitish: ${{ needs.prepare.outputs.build_ref }}
           name: ${{ needs.prepare.outputs.release_title }}
-          body: ${{ env.RELEASE_NOTES }}
+          body: ${{ env.RELEASE_BODY }}
           files: release_assets/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -400,7 +427,7 @@ jobs:
             --arg access_token "$GITEE_TOKEN" \
             --arg tag_name "$TAG_NAME" \
             --arg name "$RELEASE_TITLE" \
-            --arg body "$RELEASE_NOTES" \
+            --arg body "$RELEASE_BODY" \
             --arg target_commitish "$TARGET_COMMITISH" \
             '{access_token: $access_token, tag_name: $tag_name, name: $name, body: $body, prerelease: false, target_commitish: $target_commitish}')
 
@@ -450,18 +477,15 @@ jobs:
             GH_URL="https://github.com/yuexps/cqust-schedule-miuix/releases/download/${TAG_NAME}/${FILE_NAME}"
             if [ "${GITEE_PUBLISHED:-false}" = "true" ]; then
               GITEE_URL="https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/${TAG_NAME}/${FILE_NAME}"
-              PRIMARY_URL="$GITEE_URL"
             else
               GITEE_URL=""
-              PRIMARY_URL="$GH_URL"
             fi
             ASSETS_JSON=$(echo "$ASSETS_JSON" | jq \
               --arg name "$FILE_NAME" \
               --argjson size "$FILE_SIZE" \
-              --arg primary "$PRIMARY_URL" \
               --arg gh "$GH_URL" \
               --arg gitee "$GITEE_URL" \
-              '. + [{name: $name, size: $size, browser_download_url: $primary, github_download_url: $gh, gitee_download_url: $gitee}]')
+              '. + [{name: $name, size: $size, github_download_url: $gh, gitee_download_url: $gitee}]')
           done
 
           jq -n \

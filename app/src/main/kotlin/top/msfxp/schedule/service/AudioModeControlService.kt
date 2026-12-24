@@ -9,7 +9,6 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
-import top.msfxp.schedule.util.AppLogger
 import androidx.core.app.ServiceCompat
 import androidx.core.content.getSystemService
 import kotlinx.coroutines.CancellationException
@@ -21,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.msfxp.schedule.R
 import top.msfxp.schedule.data.model.AutoControlMode
+import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.widget.updateAllAppWidgets
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -42,11 +42,7 @@ class AudioModeControlService : Service() {
                 putExtra(EXTRA_MODE_TYPE, mode.value)
             }
             val started = try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(intent)
-                } else {
-                    context.startService(intent)
-                }
+                context.startForegroundService(intent)
                 true
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Start AudioModeControlService failed, fallback to direct toggle", e)

@@ -2,12 +2,34 @@ package top.msfxp.schedule.ui.courses
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -22,22 +44,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import androidx.compose.foundation.background
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.CompositionLocalProvider
-import top.msfxp.schedule.ui.theme.AppIconButton
-import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
-import top.msfxp.schedule.ui.theme.LocalBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.msfxp.schedule.shared.resources.*
 import top.msfxp.schedule.data.model.CourseGradeRecord
 import top.msfxp.schedule.data.model.EXAM_MODE_WRITTEN
 import top.msfxp.schedule.data.model.ExamRecord
@@ -46,18 +60,78 @@ import top.msfxp.schedule.data.model.findSectionTimeSlot
 import top.msfxp.schedule.data.model.formatTrimmedDecimal
 import top.msfxp.schedule.data.model.formatWeeksSummary
 import top.msfxp.schedule.data.model.getCourseColor
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.number
+import top.msfxp.schedule.shared.resources.Res
+import top.msfxp.schedule.shared.resources.common_back
+import top.msfxp.schedule.shared.resources.common_cancel
+import top.msfxp.schedule.shared.resources.course_empty_data
+import top.msfxp.schedule.shared.resources.course_label_classroom
+import top.msfxp.schedule.shared.resources.course_overview_badge_combined
+import top.msfxp.schedule.shared.resources.course_overview_credit_format
+import top.msfxp.schedule.shared.resources.course_overview_practice_items_format
+import top.msfxp.schedule.shared.resources.course_overview_section_practical
+import top.msfxp.schedule.shared.resources.course_overview_section_theory
+import top.msfxp.schedule.shared.resources.course_overview_title
+import top.msfxp.schedule.shared.resources.course_pending_location
+import top.msfxp.schedule.shared.resources.course_practice_training
+import top.msfxp.schedule.shared.resources.course_search_action
+import top.msfxp.schedule.shared.resources.course_search_empty
+import top.msfxp.schedule.shared.resources.course_search_placeholder
+import top.msfxp.schedule.shared.resources.course_section_format
+import top.msfxp.schedule.shared.resources.course_summary_label_credits
+import top.msfxp.schedule.shared.resources.course_summary_label_practical
+import top.msfxp.schedule.shared.resources.course_summary_label_theory
+import top.msfxp.schedule.shared.resources.day_friday
+import top.msfxp.schedule.shared.resources.day_monday
+import top.msfxp.schedule.shared.resources.day_number_format
+import top.msfxp.schedule.shared.resources.day_saturday
+import top.msfxp.schedule.shared.resources.day_sunday
+import top.msfxp.schedule.shared.resources.day_thursday
+import top.msfxp.schedule.shared.resources.day_tuesday
+import top.msfxp.schedule.shared.resources.day_wednesday
+import top.msfxp.schedule.shared.resources.exam_date_format
+import top.msfxp.schedule.shared.resources.exam_datetime_format
+import top.msfxp.schedule.shared.resources.exam_mode_non_standard
+import top.msfxp.schedule.shared.resources.exam_mode_written
+import top.msfxp.schedule.shared.resources.exam_seat_number_format
+import top.msfxp.schedule.shared.resources.exam_type_label
+import top.msfxp.schedule.shared.resources.exam_week_format
+import top.msfxp.schedule.shared.resources.grade_empty_value
+import top.msfxp.schedule.shared.resources.grade_gpa_format
+import top.msfxp.schedule.shared.resources.grade_label_exam
+import top.msfxp.schedule.shared.resources.grade_label_makeup
+import top.msfxp.schedule.shared.resources.grade_label_usual
+import top.msfxp.schedule.shared.resources.grade_score_points_format
+import top.msfxp.schedule.shared.resources.grade_section_title
+import top.msfxp.schedule.shared.resources.grade_status_failed
+import top.msfxp.schedule.shared.resources.grade_summary_label_courses
+import top.msfxp.schedule.shared.resources.grade_summary_label_credits
+import top.msfxp.schedule.shared.resources.grade_summary_label_gpa
+import top.msfxp.schedule.shared.resources.grade_unmatched_title
+import top.msfxp.schedule.ui.theme.AppIconButton
+import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.util.isoDayOfWeekNumber
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.InputField
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SearchBar
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.VerticalScrollBar
+import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 // 课程总览界面
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalScrollBarApi::class)
 @Composable
 fun CourseOverviewScreen(
     onBack: () -> Unit,
@@ -135,6 +209,7 @@ fun CourseOverviewScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
+                overscrollEffect = null,
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -146,6 +221,8 @@ fun CourseOverviewScreen(
                     .fillMaxSize()
                     .layerBackdrop(backdrop)
                     .background(surfaceColor)
+                    .scrollEndHaptic()
+                    .overScrollVertical()
             ) {
                 // 顶部精简三栏指标卡（有成绩时聚焦成绩与 GPA，无成绩时展示课表统计）
                 if (uiState.courses.isNotEmpty() || uiState.gradeSummary != null) {
@@ -168,6 +245,14 @@ fun CourseOverviewScreen(
                     courseColors = uiState.courseColors,
                     dayNames = dayNames,
                     emptyTextRes = Res.string.course_empty_data
+                )
+            }
+
+            if (!isSearching) {
+                VerticalScrollBar(
+                    adapter = rememberScrollBarAdapter(listState),
+                    trackPadding = innerPadding,
+                    modifier = Modifier.align(Alignment.CenterEnd)
                 )
             }
 

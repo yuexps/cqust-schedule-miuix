@@ -1,188 +1,189 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:paddingHorizontal="2dp"
+    android:paddingVertical="10dp">
+
+<LinearLayout
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget_card"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:paddingHorizontal="10dp"
+    android:paddingVertical="9dp">
 
-    <!-- 顶部状态栏 -->
+    <!-- 顶栏：星期 + 教学周 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-        <!-- 左侧学校标识 -->
         <TextView
-            android:id="@+id/tv_school_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/widget_brand_name"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <!-- 右侧日期与星期区域 -->
-        <LinearLayout
+            android:id="@+id/tv_date_weekday"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:gravity="end|center_vertical"
-            android:orientation="horizontal">
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="11.5sp" />
 
-            <TextView
-                android:id="@+id/tv_date_month_day"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/widget_text_secondary"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/tv_date_weekday"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:textColor="@color/widget_text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/tv_week_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/widget_text_tertiary"
+            android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- 课程展示容器 (有待上课时居中展示) -->
+    <!-- 课程列表（严格控高避免 2x2 底部裁切） -->
     <LinearLayout
         android:id="@+id/layout_courses"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginTop="6dp"
         android:layout_weight="1"
-        android:orientation="vertical"
-        android:gravity="center_vertical">
+        android:gravity="center_vertical"
+        android:orientation="vertical">
 
-        <!-- 第一节课 (焦点课) -->
+        <!-- 第一节课（焦点高亮卡片） -->
         <LinearLayout
             android:id="@+id/row_course_1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/bg_widget_item_active"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:paddingHorizontal="7dp"
+            android:paddingVertical="4dp">
 
             <ImageView
                 android:id="@+id/iv_indicator_1"
-                android:layout_width="3.5dp"
-                android:layout_height="42dp"
-                android:scaleType="fitXY"
-                android:contentDescription="@null" />
+                android:layout_width="3dp"
+                android:layout_height="34dp"
+                android:contentDescription="@null"
+                android:scaleType="fitXY" />
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="7dp"
                 android:layout_weight="1"
-                android:layout_marginStart="10dp"
                 android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/tv_name_1"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
                     android:textColor="@color/widget_text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:maxLines="1"
-                    android:ellipsize="end" />
-
-                <TextView
-                    android:id="@+id/tv_room_teacher_1"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textColor="@color/widget_text_secondary"
-                    android:textSize="11sp"
-                    android:maxLines="1"
-                    android:ellipsize="end" />
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tv_time_1"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="9.5sp" />
+
+                <TextView
+                    android:id="@+id/tv_room_teacher_1"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1.5dp"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
                     android:textColor="@color/widget_text_tertiary"
-                    android:textSize="11sp"
-                    android:maxLines="1" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 第二节课 (后续课) -->
+        <!-- 第二节课（透明无底框，与焦点课形成干净层级） -->
         <LinearLayout
             android:id="@+id/row_course_2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:paddingHorizontal="7dp"
+            android:paddingVertical="4dp">
 
             <ImageView
                 android:id="@+id/iv_indicator_2"
-                android:layout_width="3.5dp"
-                android:layout_height="32dp"
-                android:scaleType="fitXY"
-                android:contentDescription="@null" />
+                android:layout_width="3dp"
+                android:layout_height="34dp"
+                android:contentDescription="@null"
+                android:scaleType="fitXY" />
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="7dp"
                 android:layout_weight="1"
-                android:layout_marginStart="10dp"
                 android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/tv_name_2"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/widget_text_primary"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:ellipsize="end" />
+                    android:textColor="@color/widget_text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_time_2"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="9.5sp" />
 
                 <TextView
                     android:id="@+id/tv_time_room_2"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textColor="@color/widget_text_secondary"
-                    android:textSize="11sp"
+                    android:layout_marginTop="1.5dp"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:ellipsize="end" />
+                    android:textColor="@color/widget_text_tertiary"
+                    android:textSize="9.5sp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 无课或全部结课空状态容器 -->
+    <!-- 空状态 -->
     <LinearLayout
         android:id="@+id/layout_empty"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:orientation="vertical"
         android:gravity="center"
+        android:orientation="vertical"
         android:visibility="gone">
-
-        <TextView
-            android:id="@+id/tv_kaomoji"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/widget_kaomoji_happy"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="22sp" />
 
         <TextView
             android:id="@+id/tv_empty_desc"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
             android:text="@string/widget_no_courses_today"
             android:textColor="@color/widget_text_secondary"
-            android:textSize="14sp" />
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>
+</FrameLayout>

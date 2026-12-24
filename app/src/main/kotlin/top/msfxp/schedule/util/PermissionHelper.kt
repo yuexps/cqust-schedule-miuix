@@ -12,7 +12,6 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
-import top.msfxp.schedule.util.AppLogger
 import androidx.core.content.ContextCompat
 
 // 权限检测与系统设置跳转工具类
@@ -21,12 +20,8 @@ object PermissionHelper {
 
     // 检测 Android 13+ 运行时 POST_NOTIFICATIONS 权限状态
     fun hasRuntimeNotificationPermission(context: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
+        return ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
     }
 
     // 检测通知权限
@@ -38,12 +33,8 @@ object PermissionHelper {
 
     // 检测精确闹钟权限
     fun isExactAlarmGranted(context: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            am?.canScheduleExactAlarms() ?: true
-        } else {
-            true
-        }
+        val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+        return am?.canScheduleExactAlarms() ?: true
     }
 
     // 检测日历读写权限
@@ -81,15 +72,11 @@ object PermissionHelper {
     // 打开精确闹钟设置
     fun openExactAlarmSettings(context: Context) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                    data = Uri.fromParts("package", context.packageName, null)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(intent)
-            } else {
-                openAppDetailsSettings(context)
+            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            context.startActivity(intent)
         } catch (_: Exception) {
             openAppDetailsSettings(context)
         }

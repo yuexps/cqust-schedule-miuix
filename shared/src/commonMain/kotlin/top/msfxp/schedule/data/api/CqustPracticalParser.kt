@@ -1,7 +1,10 @@
 package top.msfxp.schedule.data.api
 
-import io.ktor.client.statement.*
-import io.ktor.http.*
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
+import io.ktor.http.encodeURLParameter
+import io.ktor.http.hostWithPortIfSpecified
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

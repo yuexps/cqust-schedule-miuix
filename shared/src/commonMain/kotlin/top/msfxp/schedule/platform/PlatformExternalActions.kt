@@ -32,6 +32,9 @@ interface PlatformExternalHandler {
     fun showToast(message: String)
     fun getAvailableMapApps(): List<PlatformMapAppItem>
     fun openMapWalkingNavigation(type: MapAppType, destination: String): Boolean
+    fun requestRefreshWidgets(): Boolean = false
+    fun requestPreviewMockWidgets(): Boolean = false
+    fun isWidgetExtensionAvailable(): Boolean = true
 }
 
 // 跨平台外部交互与地图导航门面
@@ -71,6 +74,9 @@ object PlatformExternalActions : PlatformExternalHandler {
     override fun getAvailableMapApps(): List<PlatformMapAppItem> = delegate.getAvailableMapApps()
     override fun openMapWalkingNavigation(type: MapAppType, destination: String): Boolean =
         delegate.openMapWalkingNavigation(type, destination)
+    override fun requestRefreshWidgets(): Boolean = delegate.requestRefreshWidgets()
+    override fun requestPreviewMockWidgets(): Boolean = delegate.requestPreviewMockWidgets()
+    override fun isWidgetExtensionAvailable(): Boolean = delegate.isWidgetExtensionAvailable()
 }
 
 private object NoOpPlatformExternalHandler : PlatformExternalHandler {
@@ -81,4 +87,7 @@ private object NoOpPlatformExternalHandler : PlatformExternalHandler {
     override fun showToast(message: String) = Unit
     override fun getAvailableMapApps(): List<PlatformMapAppItem> = emptyList()
     override fun openMapWalkingNavigation(type: MapAppType, destination: String): Boolean = false
+    override fun requestRefreshWidgets(): Boolean = false
+    override fun requestPreviewMockWidgets(): Boolean = false
+    override fun isWidgetExtensionAvailable(): Boolean = false
 }

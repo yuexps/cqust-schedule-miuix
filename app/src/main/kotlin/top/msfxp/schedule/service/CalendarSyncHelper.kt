@@ -12,15 +12,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalTime
 import top.msfxp.schedule.R
-import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.data.model.ExamRecord
 import top.msfxp.schedule.data.model.effectiveStartDate
 import top.msfxp.schedule.data.model.findSectionTimeSlot
 import top.msfxp.schedule.data.repository.ExamRepository
 import top.msfxp.schedule.data.repository.ScheduleRepository
 import top.msfxp.schedule.data.repository.SettingsRepository
-import kotlinx.datetime.LocalTime
+import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.atTimeEpochMillis
 import top.msfxp.schedule.util.plusDays
 import java.util.TimeZone

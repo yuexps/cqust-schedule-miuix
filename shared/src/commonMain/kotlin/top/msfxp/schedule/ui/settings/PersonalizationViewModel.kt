@@ -20,6 +20,7 @@ import top.msfxp.schedule.data.model.DefaultCourseColors
 import top.msfxp.schedule.data.model.parseCoursePaletteJson
 import top.msfxp.schedule.data.model.serializeCoursePalette
 import top.msfxp.schedule.data.repository.SettingsRepository
+import top.msfxp.schedule.platform.CustomWallpaperEntry
 import top.msfxp.schedule.platform.PlatformWallpaperStorage
 import top.msfxp.schedule.shared.resources.Res
 import top.msfxp.schedule.shared.resources.personalization_wallpaper_clear_success
@@ -36,7 +37,8 @@ enum class PersonalizationMessage(val res: StringResource) {
 
 // 个性化设置界面状态
 data class PersonalizationUiState(
-    val materialTier: AppMaterialTier = AppMaterialTier.SOFT_GLASS,
+    val materialTier: AppMaterialTier = AppMaterialTier.GLASS,
+    val showGridLines: Boolean = true,
     val hasCustomWallpaper: Boolean = false,
     val wallpaperMaskDim: Float = 0.15f,
     val courseCardAlpha: Float = 0.95f,
@@ -51,8 +53,16 @@ class PersonalizationViewModel(
 ) : ViewModel() {
 
     private val _message = MutableStateFlow<PersonalizationMessage?>(null)
+    private val _customWallpapers = MutableStateFlow<List<CustomWallpaperEntry>>(emptyList())
 
+    val customWallpapers: StateFlow<List<CustomWallpaperEntry>> = _customWallpapers
     val wallpaperBitmapFlow: StateFlow<ImageBitmap?> = settingsRepository.wallpaperBitmapFlow
+
+    init {
+        viewModelScope.launch(ioDispatcher) {
+            _customWallpapers.value = wallpaperStorage.listCustomWallpapers()
+        }
+    }
 
     val uiState: StateFlow<PersonalizationUiState> = combine(
         settingsRepository.appSettingsFlow,
@@ -61,6 +71,7 @@ class PersonalizationViewModel(
         val fileExists = settings.hasCustomWallpaper && wallpaperStorage.hasWallpaperFile()
         PersonalizationUiState(
             materialTier = settings.materialTier,
+            showGridLines = settings.showGridLines,
             hasCustomWallpaper = fileExists,
             wallpaperMaskDim = settings.wallpaperMaskDim,
             courseCardAlpha = settings.courseCardAlpha,
@@ -75,6 +86,7 @@ class PersonalizationViewModel(
             val hasLoadedWallpaper = initialSettings.hasCustomWallpaper && settingsRepository.wallpaperBitmapFlow.value != null
             PersonalizationUiState(
                 materialTier = initialSettings.materialTier,
+                showGridLines = initialSettings.showGridLines,
                 hasCustomWallpaper = hasLoadedWallpaper,
                 wallpaperMaskDim = initialSettings.wallpaperMaskDim,
                 courseCardAlpha = initialSettings.courseCardAlpha,
@@ -87,6 +99,13 @@ class PersonalizationViewModel(
     fun updateMaterialTier(tier: AppMaterialTier) {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.updateMaterialTier(tier)
+        }
+    }
+
+    // 切换课表背景网格虚线显示
+    fun updateShowGridLines(enabled: Boolean) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.updateShowGridLines(enabled)
         }
     }
 
@@ -148,6 +167,61 @@ class PersonalizationViewModel(
                 settingsRepository.updateCustomCourseColors(serializeCoursePalette(currentList))
             }
         }
+    }
+
+    // 一次性应用编辑器草稿并落盘
+    fun applyDraft(
+        materialTier: AppMaterialTier,
+        showGridLines: Boolean,
+        wallpaperMaskDim: Float,
+        courseCardAlpha: Float,
+        courseColors: List<CourseColor>,
+        pendingWallpaperBytes: ByteArray?,
+        shouldClearWallpaper: Boolean,
+        onFinished: () -> Unit
+    ) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.updateMaterialTier(materialTier)
+            settingsRepository.updateShowGridLines(showGridLines)
+            settingsRepository.updateWallpaperMaskDim(wallpaperMaskDim.coerceIn(0f, 0.85f))
+            settingsRepository.updateCourseCardAlpha(courseCardAlpha.coerceIn(0.4f, 1f))
+            settingsRepository.updateCustomCourseColors(serializeCoursePalette(courseColors))
+            when {
+                pendingWallpaperBytes != null && pendingWallpaperBytes.isNotEmpty() -> {
+                    val success = settingsRepository.saveWallpaperBytes(pendingWallpaperBytes)
+                    if (!success) {
+                        _message.value = PersonalizationMessage.WallpaperSetFail
+                    }
+                }
+                shouldClearWallpaper -> settingsRepository.clearWallpaper()
+            }
+            onFinished()
+        }
+    }
+
+    // 添加自定义壁纸到壁纸库
+    fun addCustomWallpaperToLibrary(bytes: ByteArray, onAdded: (CustomWallpaperEntry?) -> Unit = {}) {
+        viewModelScope.launch(ioDispatcher) {
+            val entry = wallpaperStorage.addCustomWallpaper(bytes)
+            if (entry != null) {
+                _customWallpapers.value = wallpaperStorage.listCustomWallpapers()
+            }
+            onAdded(entry)
+        }
+    }
+
+    // 删除壁纸库中的指定自定义壁纸
+    fun deleteCustomWallpaperFromLibrary(id: String) {
+        viewModelScope.launch(ioDispatcher) {
+            if (wallpaperStorage.deleteCustomWallpaper(id)) {
+                _customWallpapers.value = wallpaperStorage.listCustomWallpapers()
+            }
+        }
+    }
+
+    // 读取指定自定义壁纸原始字节
+    suspend fun readCustomWallpaperBytes(id: String): ByteArray? {
+        return wallpaperStorage.readCustomWallpaperBytes(id)
     }
 
     // 清除反馈提示

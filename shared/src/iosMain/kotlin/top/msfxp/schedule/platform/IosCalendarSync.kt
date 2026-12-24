@@ -2,6 +2,7 @@
 
 package top.msfxp.schedule.platform
 
+import io.ktor.http.encodeURLParameter
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -18,11 +19,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import top.msfxp.schedule.util.AppLogger
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
-import io.ktor.http.encodeURLParameter
 import org.jetbrains.compose.resources.getString
 import platform.EventKit.EKAlarm
 import platform.EventKit.EKAuthorizationStatusAuthorized
@@ -39,11 +38,11 @@ import platform.EventKit.EKSpan
 import platform.Foundation.NSDate
 import platform.Foundation.NSError
 import platform.Foundation.NSProcessInfo
-import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSURL
+import platform.Foundation.NSUserDefaults
 import platform.Foundation.timeIntervalSince1970
-import top.msfxp.schedule.data.model.CourseEventWithMeta
 import top.msfxp.schedule.data.model.CourseAdjustment
+import top.msfxp.schedule.data.model.CourseEventWithMeta
 import top.msfxp.schedule.data.model.CourseWithEvents
 import top.msfxp.schedule.data.model.ExamRecord
 import top.msfxp.schedule.data.model.Semester
@@ -62,6 +61,7 @@ import top.msfxp.schedule.shared.resources.calendar_exam_desc_type_format
 import top.msfxp.schedule.shared.resources.calendar_exam_location_format
 import top.msfxp.schedule.shared.resources.calendar_exam_title_format
 import top.msfxp.schedule.shared.resources.exam_type_label
+import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.atTimeEpochMillis
 import top.msfxp.schedule.util.currentEpochMillis
 import top.msfxp.schedule.util.iosCoroutineExceptionHandler

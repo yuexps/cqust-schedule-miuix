@@ -11,9 +11,8 @@ import kotlinx.cinterop.alloc
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
-import kotlinx.cinterop.reinterpret
-import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.useContents
+import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import platform.CoreCrypto.CCCrypt
 import platform.CoreCrypto.CCCryptorCreateWithMode
@@ -21,13 +20,21 @@ import platform.CoreCrypto.CCCryptorFinal
 import platform.CoreCrypto.CCCryptorRefVar
 import platform.CoreCrypto.CCCryptorRelease
 import platform.CoreCrypto.CCCryptorUpdate
+import platform.CoreCrypto.ccNoPadding
 import platform.CoreCrypto.kCCAlgorithmAES
 import platform.CoreCrypto.kCCBlockSizeAES128
 import platform.CoreCrypto.kCCEncrypt
 import platform.CoreCrypto.kCCModeCFB
 import platform.CoreCrypto.kCCOptionPKCS7Padding
 import platform.CoreCrypto.kCCSuccess
-import platform.CoreCrypto.ccNoPadding
+import platform.CoreFoundation.CFDictionaryCreateMutable
+import platform.CoreFoundation.CFDictionarySetValue
+import platform.CoreFoundation.CFRelease
+import platform.CoreFoundation.CFTypeRefVar
+import platform.CoreFoundation.kCFBooleanTrue
+import platform.CoreGraphics.CGPointMake
+import platform.CoreGraphics.CGRectMake
+import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSBundle
@@ -50,19 +57,11 @@ import platform.Security.kSecMatchLimitOne
 import platform.Security.kSecRandomDefault
 import platform.Security.kSecReturnData
 import platform.Security.kSecValueData
-import platform.CoreFoundation.CFDictionaryCreateMutable
-import platform.CoreFoundation.CFDictionarySetValue
-import platform.CoreFoundation.CFRelease
-import platform.CoreFoundation.CFTypeRefVar
-import platform.CoreFoundation.kCFBooleanTrue
-import platform.CoreGraphics.CGPointMake
-import platform.CoreGraphics.CGRectMake
-import platform.CoreGraphics.CGSizeMake
+import platform.UIKit.NSTextAlignmentCenter
+import platform.UIKit.UIApplication
 import platform.UIKit.UIColor
 import platform.UIKit.UIFont
 import platform.UIKit.UILabel
-import platform.UIKit.NSTextAlignmentCenter
-import platform.UIKit.UIApplication
 import platform.UIKit.UIView
 import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowScene
@@ -433,6 +432,17 @@ object IosPlatformExternalHandler : PlatformExternalHandler {
             MapAppType.TENCENT -> "qqmap://map/routeplan?type=walk&from=$fromEncoded&to=$encoded&referer=cqust_schedule"
         }
         return openBrowser(urlStr)
+    }
+
+    override fun isWidgetExtensionAvailable(): Boolean {
+        val pluginPath = platform.Foundation.NSBundle.mainBundle.builtInPlugInsURL
+            ?.URLByAppendingPathComponent("CourseWidget.appex")
+            ?.path
+            ?: return false
+        val hasExtension = platform.Foundation.NSFileManager.defaultManager.fileExistsAtPath(pluginPath)
+        if (!hasExtension) return false
+        return platform.Foundation.NSFileManager.defaultManager
+            .containerURLForSecurityApplicationGroupIdentifier(IOS_WIDGET_APP_GROUP) != null
     }
 }
 

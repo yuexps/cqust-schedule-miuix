@@ -5,7 +5,16 @@ import android.content.Context
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
@@ -159,9 +168,7 @@ private fun rememberAndroidReminderPermissions(
         isNotificationEnabled = isNotificationEnabled,
         isExactAlarmEnabled = isExactAlarmEnabled,
         requestForToggle = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                !PermissionHelper.hasRuntimeNotificationPermission(context)
-            ) {
+            if (!PermissionHelper.hasRuntimeNotificationPermission(context)) {
                 togglePermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 pendingEnableOnResume.value = true
@@ -169,9 +176,7 @@ private fun rememberAndroidReminderPermissions(
             }
         },
         requestForTest = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                !PermissionHelper.hasRuntimeNotificationPermission(context)
-            ) {
+            if (!PermissionHelper.hasRuntimeNotificationPermission(context)) {
                 testPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 PermissionHelper.openNotificationSettings(context)

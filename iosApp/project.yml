@@ -41,6 +41,10 @@ targets:
           - arm64
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+    entitlements:
+      path: iosApp/iosApp.entitlements
+    dependencies:
+      - target: CourseWidget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: top.msfxp.schedule.ios
@@ -76,3 +80,33 @@ targets:
           fi
           cd "$SRCROOT/.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode --no-daemon -Dorg.gradle.jvmargs="-Xmx3584M -Dfile.encoding=UTF-8"
+
+  CourseWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: CourseWidget
+    info:
+      path: CourseWidget/Info.plist
+      properties:
+        CFBundleDisplayName: 重科课表
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: CourseWidget/CourseWidget.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: top.msfxp.schedule.ios.CourseWidget
+        PRODUCT_NAME: CourseWidget
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: 1.1.7
+        CURRENT_PROJECT_VERSION: 17
+        SKIP_INSTALL: "YES"
+        ENABLE_CODE_COVERAGE: "NO"
+      configs:
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
+          DEAD_CODE_STRIPPING: "YES"
+          DEBUG_INFORMATION_FORMAT: dwarf-with-dsym

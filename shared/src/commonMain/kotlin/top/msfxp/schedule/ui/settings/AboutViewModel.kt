@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
-import top.msfxp.schedule.shared.resources.*
 import top.msfxp.schedule.data.api.AppAsset
 import top.msfxp.schedule.data.api.AppRelease
 import top.msfxp.schedule.data.api.UpdateCheckService
@@ -19,6 +18,11 @@ import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.platform.PlatformConfig
 import top.msfxp.schedule.platform.PlatformReleaseInstaller
 import top.msfxp.schedule.platform.PlatformStringProvider
+import top.msfxp.schedule.shared.resources.Res
+import top.msfxp.schedule.shared.resources.about_error_network_failed
+import top.msfxp.schedule.shared.resources.about_error_network_timeout
+import top.msfxp.schedule.shared.resources.about_error_rate_limited
+import top.msfxp.schedule.shared.resources.about_fallback_to_github_toast
 import top.msfxp.schedule.util.currentEpochMillis
 
 // 更新状态枚举

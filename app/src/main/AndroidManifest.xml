@@ -105,6 +105,32 @@
                 android:resource="@xml/widget_schedule_info" />
         </receiver>
 
+        <!-- 今日课程 4x2 桌面小组件 Provider -->
+        <receiver
+            android:name=".widget.TodayWideWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_today_wide_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_wide_info" />
+        </receiver>
+
+        <!-- 今明课程 4x2 桌面小组件 Provider -->
+        <receiver
+            android:name=".widget.TodayTomorrowWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_today_tomorrow_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_tomorrow_info" />
+        </receiver>
+
         <!-- 安装包下载完成自动拉起安装广播接收器 -->
         <receiver
             android:name=".service.DownloadCompleteReceiver"

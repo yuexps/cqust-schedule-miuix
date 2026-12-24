@@ -3,14 +3,35 @@ package top.msfxp.schedule.ui.schedule
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import top.msfxp.schedule.data.api.AppRelease
 import top.msfxp.schedule.data.api.CqustSyncManager
 import top.msfxp.schedule.data.api.LocalCrypto
 import top.msfxp.schedule.data.api.UpdateCheckService
-import top.msfxp.schedule.data.model.*
+import top.msfxp.schedule.data.model.CourseAdjustment
+import top.msfxp.schedule.data.model.CourseAdjustmentWithMeta
+import top.msfxp.schedule.data.model.CourseColor
+import top.msfxp.schedule.data.model.CourseEventWithMeta
+import top.msfxp.schedule.data.model.DefaultCourseColors
+import top.msfxp.schedule.data.model.DefaultTimeSlots
+import top.msfxp.schedule.data.model.ExamGridBlock
+import top.msfxp.schedule.data.model.ExamRecord
+import top.msfxp.schedule.data.model.ScheduleGridCell
+import top.msfxp.schedule.data.model.Semester
+import top.msfxp.schedule.data.model.SemesterDateHelper
+import top.msfxp.schedule.data.model.TimeSlot
+import top.msfxp.schedule.data.model.effectiveStartDate
+import top.msfxp.schedule.data.model.parseCoursePaletteJson
 import top.msfxp.schedule.data.repository.ExamRepository
 import top.msfxp.schedule.data.repository.ScheduleRepository
 import top.msfxp.schedule.data.repository.SettingsRepository
@@ -40,6 +61,7 @@ data class WeeklyScheduleUiState(
     val isSyncing: Boolean = false,
     val syncMessage: String? = null,
     val hasCustomWallpaper: Boolean = false,
+    val showGridLines: Boolean = true,
     val wallpaperMaskDim: Float = 0.15f,
     val courseCardAlpha: Float = 0.95f,
     val courseColors: List<CourseColor> = DefaultCourseColors,
@@ -173,6 +195,7 @@ class WeeklyScheduleViewModel(
             isSyncing = syncing,
             syncMessage = syncMsg,
             hasCustomWallpaper = settings.hasCustomWallpaper,
+            showGridLines = settings.showGridLines,
             wallpaperMaskDim = settings.wallpaperMaskDim,
             courseCardAlpha = settings.courseCardAlpha,
             courseColors = palette,
@@ -185,6 +208,7 @@ class WeeklyScheduleViewModel(
             val initialSettings = settingsRepository.currentSettings
             WeeklyScheduleUiState(
                 hasCustomWallpaper = initialSettings.hasCustomWallpaper,
+                showGridLines = initialSettings.showGridLines,
                 wallpaperMaskDim = initialSettings.wallpaperMaskDim,
                 courseCardAlpha = initialSettings.courseCardAlpha,
                 courseColors = parseCoursePaletteJson(initialSettings.customCourseColorsJson)

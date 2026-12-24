@@ -4,12 +4,23 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -23,14 +34,16 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import top.msfxp.schedule.shared.resources.*
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.number
+import org.jetbrains.compose.resources.stringResource
+import top.msfxp.schedule.data.model.AppMaterialTier
 import top.msfxp.schedule.data.model.CourseColor
 import top.msfxp.schedule.data.model.CourseEventWithMeta
 import top.msfxp.schedule.data.model.DefaultCourseColors
@@ -38,21 +51,34 @@ import top.msfxp.schedule.data.model.DefaultTimeSlots
 import top.msfxp.schedule.data.model.ScheduleGridCell
 import top.msfxp.schedule.data.model.TimeSlot
 import top.msfxp.schedule.data.model.getCourseColor
-import top.msfxp.schedule.data.model.AppMaterialTier
+import top.msfxp.schedule.shared.resources.Res
+import top.msfxp.schedule.shared.resources.common_month_suffix
+import top.msfxp.schedule.shared.resources.day_fri_short
+import top.msfxp.schedule.shared.resources.day_mon_short
+import top.msfxp.schedule.shared.resources.day_sat_short
+import top.msfxp.schedule.shared.resources.day_sun_short
+import top.msfxp.schedule.shared.resources.day_thu_short
+import top.msfxp.schedule.shared.resources.day_tue_short
+import top.msfxp.schedule.shared.resources.day_wed_short
+import top.msfxp.schedule.shared.resources.exam_seat_number_format
+import top.msfxp.schedule.shared.resources.schedule_date_short_format
+import top.msfxp.schedule.shared.resources.schedule_exam_badge
+import top.msfxp.schedule.shared.resources.schedule_grid_unarranged_desc
+import top.msfxp.schedule.shared.resources.schedule_grid_unarranged_title
 import top.msfxp.schedule.ui.theme.currentMaterialTier
-import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.blur.textureBlur
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
-import kotlinx.datetime.number
 import top.msfxp.schedule.util.minutesUntil
 import top.msfxp.schedule.util.nowLocalTime
 import top.msfxp.schedule.util.plusDays
 import top.msfxp.schedule.util.todayLocalDate
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.textureBlur
+import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
+import top.yukonga.miuix.kmp.material.edgeStroke
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val SectionHeight: Dp = 62.dp
 private val TimeColumnWidth: Dp = 39.dp
@@ -71,6 +97,7 @@ fun ScheduleGrid(
     onUnarrangedCourseClick: (CourseEventWithMeta) -> Unit,
     courseColors: List<CourseColor> = DefaultCourseColors,
     cardAlpha: Float = 1f,
+    showGridLines: Boolean = true,
     hasCustomWallpaper: Boolean = false,
     wallpaperBackdrop: Backdrop? = null,
     modifier: Modifier = Modifier
@@ -150,25 +177,27 @@ fun ScheduleGrid(
                             .height(SectionHeight * DefaultTimeSlots.size)
                     ) {
                         // 背景网格分割线
-                        val dividerColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                        val density = LocalDensity.current
-                        val dashEffect = remember(density) {
-                            with(density) {
-                                PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()), 0f)
+                        if (showGridLines) {
+                            val dividerColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                            val density = LocalDensity.current
+                            val dashEffect = remember(density) {
+                                with(density) {
+                                    PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()), 0f)
+                                }
                             }
-                        }
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val sectionHeightPx = SectionHeight.toPx()
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val sectionHeightPx = SectionHeight.toPx()
 
-                            for (i in 1..10) {
-                                val y = sectionHeightPx * i
-                                drawLine(dividerColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = dashEffect)
-                            }
+                                for (i in 1..10) {
+                                    val y = sectionHeightPx * i
+                                    drawLine(dividerColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = dashEffect)
+                                }
 
-                            val dayColumnWidthPx = size.width / totalDays
-                            for (day in 1 until totalDays) {
-                                val x = dayColumnWidthPx * day
-                                drawLine(dividerColor, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx(), pathEffect = dashEffect)
+                                val dayColumnWidthPx = size.width / totalDays
+                                for (day in 1 until totalDays) {
+                                    val x = dayColumnWidthPx * day
+                                    drawLine(dividerColor, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx(), pathEffect = dashEffect)
+                                }
                             }
                         }
 
@@ -422,16 +451,15 @@ private fun ScheduleCellCard(
     }
     val colorIndex = exam?.let { cell.examColorIndex } ?: course?.colorIndex ?: 0
     val materialTier = currentMaterialTier()
-    val useWallpaperGlass = hasCustomWallpaper && wallpaperBackdrop != null && materialTier != AppMaterialTier.SOLID
-    val isSoftGlass = materialTier == AppMaterialTier.SOFT_GLASS
-    val effectiveAlpha = when {
-        useWallpaperGlass && isSoftGlass -> (cardAlpha * 0.65f).coerceIn(0.40f, 0.85f)
-        useWallpaperGlass -> (cardAlpha * 0.80f).coerceIn(0.50f, 0.90f)
-        else -> cardAlpha
+    val useWallpaperGlass = hasCustomWallpaper && wallpaperBackdrop != null && materialTier == AppMaterialTier.GLASS
+    val effectiveAlpha = if (useWallpaperGlass) {
+        (cardAlpha * 0.65f).coerceIn(0.40f, 0.85f)
+    } else {
+        cardAlpha
     }
     val cardColor = courseColors.getCourseColor(colorIndex).light.copy(alpha = effectiveAlpha)
     val cardShape = remember { RoundedCornerShape(CardCornerRadius) }
-    val blurRadiusPx = with(LocalDensity.current) { (if (isSoftGlass) 10.dp else 20.dp).toPx() }
+    val blurRadiusPx = with(LocalDensity.current) { 10.dp.toPx() }
     val titleMaxLines = when {
         tagText.isNotBlank() -> 2
         cell.endSection - cell.startSection >= 1 -> 3
@@ -452,13 +480,7 @@ private fun ScheduleCellCard(
                             blurRadius = blurRadiusPx
                         )
                         .background(cardColor, cardShape)
-                        .then(
-                            if (isSoftGlass) {
-                                Modifier.border(0.6.dp, Color.White.copy(alpha = 0.28f), cardShape)
-                            } else {
-                                Modifier
-                            }
-                        )
+                        .edgeStroke(shape = cardShape, stroke = GlassEdgeStrokes.SmallLight)
                         .squircleClip(CardCornerRadius)
                 } else {
                     Modifier

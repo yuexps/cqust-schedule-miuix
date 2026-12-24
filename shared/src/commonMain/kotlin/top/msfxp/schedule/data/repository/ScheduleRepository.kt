@@ -11,7 +11,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalTime
 import top.msfxp.schedule.data.db.ScheduleDao
-import top.msfxp.schedule.data.model.*
+import top.msfxp.schedule.data.model.Course
+import top.msfxp.schedule.data.model.CourseAdjustment
+import top.msfxp.schedule.data.model.CourseAdjustmentWithMeta
+import top.msfxp.schedule.data.model.CourseEvent
+import top.msfxp.schedule.data.model.CourseEventWithMeta
+import top.msfxp.schedule.data.model.CourseTable
+import top.msfxp.schedule.data.model.CourseWithEvents
+import top.msfxp.schedule.data.model.Semester
+import top.msfxp.schedule.data.model.TodayCourseItem
+import top.msfxp.schedule.data.model.findSectionTimeSlot
 import top.msfxp.schedule.domain.EffectiveScheduleResolver
 import top.msfxp.schedule.util.currentEpochMillis
 import top.msfxp.schedule.util.nowLocalTime

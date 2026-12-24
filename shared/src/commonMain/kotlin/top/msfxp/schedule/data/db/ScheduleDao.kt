@@ -1,11 +1,28 @@
 package top.msfxp.schedule.data.db
 
-import androidx.room.*
+import androidx.room.ConstructedBy
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.RoomDatabase
+import androidx.room.RoomDatabaseConstructor
+import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import kotlinx.coroutines.flow.Flow
-import top.msfxp.schedule.data.model.*
+import top.msfxp.schedule.data.model.Course
+import top.msfxp.schedule.data.model.CourseAdjustment
+import top.msfxp.schedule.data.model.CourseAdjustmentWithMeta
+import top.msfxp.schedule.data.model.CourseEvent
+import top.msfxp.schedule.data.model.CourseEventWithMeta
+import top.msfxp.schedule.data.model.CourseGradeRecord
+import top.msfxp.schedule.data.model.CourseTable
+import top.msfxp.schedule.data.model.CourseWithEvents
+import top.msfxp.schedule.data.model.ExamRecord
+import top.msfxp.schedule.data.model.Semester
 
 // 课表颜色投影（同步入库前保留用户自定义配色）
 data class CourseColorEntry(

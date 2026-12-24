@@ -2,13 +2,11 @@ package top.msfxp.schedule.service
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.os.Build
-import top.msfxp.schedule.util.AppLogger
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import kotlinx.coroutines.CancellationException
@@ -24,10 +22,11 @@ import top.msfxp.schedule.data.model.effectiveStartDate
 import top.msfxp.schedule.data.repository.ScheduleRepository
 import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.domain.EffectiveScheduleResolver
-import top.msfxp.schedule.widget.updateAllAppWidgets
+import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.isoDayOfWeekNumber
 import top.msfxp.schedule.util.parseLocalDateOrNull
 import top.msfxp.schedule.util.todayLocalDate
+import top.msfxp.schedule.widget.updateAllAppWidgets
 
 // 课程闹钟与免打扰/静音广播接收器
 class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {

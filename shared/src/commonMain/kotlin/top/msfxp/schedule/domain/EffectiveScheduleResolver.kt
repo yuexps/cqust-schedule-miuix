@@ -1,5 +1,7 @@
 package top.msfxp.schedule.domain
 
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import top.msfxp.schedule.data.model.CourseAdjustment
 import top.msfxp.schedule.data.model.CourseEventWithMeta
 import top.msfxp.schedule.data.model.CourseWithEvents
@@ -10,8 +12,6 @@ import top.msfxp.schedule.data.model.buildScheduleGridCells
 import top.msfxp.schedule.data.model.findSectionTimeSlot
 import top.msfxp.schedule.data.model.toMergedBlocks
 import top.msfxp.schedule.data.model.toMeta
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
 import top.msfxp.schedule.util.ExamTimeMapper
 
 // 全学期有效课表快照（课程、调课、考试统一合成结果）

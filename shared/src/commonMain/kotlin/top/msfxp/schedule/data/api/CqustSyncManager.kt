@@ -2,8 +2,6 @@ package top.msfxp.schedule.data.api
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import top.msfxp.schedule.util.currentEpochMillis
-import top.msfxp.schedule.util.ioDispatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -11,9 +9,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import top.msfxp.schedule.data.db.ScheduleDatabase
-import top.msfxp.schedule.util.minusDays
-import top.msfxp.schedule.util.previousOrSameMonday
-import top.msfxp.schedule.util.todayLocalDate
 import top.msfxp.schedule.data.model.Course
 import top.msfxp.schedule.data.model.CourseGradeRecord
 import top.msfxp.schedule.data.model.EXAM_TYPE_DEFAULT
@@ -33,6 +28,11 @@ import top.msfxp.schedule.data.repository.GradeRepository
 import top.msfxp.schedule.data.repository.ScheduleRepository
 import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.util.AppLogger
+import top.msfxp.schedule.util.currentEpochMillis
+import top.msfxp.schedule.util.ioDispatcher
+import top.msfxp.schedule.util.minusDays
+import top.msfxp.schedule.util.previousOrSameMonday
+import top.msfxp.schedule.util.todayLocalDate
 
 // 需要用户输入图形验证码时抛出的携带会话挑战异常
 class CaptchaRequiredException(

@@ -108,7 +108,7 @@ object AppActionHelper {
 
     // 调起应用安装器 (若未授权则跳转设置并在返回后自动继续)
     fun installApk(context: Context, apkUri: Uri) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+        if (!context.packageManager.canRequestPackageInstalls()) {
             savePendingInstallApkUri(context, apkUri.toString())
             android.widget.Toast.makeText(
                 context,
@@ -155,7 +155,7 @@ object AppActionHelper {
 
     // 检查并恢复待安装任务 (用户授权返回时调用)
     fun resumePendingInstallIfNeeded(context: Context) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && context.packageManager.canRequestPackageInstalls()) {
+        if (context.packageManager.canRequestPackageInstalls()) {
             val pendingUri = consumePendingInstallApkUri(context)
             if (!pendingUri.isNullOrBlank()) {
                 launchInstallIntent(context, Uri.parse(pendingUri))
@@ -237,23 +237,13 @@ object AppActionHelper {
         val pm = context.packageManager
         val flags = PackageManager.GET_SIGNING_CERTIFICATES
         val archiveInfo: PackageInfo = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.PackageInfoFlags.of(flags.toLong()))
-            } else {
-                @Suppress("DEPRECATION")
-                pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
-            }
+            pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.PackageInfoFlags.of(flags.toLong()))
         }.getOrNull() ?: return false
 
         if (archiveInfo.packageName != context.packageName) return false
 
         val installedInfo: PackageInfo = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
-            } else {
-                @Suppress("DEPRECATION")
-                pm.getPackageInfo(context.packageName, flags)
-            }
+            pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
         }.getOrNull() ?: return false
 
         val archiveSigners = archiveInfo.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
@@ -294,25 +284,25 @@ object AppActionHelper {
         release: top.msfxp.schedule.data.api.AppRelease,
         onNotify: (String) -> Unit
     ): Boolean {
-        val safeTag = sanitizeFileNamePart(release.tagName)
-        val fileName = "cqust-schedule-$safeTag-arm64-v8a.apk"
+        val matchedAsset = top.msfxp.schedule.data.api.UpdateCheckService.resolveApkAsset(
+            release = release,
+            preferredAbis = Build.SUPPORTED_ABIS.toList()
+        )
+        if (matchedAsset == null) {
+            val opened = openBrowser(context, release.htmlUrl)
+            if (!opened) {
+                onNotify(context.getString(top.msfxp.schedule.R.string.about_browser_open_failed))
+            }
+            return opened
+        }
+
+        val targetUrl = top.msfxp.schedule.data.api.UpdateCheckService.resolveDownloadUrl(matchedAsset)
+        val fileName = sanitizeFileNamePart(matchedAsset.name)
         val existingUri = getExistingApkUri(context, fileName)
         if (existingUri != null) {
             onNotify(context.getString(top.msfxp.schedule.R.string.about_apk_already_downloaded_toast))
             installApk(context, existingUri)
             return true
-        }
-
-        val targetUrl = top.msfxp.schedule.data.api.UpdateCheckService.resolveApkDownloadUrl(release)
-        val isApk = targetUrl.endsWith(".apk", ignoreCase = true) ||
-                release.assets.any { it.browserDownloadUrl == targetUrl }
-
-        if (!isApk) {
-            val opened = openBrowser(context, targetUrl)
-            if (!opened) {
-                onNotify(context.getString(top.msfxp.schedule.R.string.about_browser_open_failed))
-            }
-            return opened
         }
 
         val title = context.getString(top.msfxp.schedule.R.string.about_download_notification_title, release.tagName)

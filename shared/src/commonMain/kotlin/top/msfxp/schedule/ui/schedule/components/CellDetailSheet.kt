@@ -22,12 +22,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.util.lerp
-import kotlin.math.absoluteValue
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import top.msfxp.schedule.shared.resources.*
+import androidx.compose.ui.util.lerp
+import org.jetbrains.compose.resources.stringResource
 import top.msfxp.schedule.data.model.CourseAdjustment
 import top.msfxp.schedule.data.model.CourseAdjustmentWithMeta
 import top.msfxp.schedule.data.model.CourseColor
@@ -38,14 +36,36 @@ import top.msfxp.schedule.data.model.ScheduleGridCell
 import top.msfxp.schedule.data.model.findSectionTimeSlot
 import top.msfxp.schedule.data.model.getCourseColor
 import top.msfxp.schedule.platform.PlatformExternalActions
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.msfxp.schedule.shared.resources.Res
+import top.msfxp.schedule.shared.resources.cell_detail_title_format
+import top.msfxp.schedule.shared.resources.common_cancel
+import top.msfxp.schedule.shared.resources.course_edit_menu_title
+import top.msfxp.schedule.shared.resources.course_pending_location
+import top.msfxp.schedule.shared.resources.course_section_format
+import top.msfxp.schedule.shared.resources.course_sheet_label_location
+import top.msfxp.schedule.shared.resources.course_sheet_label_weeks
+import top.msfxp.schedule.shared.resources.course_sheet_title_format
+import top.msfxp.schedule.shared.resources.course_sheet_title_single
+import top.msfxp.schedule.shared.resources.day_friday
+import top.msfxp.schedule.shared.resources.day_monday
+import top.msfxp.schedule.shared.resources.day_number_format
+import top.msfxp.schedule.shared.resources.day_saturday
+import top.msfxp.schedule.shared.resources.day_sunday
+import top.msfxp.schedule.shared.resources.day_thursday
+import top.msfxp.schedule.shared.resources.day_tuesday
+import top.msfxp.schedule.shared.resources.day_wednesday
+import top.msfxp.schedule.shared.resources.exam_detail_title
+import top.msfxp.schedule.shared.resources.exam_detail_title_format
+import top.msfxp.schedule.shared.resources.map_no_location_toast
+import top.msfxp.schedule.shared.resources.map_no_supported_app_toast
 import top.msfxp.schedule.ui.theme.AppBottomSheet
 import top.msfxp.schedule.ui.theme.AppIconButton
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import kotlin.math.absoluteValue
 
 // 详情页条目（考试 > 实践 > 课程）
 internal sealed interface CellDetailPage {

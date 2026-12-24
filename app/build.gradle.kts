@@ -20,10 +20,15 @@ android {
         versionName = "1.1.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
 
-        // 架构过滤
-        ndk {
-            abiFilters.addAll(listOf("arm64-v8a"))
+    // ABI 分包：同时输出 arm64-v8a（手机真机）与 x86_64（电脑模拟器）
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = false
         }
     }
 

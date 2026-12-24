@@ -2,7 +2,6 @@ package top.msfxp.schedule.service
 
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
-import top.msfxp.schedule.util.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -15,7 +14,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import java.util.concurrent.atomic.AtomicBoolean
 import top.msfxp.schedule.data.model.AutoControlMode
 import top.msfxp.schedule.data.model.CourseAdjustment
 import top.msfxp.schedule.data.model.CourseWithEvents
@@ -23,7 +21,9 @@ import top.msfxp.schedule.data.model.ExamRecord
 import top.msfxp.schedule.data.repository.ExamRepository
 import top.msfxp.schedule.data.repository.ScheduleRepository
 import top.msfxp.schedule.data.repository.SettingsRepository
+import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.widget.updateAllAppWidgets
+import java.util.concurrent.atomic.AtomicBoolean
 
 // 课表数据与偏好监听器
 class CourseAlarmObserver(

@@ -1,7 +1,13 @@
 package top.msfxp.schedule.ui.settings.subscreens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -20,23 +26,40 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.stringResource
 import top.msfxp.schedule.platform.PlatformExternalActions
-import top.msfxp.schedule.shared.resources.*
+import top.msfxp.schedule.shared.resources.Res
+import top.msfxp.schedule.shared.resources.common_back
+import top.msfxp.schedule.shared.resources.logs_action_clear
+import top.msfxp.schedule.shared.resources.logs_action_share
+import top.msfxp.schedule.shared.resources.logs_cleared_toast
+import top.msfxp.schedule.shared.resources.logs_empty
+import top.msfxp.schedule.shared.resources.logs_share_failed_toast
+import top.msfxp.schedule.shared.resources.logs_share_title
+import top.msfxp.schedule.shared.resources.logs_title
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.LogLevel
-import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.VerticalScrollBar
+import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 // 诊断日志查看二级页面
+@OptIn(ExperimentalScrollBarApi::class)
 @Composable
 fun DiagnosticLogsScreen(
     onBack: () -> Unit
@@ -113,46 +136,57 @@ fun DiagnosticLogsScreen(
                 )
             }
         } else {
-            SelectionContainer {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(backdrop)
-                        .background(surfaceColor),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = innerPadding.calculateTopPadding() + 12.dp,
-                        bottom = innerPadding.calculateBottomPadding() + 16.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(logs) { entry ->
-                        val levelColor = when (entry.level) {
-                            LogLevel.ERROR -> Color(0xFFD93025)
-                            LogLevel.WARN -> Color(0xFFD97706)
-                            LogLevel.INFO -> MiuixTheme.colorScheme.onSurface
-                            LogLevel.DEBUG -> MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        }
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                        ) {
-                            Text(
-                                text = entry.format(),
-                                style = MiuixTheme.textStyles.footnote2.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.5.sp,
-                                    lineHeight = 16.sp
-                                ),
-                                color = levelColor,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                SelectionContainer {
+                    LazyColumn(
+                        state = listState,
+                        overscrollEffect = null,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(backdrop)
+                            .background(surfaceColor)
+                            .scrollEndHaptic()
+                            .overScrollVertical(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = innerPadding.calculateTopPadding() + 12.dp,
+                            bottom = innerPadding.calculateBottomPadding() + 16.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(logs) { entry ->
+                            val levelColor = when (entry.level) {
+                                LogLevel.ERROR -> Color(0xFFD93025)
+                                LogLevel.WARN -> Color(0xFFD97706)
+                                LogLevel.INFO -> MiuixTheme.colorScheme.onSurface
+                                LogLevel.DEBUG -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            }
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                            ) {
+                                Text(
+                                    text = entry.format(),
+                                    style = MiuixTheme.textStyles.footnote2.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 16.sp
+                                    ),
+                                    color = levelColor,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
                         }
                     }
                 }
+
+                VerticalScrollBar(
+                    adapter = rememberScrollBarAdapter(listState),
+                    trackPadding = innerPadding,
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                )
             }
         }
     }

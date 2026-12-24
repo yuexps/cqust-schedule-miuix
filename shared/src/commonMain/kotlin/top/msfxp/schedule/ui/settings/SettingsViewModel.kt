@@ -59,7 +59,7 @@ class SettingsViewModel(
                 scheduleRepository.currentSemesterFlow
             ) { settings, semesters, currentSemester ->
                 Triple(settings, semesters, currentSemester)
-            }.collect { (settings, semesters, currentSemester) ->
+            }.collect { [settings, semesters, currentSemester] ->
                 _uiState.update {
                     it.copy(
                         appSettings = settings,
@@ -74,42 +74,6 @@ class SettingsViewModel(
     // 清除同步提示信息
     fun clearSyncMessage() {
         _uiState.update { it.copy(syncMessage = null) }
-    }
-
-    // 重新同步课表数据
-    fun resyncCourses(targetSemesterId: String? = null, onNeedLogin: () -> Unit) {
-        if (_uiState.value.isSyncing) return
-        val settings = _uiState.value.appSettings
-        if (!settings.isLoggedIn || settings.studentId.isBlank() || settings.passwordEncrypted.isBlank()) {
-            onNeedLogin()
-            return
-        }
-
-        _uiState.update { it.copy(isSyncing = true, syncMessage = null) }
-        viewModelScope.launch {
-            var syncMsg: String? = null
-            try {
-                val rawPassword = LocalCrypto.decrypt(settings.passwordEncrypted)
-                val currentSem = _uiState.value.currentSemester
-                val result = cqustSyncManager.syncCourses(
-                    studentId = settings.studentId,
-                    passwordRaw = rawPassword,
-                    targetSemesterId = targetSemesterId ?: currentSem?.id
-                )
-                syncMsg = if (result.isSuccess) {
-                    val summary = result.getOrNull()
-                    strings.syncSuccess(summary?.regularCount ?: 0, summary?.practicalCount ?: 0)
-                } else {
-                    result.exceptionOrNull()?.message ?: strings.syncFailedDefault()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                syncMsg = e.message ?: strings.syncFailedDefault()
-            } finally {
-                _uiState.update { it.copy(isSyncing = false, syncMessage = syncMsg) }
-            }
-        }
     }
 
     // 切换当前激活学期（已有本地缓存则离线秒切，无缓存时联网同步，同步成功后再激活目标学期）
@@ -194,16 +158,6 @@ class SettingsViewModel(
         }
     }
 
-    // 更新当前学期总周数
-    fun updateTotalWeeks(weeks: Int) {
-        viewModelScope.launch {
-            val currentSem = _uiState.value.currentSemester
-            if (currentSem != null) {
-                scheduleRepository.updateSemesterTotalWeeks(currentSem.id, weeks)
-            }
-        }
-    }
-
     // 更新课前提醒开关
     fun updateReminderEnabled(enabled: Boolean) {
         viewModelScope.launch {
@@ -258,14 +212,6 @@ class SettingsViewModel(
         }
     }
 
-    // 更新测试功能显示与隐藏开关
-    fun updateShowTestFeatures(show: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.updateShowTestFeatures(show)
-        }
-    }
-
-
     // 手动触发全量同步至系统日历
     fun syncToCalendarManually(onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
@@ -286,7 +232,7 @@ class SettingsViewModel(
     // 发送立即测试提醒通知
     fun sendTestNotification() {
         viewModelScope.launch {
-            val (name, position, teacher) = getTestCoursePayload()
+            val [name, position, teacher] = getTestCoursePayload()
             automationTester.sendTestNotification(name, position, teacher)
         }
     }
@@ -294,7 +240,7 @@ class SettingsViewModel(
     // 设置 30 秒后后台定时测试通知闹钟
     fun scheduleDelayed30sTestNotification() {
         viewModelScope.launch {
-            val (name, position, teacher) = getTestCoursePayload()
+            val [name, position, teacher] = getTestCoursePayload()
             automationTester.scheduleDelayed30sTestNotification(name, position, teacher)
         }
     }
