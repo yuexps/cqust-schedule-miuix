@@ -1,7 +1,7 @@
 {
   "tag_name": "v1.1.8",
   "name": "v1.1.8",
-  "body": "常规体验优化与问题修复",
+  "body": "- feat: 新增原创校园涂鸦壁纸，完善 iOS 前台通知与小组件联调并补强同步日志",
   "html_url": "https://cqust.msfxp.top/#/download",
   "assets": [
     {

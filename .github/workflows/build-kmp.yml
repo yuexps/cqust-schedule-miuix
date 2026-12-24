@@ -353,7 +353,7 @@ jobs:
           if [ -n "${{ inputs.release_notes }}" ]; then
             RELEASE_NOTES="${{ inputs.release_notes }}"
           else
-            PREV_TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
+            PREV_TAG=$(git describe --tags --abbrev=0 --exclude="${TAG_NAME}" 2>/dev/null || true)
             if [ -n "$PREV_TAG" ]; then
               echo "Extracting changelog since previous tag: $PREV_TAG"
               RELEASE_NOTES=$(git log "${PREV_TAG}..HEAD" --pretty=format:"- %s" --no-merges | grep -vE "\[skip ci\]|chore\(website\): update latest\.json" || true)
@@ -402,119 +402,11 @@ jobs:
           TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
           RELEASE_TITLE: ${{ needs.prepare.outputs.release_title }}
           TARGET_COMMITISH: ${{ github.ref_name }}
-        run: |
-          if [ -z "$GITEE_TOKEN" ]; then
-            echo "GITEE_TOKEN not set, skipping Gitee release publish."
-            exit 0
-          fi
-
-          # 确保目标分支已同步到 Gitee，避免创建 Release 时因分支缺失返回 400
-          echo "Syncing branch '${TARGET_COMMITISH}' to Gitee before creating release..."
-          if ! git push --force "https://yuexps:${GITEE_TOKEN}@gitee.com/yuexps/cqust-schedule-miuix.git" "HEAD:refs/heads/${TARGET_COMMITISH}"; then
-            echo "Warning: Direct push of branch '${TARGET_COMMITISH}' failed, checking Gitee default branch..."
-            DEFAULT_BRANCH=$(curl -sS "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix?access_token=${GITEE_TOKEN}" | jq -r '.default_branch // "main"')
-            TARGET_COMMITISH="$DEFAULT_BRANCH"
-            echo "Fallback target_commitish to '${TARGET_COMMITISH}'"
-          fi
-
-          echo "Checking existing Gitee Release for ${TAG_NAME}..."
-          EXISTING_RELEASE=$(curl -sS "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/tags/${TAG_NAME}?access_token=${GITEE_TOKEN}")
-          EXISTING_ID=$(echo "$EXISTING_RELEASE" | jq -r '.id // empty' 2>/dev/null || true)
-
-          if [ -n "$EXISTING_ID" ]; then
-            echo "Found existing Gitee Release (ID: $EXISTING_ID), deleting it to overwrite..."
-            DEL_CODE=$(curl -sS -o gitee_del.json -w "%{http_code}" -X DELETE "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/${EXISTING_ID}?access_token=${GITEE_TOKEN}")
-            if [ "$DEL_CODE" -lt 200 ] || [ "$DEL_CODE" -ge 300 ]; then
-              echo "Error: Failed to delete existing Gitee release (HTTP $DEL_CODE):"
-              cat gitee_del.json
-              exit 1
-            fi
-            sleep 1
-          fi
-
-          echo "Creating new Gitee Release for ${TAG_NAME} (target_commitish=${TARGET_COMMITISH})..."
-          CREATE_PAYLOAD=$(jq -n \
-            --arg access_token "$GITEE_TOKEN" \
-            --arg tag_name "$TAG_NAME" \
-            --arg name "$RELEASE_TITLE" \
-            --arg body "$RELEASE_BODY" \
-            --arg target_commitish "$TARGET_COMMITISH" \
-            '{access_token: $access_token, tag_name: $tag_name, name: $name, body: $body, prerelease: false, target_commitish: $target_commitish}')
-
-          CREATE_CODE=$(curl -sS -o gitee_create.json -w "%{http_code}" -X POST "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases" \
-            -H "Content-Type: application/json" \
-            -d "$CREATE_PAYLOAD")
-
-          if [ "$CREATE_CODE" -lt 200 ] || [ "$CREATE_CODE" -ge 300 ]; then
-            echo "Error: Failed to create Gitee release (HTTP $CREATE_CODE):"
-            cat gitee_create.json
-            exit 1
-          fi
-
-          RELEASE_ID=$(jq -r '.id // empty' gitee_create.json 2>/dev/null || true)
-          if [ -z "$RELEASE_ID" ]; then
-            echo "Error: Missing release ID in Gitee response:"
-            cat gitee_create.json
-            exit 1
-          fi
-
-          for ASSET_FILE in release_assets/*; do
-            echo "Uploading $(basename "$ASSET_FILE") to Gitee Release (ID: $RELEASE_ID)..."
-            UPLOAD_CODE=$(curl -sS -o gitee_upload.json -w "%{http_code}" -X POST "https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/${RELEASE_ID}/attach_files" \
-              -F "access_token=${GITEE_TOKEN}" \
-              -F "file=@${ASSET_FILE}")
-            if [ "$UPLOAD_CODE" -lt 200 ] || [ "$UPLOAD_CODE" -ge 300 ]; then
-              echo "Error: Failed to upload $(basename "$ASSET_FILE") (HTTP $UPLOAD_CODE):"
-              cat gitee_upload.json
-              exit 1
-            fi
-            echo "Uploaded $(basename "$ASSET_FILE") (HTTP $UPLOAD_CODE)"
-          done
-          echo "GITEE_PUBLISHED=true" >> "$GITHUB_ENV"
+        run: bash .github/scripts/publish-gitee-release.sh
 
       - name: Update website/public/latest.json
         env:
           TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
           RELEASE_TITLE: ${{ needs.prepare.outputs.release_title }}
           TARGET_BRANCH: ${{ github.ref_name }}
-        run: |
-          mkdir -p website/public
-          ASSETS_JSON="[]"
-          for ASSET_FILE in release_assets/*; do
-            [ -f "$ASSET_FILE" ] || continue
-            FILE_NAME=$(basename "$ASSET_FILE")
-            FILE_SIZE=$(wc -c < "$ASSET_FILE" | tr -d ' ')
-            GH_URL="https://github.com/yuexps/cqust-schedule-miuix/releases/download/${TAG_NAME}/${FILE_NAME}"
-            if [ "${GITEE_PUBLISHED:-false}" = "true" ]; then
-              GITEE_URL="https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/${TAG_NAME}/${FILE_NAME}"
-            else
-              GITEE_URL=""
-            fi
-            ASSETS_JSON=$(echo "$ASSETS_JSON" | jq \
-              --arg name "$FILE_NAME" \
-              --argjson size "$FILE_SIZE" \
-              --arg gh "$GH_URL" \
-              --arg gitee "$GITEE_URL" \
-              '. + [{name: $name, size: $size, github_download_url: $gh, gitee_download_url: $gitee}]')
-          done
-
-          jq -n \
-            --arg tag_name "$TAG_NAME" \
-            --arg name "$RELEASE_TITLE" \
-            --arg body "${RELEASE_NOTES:-}" \
-            --arg html_url "https://cqust.msfxp.top/#/download" \
-            --argjson assets "$ASSETS_JSON" \
-            '{tag_name: $tag_name, name: $name, body: $body, html_url: $html_url, assets: $assets}' \
-            > website/public/latest.json
-
-          if git diff --quiet website/public/latest.json && git ls-files --error-unmatch website/public/latest.json >/dev/null 2>&1; then
-            echo "website/public/latest.json unchanged, skipping push."
-            exit 0
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add website/public/latest.json
-          git commit -m "chore(website): update latest.json for ${TAG_NAME}"
-          git pull --rebase origin "$TARGET_BRANCH"
-          git push origin "HEAD:${TARGET_BRANCH}"
+        run: bash .github/scripts/update-latest-json.sh

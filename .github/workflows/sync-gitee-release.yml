@@ -1,0 +1,105 @@
+name: Sync GitHub Release to Gitee
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要同步的 GitHub Release Tag（留空使用最新 Release）'
+        type: string
+        required: false
+        default: ''
+      update_latest_json:
+        description: '同步成功后更新 website/public/latest.json'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  sync-release:
+    name: Sync Release to Gitee
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check Gitee token
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          if [ -z "$GITEE_TOKEN" ]; then
+            echo "Error: 未配置 GITEE_TOKEN secret"
+            exit 1
+          fi
+
+      - name: Resolve Release Metadata & Download Assets
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          TAG="$INPUT_TAG"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release view --json tagName -q .tagName)
+          fi
+          if [ -z "$TAG" ]; then
+            echo "Error: 未找到可同步的 GitHub Release"
+            exit 1
+          fi
+          COMMIT_SHA=$(git rev-parse "${TAG}^{commit}")
+          gh release view "$TAG" --json name,body,isPrerelease > "${RUNNER_TEMP}/gh_release.json"
+          RELEASE_TITLE=$(jq -r '.name // ""' "${RUNNER_TEMP}/gh_release.json")
+          if [ -z "$RELEASE_TITLE" ]; then RELEASE_TITLE="$TAG"; fi
+          RELEASE_BODY=$(jq -r '.body // ""' "${RUNNER_TEMP}/gh_release.json")
+          PRERELEASE=$(jq -r '.isPrerelease' "${RUNNER_TEMP}/gh_release.json")
+          RELEASE_NOTES=$(printf '%s\n' "$RELEASE_BODY" | awk '
+            /^### 安装包说明/ { exit }
+            NR == 1 && /^### 更新日志[[:space:]]*$/ { next }
+            { lines[++n] = $0 }
+            END {
+              start = 1
+              while (start <= n && lines[start] ~ /^[[:space:]]*$/) start++
+              while (n > 0 && lines[n] ~ /^[[:space:]]*$/) n--
+              for (i = start; i <= n; i++) print lines[i]
+            }')
+          mkdir -p release_assets
+          gh release download "$TAG" --dir release_assets
+          {
+            echo "TAG_NAME=$TAG"
+            echo "RELEASE_TITLE<<GITHUB_ENV_EOF"
+            echo "$RELEASE_TITLE"
+            echo "GITHUB_ENV_EOF"
+            echo "RELEASE_BODY<<GITHUB_ENV_EOF"
+            echo "$RELEASE_BODY"
+            echo "GITHUB_ENV_EOF"
+            echo "RELEASE_NOTES<<GITHUB_ENV_EOF"
+            echo "$RELEASE_NOTES"
+            echo "GITHUB_ENV_EOF"
+            echo "TARGET_COMMITISH=$COMMIT_SHA"
+            echo "PRERELEASE=$PRERELEASE"
+          } >> "$GITHUB_ENV"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Push Tag to Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          TAG_NAME: ${{ steps.release.outputs.tag }}
+        run: |
+          git push --force "https://yuexps:${GITEE_TOKEN}@gitee.com/yuexps/cqust-schedule-miuix.git" \
+            "refs/tags/${TAG_NAME}:refs/tags/${TAG_NAME}"
+
+      - name: Publish to Gitee Release
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_PUSH_BRANCH: 'false'
+        run: bash .github/scripts/publish-gitee-release.sh
+
+      - name: Update website/public/latest.json
+        if: ${{ inputs.update_latest_json }}
+        env:
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: bash .github/scripts/update-latest-json.sh
