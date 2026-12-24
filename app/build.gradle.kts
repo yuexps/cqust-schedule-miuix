@@ -6,7 +6,11 @@ plugins {
 
 android {
     namespace = "top.msfxp.schedule"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "top.msfxp.schedule"
@@ -107,7 +111,9 @@ dependencies {
     // Miuix (HyperOS 组件)
     implementation(libs.miuix.ui)
     implementation(libs.miuix.preference)
-    implementation(libs.miuix.icons)
+    implementation(libs.miuix.icons.symbol)
+    implementation(libs.miuix.material)
+    implementation(libs.miuix.glass)
     implementation(libs.miuix.nav)
 
     // Room 数据库（KSP 代码生成位于 :shared）

@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import top.msfxp.schedule.shared.resources.*
 import top.msfxp.schedule.data.model.ExamRecord
 import top.yukonga.miuix.kmp.basic.Text
+import top.msfxp.schedule.ui.theme.appGlassCardColor
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 详情页最小高度，对齐课程页与考试页
@@ -158,8 +160,8 @@ private fun ExamDetailPropertiesGrid(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+            .squircleClip(16.dp)
+            .background(appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

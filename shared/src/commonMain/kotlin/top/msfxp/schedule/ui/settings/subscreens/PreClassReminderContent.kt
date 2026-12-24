@@ -19,6 +19,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.CompositionLocalProvider
+import top.msfxp.schedule.ui.theme.AppIconButton
+import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.msfxp.schedule.data.model.AppSettings
 import top.msfxp.schedule.shared.resources.Res
 import top.msfxp.schedule.shared.resources.calendar_sync_remind_format
@@ -41,8 +49,9 @@ import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -70,15 +79,22 @@ fun PreClassReminderContent(
     presentation: PreClassReminderPresentation,
     snackbarHostState: SnackbarHostState
 ) {
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+    val listState = rememberLazyListState()
+
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
         topBar = {
-            SmallTopAppBar(
+            AppSmallTopAppBar(
                 title = stringResource(Res.string.reminder_title),
+                isContentScrolled = listState.canScrollBackward,
+                backdrop = backdrop,
                 navigationIcon = {
-                    IconButton(onClick = callbacks.onBack) {
+                    AppIconButton(onClick = callbacks.onBack) {
                         Icon(
-                            imageVector = MiuixIcons.ChevronBackward,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                             contentDescription = stringResource(Res.string.common_back),
                             modifier = Modifier.size(24.dp)
                         )
@@ -88,11 +104,18 @@ fun PreClassReminderContent(
         }
     ) { innerPadding ->
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
+            state = listState,
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = innerPadding.calculateTopPadding() + 12.dp,
+                bottom = innerPadding.calculateBottomPadding() + 16.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .layerBackdrop(backdrop)
+                .background(surfaceColor)
         ) {
             item { ReminderOptionsCard(settings, callbacks) }
             if (settings.showTestFeatures) {
@@ -100,6 +123,7 @@ fun PreClassReminderContent(
             }
             item { ReminderHint(presentation.hintText) }
         }
+    }
     }
 }
 
@@ -179,7 +203,7 @@ private fun ReminderHint(text: String) {
         verticalAlignment = Alignment.Top
     ) {
         Icon(
-            imageVector = MiuixIcons.Info,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Info),
             contentDescription = null,
             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier

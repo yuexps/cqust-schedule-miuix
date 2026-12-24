@@ -22,10 +22,12 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.basic.Close
-import top.yukonga.miuix.kmp.icon.extended.Clear
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Clear
+import top.msfxp.schedule.ui.theme.AppBottomSheet
+import top.msfxp.schedule.ui.theme.AppIconButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 课程颜色编辑抽屉
@@ -40,27 +42,27 @@ fun ColorPickerDialog(
 ) {
     var workingColor by remember(show, initialColor) { mutableStateOf(initialColor) }
 
-    OverlayBottomSheet(
+    AppBottomSheet(
         show = show,
         title = stringResource(Res.string.personalization_color_dialog_title, slotIndex + 1),
         onDismissRequest = onDismissRequest,
         startAction = {
-            IconButton(onClick = onDismissRequest) {
+            AppIconButton(onClick = onDismissRequest) {
                 Icon(
-                    imageVector = MiuixIcons.Basic.Close,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                     contentDescription = stringResource(Res.string.common_cancel)
                 )
             }
         },
         endAction = {
-            IconButton(
+            AppIconButton(
                 onClick = {
                     onConfirm(workingColor)
                     onDismissRequest()
                 }
             ) {
                 Icon(
-                    imageVector = MiuixIcons.Basic.Check,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                     contentDescription = stringResource(Res.string.common_confirm)
                 )
             }
@@ -109,7 +111,7 @@ fun ColorPickerDialog(
                     onClick = { workingColor = defaultColor.light }
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Clear,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Clear),
                         contentDescription = stringResource(Res.string.personalization_color_reset_slot)
                     )
                 }

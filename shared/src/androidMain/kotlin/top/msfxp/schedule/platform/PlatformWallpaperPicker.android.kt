@@ -45,7 +45,7 @@ actual fun rememberPlatformWallpaperPicker(
         scope.launch {
             currentOnDecoding.value(true)
             val bitmap = withContext(Dispatchers.IO) {
-                decodeAndCorrectAndroidBitmap(context, uri, maxDimension = 3840)
+                decodeAndCorrectAndroidBitmap(context, uri)
             }
             currentOnDecoding.value(false)
             if (bitmap != null) {
@@ -98,8 +98,10 @@ actual fun wallpaperCropDialogProperties(): DialogProperties = DialogProperties(
     decorFitsSystemWindows = false
 )
 
+private const val WALLPAPER_MAX_DECODE_DIMENSION = 3840
+
 // 从相册 Uri 解码并按 EXIF 校正方向
-private fun decodeAndCorrectAndroidBitmap(context: Context, uri: Uri, maxDimension: Int): Bitmap? {
+private fun decodeAndCorrectAndroidBitmap(context: Context, uri: Uri): Bitmap? {
     val tempFile = File(context.cacheDir, "img_decode_${System.currentTimeMillis()}.tmp")
     return try {
         val copySuccess = context.contentResolver.openInputStream(uri)?.use { input ->
@@ -113,7 +115,9 @@ private fun decodeAndCorrectAndroidBitmap(context: Context, uri: Uri, maxDimensi
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(tempFile.absolutePath, bounds)
         var sampleSize = 1
-        while (bounds.outWidth / sampleSize > maxDimension || bounds.outHeight / sampleSize > maxDimension) {
+        while (bounds.outWidth / sampleSize > WALLPAPER_MAX_DECODE_DIMENSION ||
+            bounds.outHeight / sampleSize > WALLPAPER_MAX_DECODE_DIMENSION
+        ) {
             sampleSize *= 2
         }
         val bitmap = BitmapFactory.decodeFile(

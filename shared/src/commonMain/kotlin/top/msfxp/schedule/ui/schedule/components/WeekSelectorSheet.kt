@@ -17,7 +17,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.msfxp.schedule.shared.resources.*
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.msfxp.schedule.ui.theme.AppBottomSheet
+import top.msfxp.schedule.ui.theme.appGlassCardColor
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 教学周次快速选择抽屉
@@ -31,7 +33,7 @@ fun WeekSelectorSheet(
     onWeekSelected: (Int) -> Unit,
     onDismissRequest: () -> Unit
 ) {
-    OverlayBottomSheet(
+    AppBottomSheet(
         show = show,
         title = stringResource(Res.string.week_selector_title),
         onDismissRequest = onDismissRequest
@@ -65,11 +67,12 @@ fun WeekSelectorSheet(
                         else -> stringResource(Res.string.week_selector_no_course)
                     }
 
+                    val cardColor = appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant)
                     val bgColor = when {
                         isSelected -> MiuixTheme.colorScheme.primary
                         isCurrent -> MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)
-                        count > 0 -> MiuixTheme.colorScheme.surfaceVariant
-                        else -> MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        count > 0 -> cardColor
+                        else -> cardColor.copy(alpha = cardColor.alpha * 0.65f)
                     }
 
                     val textColor = when {
@@ -89,7 +92,7 @@ fun WeekSelectorSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(60.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .squircleClip(14.dp)
                             .background(bgColor)
                             .clickable {
                                 onWeekSelected(week)

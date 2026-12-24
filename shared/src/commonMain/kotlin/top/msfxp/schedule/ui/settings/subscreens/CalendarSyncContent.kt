@@ -59,13 +59,25 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.CompositionLocalProvider
+import top.msfxp.schedule.ui.theme.AppIconButton
+import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.msfxp.schedule.ui.theme.AppDialog
+import top.msfxp.schedule.ui.theme.AppDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 
 private val CalendarRemindOptions = listOf(5, 10, 15, 20, 30, 45, 60)
 
@@ -103,15 +115,22 @@ fun CalendarSyncContent(
         }
     }
 
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+    val listState = rememberLazyListState()
+
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
         topBar = {
-            SmallTopAppBar(
+            AppSmallTopAppBar(
                 title = stringResource(Res.string.calendar_sync_title),
+                isContentScrolled = listState.canScrollBackward,
+                backdrop = backdrop,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(
-                            imageVector = MiuixIcons.ChevronBackward,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                             contentDescription = stringResource(Res.string.common_back),
                             modifier = Modifier.size(24.dp)
                         )
@@ -121,11 +140,18 @@ fun CalendarSyncContent(
         }
     ) { innerPadding ->
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
+            state = listState,
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = innerPadding.calculateTopPadding() + 12.dp,
+                bottom = innerPadding.calculateBottomPadding() + 16.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .layerBackdrop(backdrop)
+                .background(surfaceColor)
         ) {
             item {
                 Card(
@@ -182,7 +208,7 @@ fun CalendarSyncContent(
                     verticalAlignment = Alignment.Top
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Info,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Info),
                         contentDescription = null,
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier
@@ -199,25 +225,28 @@ fun CalendarSyncContent(
             }
         }
 
-        if (showDeleteConfirmDialog) {
-            WindowDialog(
-                show = true,
-                title = stringResource(Res.string.calendar_delete_dialog_title),
-                summary = stringResource(Res.string.calendar_delete_dialog_message),
-                onDismissRequest = { showDeleteConfirmDialog = false }
-            ) {
+        AppDialog(
+            show = showDeleteConfirmDialog,
+            title = stringResource(Res.string.calendar_delete_dialog_title),
+            summary = stringResource(Res.string.calendar_delete_dialog_message),
+            onDismissRequest = { showDeleteConfirmDialog = false }
+        ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    TextButton(
-                        text = stringResource(Res.string.common_cancel),
+                    AppDialogButton(
                         onClick = { showDeleteConfirmDialog = false },
                         modifier = Modifier.weight(1f)
-                    )
-                    Button(
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.common_cancel),
+                            style = MiuixTheme.textStyles.button
+                        )
+                    }
+                    AppDialogButton(
                         onClick = {
                             showDeleteConfirmDialog = false
                             onDeleteCalendar { success ->
@@ -231,11 +260,12 @@ fun CalendarSyncContent(
                                 }
                             }
                         },
+                        role = GlassDialogButtonRole.Destructive,
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
                             text = stringResource(Res.string.calendar_delete_dialog_confirm),
-                            color = MiuixTheme.colorScheme.error,
+                            style = MiuixTheme.textStyles.button,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -243,4 +273,4 @@ fun CalendarSyncContent(
             }
         }
     }
-}
+    }

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.msfxp.schedule.data.model.AppMaterialTier
 import top.msfxp.schedule.data.model.AppSettings
 import top.msfxp.schedule.data.model.AutoControlMode
 import top.msfxp.schedule.platform.PlatformWallpaperStorage
@@ -110,6 +111,7 @@ class SettingsRepository(
             prefs[AppSettings.KEY_AUTO_CONTROL_MODE] = updated.autoControlMode.value
             prefs[AppSettings.KEY_AUTO_SYNC_TO_CALENDAR] = updated.autoSyncToCalendar
             prefs[AppSettings.KEY_CALENDAR_REMIND_BEFORE_MINUTES] = updated.calendarRemindBeforeMinutes
+            prefs[AppSettings.KEY_MATERIAL_TIER] = updated.materialTier.value
             prefs[AppSettings.KEY_HAS_CUSTOM_WALLPAPER] = updated.hasCustomWallpaper
             prefs[AppSettings.KEY_WALLPAPER_MASK_DIM] = updated.wallpaperMaskDim
             prefs[AppSettings.KEY_COURSE_CARD_ALPHA] = updated.courseCardAlpha
@@ -222,6 +224,10 @@ class SettingsRepository(
 
     suspend fun updateShowTestFeatures(show: Boolean) {
         updateSettings { it.copy(showTestFeatures = show) }
+    }
+
+    suspend fun updateMaterialTier(tier: AppMaterialTier) {
+        updateSettings { it.copy(materialTier = tier) }
     }
 
     suspend fun updateWallpaperMaskDim(dim: Float) {

@@ -300,6 +300,14 @@
 
     <!-- 个性化设置子页面 -->
     <string name="personalization_title">个性化设置</string>
+    <string name="personalization_section_material">外观与材质</string>
+    <string name="personalization_material_tier_title">界面材质</string>
+    <string name="personalization_material_soft_glass">玻璃</string>
+    <string name="personalization_material_soft_glass_summary">通透模糊、边缘高光描边与玻璃动效</string>
+    <string name="personalization_material_frosted">磨砂</string>
+    <string name="personalization_material_frosted_summary">柔和磨砂模糊，无高光描边更清爽省电</string>
+    <string name="personalization_material_solid">纯色</string>
+    <string name="personalization_material_solid_summary">关闭模糊采样，使用传统纯色样式</string>
     <string name="personalization_section_wallpaper">课表壁纸</string>
     <string name="personalization_wallpaper_select">选择壁纸</string>
     <string name="personalization_wallpaper_change">更换壁纸</string>

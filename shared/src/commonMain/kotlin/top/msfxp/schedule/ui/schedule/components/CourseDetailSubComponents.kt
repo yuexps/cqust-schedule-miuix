@@ -21,7 +21,10 @@ import top.msfxp.schedule.data.model.CourseEventWithMeta
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.MapAlbum
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.MapAlbum
+import top.msfxp.schedule.ui.theme.appGlassCardColor
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 课程详情顶部标题与属性标签
@@ -76,8 +79,8 @@ fun CourseDetailHeader(
                 }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(MiuixTheme.colorScheme.surfaceVariant)
+                        .squircleClip(6.dp)
+                        .background(appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant))
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
                     Text(
@@ -119,8 +122,8 @@ fun DetailLocationCard(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 72.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .squircleClip(16.dp)
+            .background(appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)))
             .padding(16.dp)
     ) {
         Row(
@@ -156,7 +159,7 @@ fun DetailLocationCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = MiuixIcons.MapAlbum,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.MapAlbum),
                     contentDescription = stringResource(Res.string.map_navigate_title),
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
@@ -176,8 +179,8 @@ fun CourseDetailPropertiesGrid(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+            .squircleClip(16.dp)
+            .background(appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -291,8 +294,8 @@ fun CourseDetailWeeksMatrix(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+            .squircleClip(16.dp)
+            .background(appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)))
             .padding(14.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -7,8 +7,12 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,8 +26,6 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,10 +35,19 @@ import top.msfxp.schedule.platform.decodeImageBitmap
 import top.msfxp.schedule.shared.resources.*
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.Hide
-import top.yukonga.miuix.kmp.icon.extended.Show
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Show
+import top.msfxp.schedule.ui.theme.AppDialog
+import top.msfxp.schedule.ui.theme.AppDialogButton
+import top.msfxp.schedule.ui.theme.AppGlassTextField
+import top.msfxp.schedule.ui.theme.AppIconButton
+import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 教务登录界面
@@ -48,9 +59,32 @@ fun CqustLoginScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var passwordVisible by remember { mutableStateOf(false) }
+    val studentIdState = rememberTextFieldState(uiState.studentId)
+    val passwordState = rememberTextFieldState(uiState.passwordRaw)
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(studentIdState) {
+        snapshotFlow { studentIdState.text.toString() }.collect { text ->
+            if (text != uiState.studentId) viewModel.onStudentIdChanged(text)
+        }
+    }
+    LaunchedEffect(uiState.studentId) {
+        if (uiState.studentId != studentIdState.text.toString()) {
+            studentIdState.setTextAndPlaceCursorAtEnd(uiState.studentId)
+        }
+    }
+    LaunchedEffect(passwordState) {
+        snapshotFlow { passwordState.text.toString() }.collect { text ->
+            if (text != uiState.passwordRaw) viewModel.onPasswordChanged(text)
+        }
+    }
+    LaunchedEffect(uiState.passwordRaw) {
+        if (uiState.passwordRaw != passwordState.text.toString()) {
+            passwordState.setTextAndPlaceCursorAtEnd(uiState.passwordRaw)
+        }
+    }
 
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { msg ->
@@ -62,16 +96,23 @@ fun CqustLoginScreen(
         }
     }
 
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+    val scrollState = rememberScrollState()
+
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
         topBar = {
-            SmallTopAppBar(
+            AppSmallTopAppBar(
                 title = stringResource(Res.string.login_title),
+                isContentScrolled = scrollState.canScrollBackward,
+                backdrop = backdrop,
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack) {
+                        AppIconButton(onClick = onBack) {
                             Icon(
-                                imageVector = MiuixIcons.ChevronBackward,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                                 contentDescription = stringResource(Res.string.common_back),
                                 modifier = Modifier.size(24.dp)
                             )
@@ -84,6 +125,8 @@ fun CqustLoginScreen(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .background(surfaceColor)
                 .padding(innerPadding)
         ) {
             val totalHeight = maxHeight
@@ -92,7 +135,7 @@ fun CqustLoginScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(horizontal = 24.dp)
                     .heightIn(min = totalHeight),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -153,11 +196,10 @@ fun CqustLoginScreen(
 
                     // 学号输入框
                     TextField(
-                        value = uiState.studentId,
-                        onValueChange = viewModel::onStudentIdChanged,
+                        state = studentIdState,
                         label = stringResource(Res.string.login_student_id_label),
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Text,
                             imeAction = ImeAction.Next
@@ -167,20 +209,24 @@ fun CqustLoginScreen(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     // 密码输入框
+                    val maskOutputTransformation = remember {
+                        OutputTransformation {
+                            replace(0, length, "•".repeat(length))
+                        }
+                    }
                     TextField(
-                        value = uiState.passwordRaw,
-                        onValueChange = viewModel::onPasswordChanged,
+                        state = passwordState,
                         label = stringResource(Res.string.login_password_label),
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        outputTransformation = if (passwordVisible) null else maskOutputTransformation,
                         trailingIcon = {
                             IconButton(
                                 onClick = { passwordVisible = !passwordVisible },
                                 modifier = Modifier.padding(end = 8.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (passwordVisible) MiuixIcons.Show else MiuixIcons.Hide,
+                                    painter = rememberSymbolPainter(if (passwordVisible) MiuixIcons.Symbol.Show else MiuixIcons.Symbol.Hide),
                                     contentDescription = stringResource(
                                         if (passwordVisible) Res.string.login_hide_password else Res.string.login_show_password
                                     ),
@@ -193,14 +239,12 @@ fun CqustLoginScreen(
                             keyboardType = KeyboardType.Password,
                             imeAction = ImeAction.Done
                         ),
-                        keyboardActions = KeyboardActions(
-                            onDone = {
-                                focusManager.clearFocus()
-                                if (uiState.studentId.isNotBlank() && uiState.passwordRaw.isNotBlank() && !uiState.isLoading) {
-                                    viewModel.performLogin(onLoginSuccess)
-                                }
+                        onKeyboardAction = {
+                            focusManager.clearFocus()
+                            if (uiState.studentId.isNotBlank() && uiState.passwordRaw.isNotBlank() && !uiState.isLoading) {
+                                viewModel.performLogin(onLoginSuccess)
                             }
-                        )
+                        }
                     )
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -270,6 +314,7 @@ fun CqustLoginScreen(
             }
         )
     }
+    }
 }
 
 // 图形验证码输入对话框
@@ -286,14 +331,23 @@ private fun CaptchaDialog(
         challenge?.imageBytes?.let(::decodeImageBitmap)
     }
     // 弹窗内同步维护输入文本，避免异步 StateFlow 重组把光标重置到开头
-    var localInput by remember(challenge) { mutableStateOf(uiState.captchaInput) }
+    val captchaState = rememberTextFieldState(uiState.captchaInput)
+    LaunchedEffect(challenge) {
+        if (uiState.captchaInput.isEmpty()) captchaState.clearText()
+        else captchaState.setTextAndPlaceCursorAtEnd(uiState.captchaInput)
+    }
+    LaunchedEffect(captchaState) {
+        snapshotFlow { captchaState.text.toString() }.collect { text ->
+            onInputChange(text)
+        }
+    }
     LaunchedEffect(uiState.captchaInput) {
-        if (uiState.captchaInput.isEmpty() && localInput.isNotEmpty()) {
-            localInput = ""
+        if (uiState.captchaInput.isEmpty() && captchaState.text.isNotEmpty()) {
+            captchaState.clearText()
         }
     }
 
-    OverlayDialog(
+    AppDialog(
         show = challenge != null,
         title = stringResource(Res.string.login_captcha_title),
         summary = stringResource(Res.string.login_captcha_desc),
@@ -339,27 +393,21 @@ private fun CaptchaDialog(
                 )
             }
 
-            TextField(
-                value = localInput,
-                onValueChange = { newValue ->
-                    localInput = newValue
-                    onInputChange(newValue)
-                },
+            AppGlassTextField(
+                state = captchaState,
                 label = stringResource(Res.string.login_captcha_input_label),
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Text,
                     autoCorrectEnabled = false,
                     imeAction = ImeAction.Done
                 ),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        if (localInput.isNotBlank() && !uiState.isLoading) {
-                            onConfirm()
-                        }
+                onKeyboardAction = {
+                    if (captchaState.text.isNotBlank() && !uiState.isLoading) {
+                        onConfirm()
                     }
-                )
+                }
             )
 
             uiState.captchaError?.takeIf { it.isNotBlank() }?.let { errText ->
@@ -374,18 +422,26 @@ private fun CaptchaDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                TextButton(
-                    text = stringResource(Res.string.login_captcha_cancel),
+                AppDialogButton(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f)
-                )
-                TextButton(
-                    text = stringResource(Res.string.login_captcha_confirm),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.login_captcha_cancel),
+                        style = MiuixTheme.textStyles.button
+                    )
+                }
+                AppDialogButton(
                     onClick = onConfirm,
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    enabled = !uiState.isLoading && localInput.isNotBlank(),
+                    role = GlassDialogButtonRole.Primary,
+                    enabled = !uiState.isLoading && captchaState.text.isNotBlank(),
                     modifier = Modifier.weight(1f)
-                )
+                ) {
+                    Text(
+                        text = stringResource(Res.string.login_captcha_confirm),
+                        style = MiuixTheme.textStyles.button
+                    )
+                }
             }
         }
     }

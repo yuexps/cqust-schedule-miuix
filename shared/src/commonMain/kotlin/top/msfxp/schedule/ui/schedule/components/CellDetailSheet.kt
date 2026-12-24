@@ -1,7 +1,9 @@
 package top.msfxp.schedule.ui.schedule.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.util.lerp
+import kotlin.math.absoluteValue
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import top.msfxp.schedule.shared.resources.*
 import top.msfxp.schedule.data.model.CourseAdjustment
@@ -35,8 +41,11 @@ import top.msfxp.schedule.platform.PlatformExternalActions
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.msfxp.schedule.ui.theme.AppBottomSheet
+import top.msfxp.schedule.ui.theme.AppIconButton
 
 // 详情页条目（考试 > 实践 > 课程）
 internal sealed interface CellDetailPage {
@@ -159,14 +168,29 @@ fun CellDetailSheet(
         }
     }
 
-    OverlayBottomSheet(
+    AppBottomSheet(
         show = isSheetVisible,
         title = sheetTitle,
+        insideMargin = DpSize(0.dp, 0.dp),
+        startAction = {
+            AppIconButton(
+                onClick = onDismissRequest,
+                modifier = Modifier.padding(start = 16.dp)
+            ) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                    contentDescription = stringResource(Res.string.common_cancel)
+                )
+            }
+        },
         endAction = if (currentEvent != null) {
             {
-                IconButton(onClick = { showEditSheet = true }) {
+                AppIconButton(
+                    onClick = { showEditSheet = true },
+                    modifier = Modifier.padding(end = 16.dp)
+                ) {
                     Icon(
-                        imageVector = MiuixIcons.Edit,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
                         contentDescription = stringResource(Res.string.course_edit_menu_title)
                     )
                 }
@@ -183,30 +207,44 @@ fun CellDetailSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 20.dp)
                     .padding(bottom = 32.dp)
             ) {
                 HorizontalPager(
                     state = pagerState,
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    pageSpacing = 12.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) { page ->
                     val item = pages.getOrNull(page) ?: return@HorizontalPager
-                    when (item) {
-                        is CellDetailPage.Exam -> ExamDetailPage(
-                            exam = item.exam,
-                            themeColor = courseColors.getCourseColor(colorIndexResolver(item.exam)).light,
-                            currentWeekNumber = currentWeekNumber,
-                            dayNames = dayNames,
-                            onOpenMap = openMap
-                        )
-                        is CellDetailPage.Course -> CourseDetailPage(
-                            event = item.event,
-                            currentWeekNumber = currentWeekNumber,
-                            totalWeeks = totalWeeks,
-                            courseThemeColor = courseColors.getCourseColor(item.event.colorIndex).light,
-                            dayNames = dayNames,
-                            onOpenMap = openMap
-                        )
+                    val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                        .absoluteValue
+                        .coerceIn(0f, 1f)
+                    val scale = lerp(1f, 0.94f, pageOffset)
+                    val alpha = lerp(1f, 0.7f, pageOffset)
+                    Box(
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            this.alpha = alpha
+                        }
+                    ) {
+                        when (item) {
+                            is CellDetailPage.Exam -> ExamDetailPage(
+                                exam = item.exam,
+                                themeColor = courseColors.getCourseColor(colorIndexResolver(item.exam)).light,
+                                currentWeekNumber = currentWeekNumber,
+                                dayNames = dayNames,
+                                onOpenMap = openMap
+                            )
+                            is CellDetailPage.Course -> CourseDetailPage(
+                                event = item.event,
+                                currentWeekNumber = currentWeekNumber,
+                                totalWeeks = totalWeeks,
+                                courseThemeColor = courseColors.getCourseColor(item.event.colorIndex).light,
+                                dayNames = dayNames,
+                                onOpenMap = openMap
+                            )
+                        }
                     }
                 }
 

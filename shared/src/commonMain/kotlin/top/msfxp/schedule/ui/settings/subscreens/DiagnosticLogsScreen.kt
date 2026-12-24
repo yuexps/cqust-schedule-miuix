@@ -1,11 +1,14 @@
 package top.msfxp.schedule.ui.settings.subscreens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -18,13 +21,19 @@ import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.stringResource
 import top.msfxp.schedule.platform.PlatformExternalActions
 import top.msfxp.schedule.shared.resources.*
+import top.msfxp.schedule.ui.theme.AppIconButton
+import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.LogLevel
 import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Share
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Share
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 诊断日志查看二级页面
@@ -36,44 +45,50 @@ fun DiagnosticLogsScreen(
     val shareTitle = stringResource(Res.string.logs_share_title)
     val shareFailedToast = stringResource(Res.string.logs_share_failed_toast)
     val clearedToast = stringResource(Res.string.logs_cleared_toast)
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+    val listState = rememberLazyListState()
 
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
         topBar = {
-            SmallTopAppBar(
+            AppSmallTopAppBar(
                 title = stringResource(Res.string.logs_title),
+                isContentScrolled = listState.canScrollBackward,
+                backdrop = backdrop,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(
-                            imageVector = MiuixIcons.ChevronBackward,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                             contentDescription = stringResource(Res.string.common_back),
                             modifier = Modifier.size(24.dp)
                         )
                     }
                 },
                 actions = {
-                    IconButton(
-                        enabled = logs.isNotEmpty(),
+                    AppIconButton(
                         onClick = {
+                            if (logs.isEmpty()) return@AppIconButton
                             AppLogger.clear()
                             PlatformExternalActions.showToast(clearedToast)
                         }
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Delete,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
                             contentDescription = stringResource(Res.string.logs_action_clear),
                             modifier = Modifier.size(22.dp)
                         )
                     }
-                    IconButton(
-                        enabled = logs.isNotEmpty(),
+                    AppIconButton(
                         onClick = {
+                            if (logs.isEmpty()) return@AppIconButton
                             if (!AppLogger.shareLogFile(shareTitle)) {
                                 PlatformExternalActions.showToast(shareFailedToast)
                             }
                         }
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Share,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Share),
                             contentDescription = stringResource(Res.string.logs_action_share),
                             modifier = Modifier.size(24.dp)
                         )
@@ -86,6 +101,8 @@ fun DiagnosticLogsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .background(surfaceColor)
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
@@ -98,10 +115,17 @@ fun DiagnosticLogsScreen(
         } else {
             SelectionContainer {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
-                    contentPadding = PaddingValues(16.dp),
+                        .layerBackdrop(backdrop)
+                        .background(surfaceColor),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 12.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 16.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(logs) { entry ->
@@ -131,5 +155,6 @@ fun DiagnosticLogsScreen(
                 }
             }
         }
+    }
     }
 }

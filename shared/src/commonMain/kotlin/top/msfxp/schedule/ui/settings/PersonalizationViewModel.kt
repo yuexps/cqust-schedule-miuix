@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
+import top.msfxp.schedule.data.model.AppMaterialTier
 import top.msfxp.schedule.data.model.CourseColor
 import top.msfxp.schedule.data.model.DefaultCourseColors
 import top.msfxp.schedule.data.model.parseCoursePaletteJson
@@ -35,6 +36,7 @@ enum class PersonalizationMessage(val res: StringResource) {
 
 // 个性化设置界面状态
 data class PersonalizationUiState(
+    val materialTier: AppMaterialTier = AppMaterialTier.SOFT_GLASS,
     val hasCustomWallpaper: Boolean = false,
     val wallpaperMaskDim: Float = 0.15f,
     val courseCardAlpha: Float = 0.95f,
@@ -58,6 +60,7 @@ class PersonalizationViewModel(
     ) { settings, msg ->
         val fileExists = settings.hasCustomWallpaper && wallpaperStorage.hasWallpaperFile()
         PersonalizationUiState(
+            materialTier = settings.materialTier,
             hasCustomWallpaper = fileExists,
             wallpaperMaskDim = settings.wallpaperMaskDim,
             courseCardAlpha = settings.courseCardAlpha,
@@ -71,6 +74,7 @@ class PersonalizationViewModel(
             val initialSettings = settingsRepository.currentSettings
             val hasLoadedWallpaper = initialSettings.hasCustomWallpaper && settingsRepository.wallpaperBitmapFlow.value != null
             PersonalizationUiState(
+                materialTier = initialSettings.materialTier,
                 hasCustomWallpaper = hasLoadedWallpaper,
                 wallpaperMaskDim = initialSettings.wallpaperMaskDim,
                 courseCardAlpha = initialSettings.courseCardAlpha,
@@ -78,6 +82,13 @@ class PersonalizationViewModel(
             )
         }
     )
+
+    // 切换全局界面材质档位
+    fun updateMaterialTier(tier: AppMaterialTier) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.updateMaterialTier(tier)
+        }
+    }
 
     // 保存裁剪后的壁纸字节
     fun saveCroppedWallpaper(bytes: ByteArray?) {

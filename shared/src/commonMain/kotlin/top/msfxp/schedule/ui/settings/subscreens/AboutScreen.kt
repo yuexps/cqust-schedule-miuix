@@ -29,12 +29,23 @@ import top.msfxp.schedule.ui.settings.AboutViewModel
 import top.msfxp.schedule.ui.settings.UpdateCheckState
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.Share
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Share
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.CompositionLocalProvider
+import top.msfxp.schedule.ui.theme.AppIconButton
+import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.msfxp.schedule.ui.theme.AppDialog
+import top.msfxp.schedule.ui.theme.AppDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 
 private const val QQ_GROUP_KEY = "rIdKEU42PuQ9p4al09NyyXjRWlm62N_f"
 private const val QQ_GROUP_NUMBER = "767082393"
@@ -79,24 +90,31 @@ fun AboutScreen(
         }
     }
 
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+    val listState = rememberLazyListState()
+
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
         topBar = {
             val shareTitle = stringResource(Res.string.about_share_title)
             val shareText = stringResource(Res.string.about_share_text)
-            SmallTopAppBar(
+            AppSmallTopAppBar(
                 title = stringResource(Res.string.about_title),
+                isContentScrolled = listState.canScrollBackward,
+                backdrop = backdrop,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(
-                            imageVector = MiuixIcons.ChevronBackward,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                             contentDescription = stringResource(Res.string.common_back),
                             modifier = Modifier.size(24.dp)
                         )
                     }
                 },
                 actions = {
-                    IconButton(
+                    AppIconButton(
                         onClick = {
                             PlatformExternalActions.shareText(
                                 text = shareText,
@@ -105,7 +123,7 @@ fun AboutScreen(
                         }
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Share,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Share),
                             contentDescription = stringResource(Res.string.about_share_action),
                             modifier = Modifier.size(24.dp)
                         )
@@ -115,11 +133,18 @@ fun AboutScreen(
         }
     ) { innerPadding ->
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 36.dp),
+            state = listState,
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = innerPadding.calculateTopPadding() + 12.dp,
+                end = 16.dp,
+                bottom = innerPadding.calculateBottomPadding() + 36.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .layerBackdrop(backdrop)
+                .background(surfaceColor)
         ) {
             // 头部应用信息
             item {
@@ -307,12 +332,12 @@ fun AboutScreen(
 
         // 检查到新版本弹窗
         val release = uiState.latestRelease
-        if (uiState.showUpdateDialog && release != null) {
-            WindowDialog(
-                show = true,
-                title = stringResource(Res.string.about_update_has_new, release.tagName),
-                onDismissRequest = { viewModel.dismissUpdateDialog() }
-            ) {
+        AppDialog(
+            show = uiState.showUpdateDialog && release != null,
+            title = release?.let { stringResource(Res.string.about_update_has_new, it.tagName) },
+            onDismissRequest = { viewModel.dismissUpdateDialog() }
+        ) {
+            if (release != null) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -341,14 +366,18 @@ fun AboutScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        TextButton(
-                            text = stringResource(Res.string.about_update_dialog_btn_later),
+                        AppDialogButton(
                             onClick = { viewModel.dismissUpdateDialog() },
                             modifier = Modifier.weight(1f)
-                        )
-                        Button(
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.about_update_dialog_btn_later),
+                                style = MiuixTheme.textStyles.button
+                            )
+                        }
+                        AppDialogButton(
                             onClick = {
                                 viewModel.executeDownload { message ->
                                     scope.launch {
@@ -356,13 +385,18 @@ fun AboutScreen(
                                     }
                                 }
                             },
+                            role = GlassDialogButtonRole.Primary,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text(stringResource(Res.string.about_update_dialog_btn_download))
+                            Text(
+                                text = stringResource(Res.string.about_update_dialog_btn_download),
+                                style = MiuixTheme.textStyles.button
+                            )
                         }
                     }
                 }
             }
         }
+    }
     }
 }

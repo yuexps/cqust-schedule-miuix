@@ -11,7 +11,11 @@ plugins {
 kotlin {
     android {
         namespace = "top.msfxp.schedule.shared"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
         minSdk = libs.versions.android.minSdk.get().toInt()
         // 开启 Android 资源打包，保证 Compose Multiplatform 资源随 AAR 进入 APK
         androidResources {
@@ -40,7 +44,9 @@ kotlin {
             // Miuix KMP 组件
             implementation(libs.miuix.ui.kmp)
             implementation(libs.miuix.preference.kmp)
-            implementation(libs.miuix.icons.kmp)
+            implementation(libs.miuix.icons.symbol.kmp)
+            implementation(libs.miuix.material.kmp)
+            implementation(libs.miuix.glass.kmp)
             implementation(libs.miuix.nav.kmp)
 
             // Lifecycle & ViewModel

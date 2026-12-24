@@ -51,8 +51,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.basic.Close
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -295,7 +296,7 @@ fun WallpaperCropDialog(
                 ) {
                     IconButton(onClick = onDismissRequest) {
                         Icon(
-                            imageVector = MiuixIcons.Basic.Close,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                             contentDescription = stringResource(Res.string.common_cancel),
                             tint = Color.White
                         )
@@ -309,7 +310,7 @@ fun WallpaperCropDialog(
 
                     IconButton(onClick = { triggerConfirm?.invoke() }) {
                         Icon(
-                            imageVector = MiuixIcons.Basic.Check,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                             contentDescription = stringResource(Res.string.common_confirm),
                             tint = MiuixTheme.colorScheme.primary
                         )

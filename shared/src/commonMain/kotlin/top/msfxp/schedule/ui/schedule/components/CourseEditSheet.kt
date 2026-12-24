@@ -9,7 +9,8 @@ import top.msfxp.schedule.shared.resources.*
 import top.msfxp.schedule.data.model.*
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.window.WindowBottomSheet
+import top.msfxp.schedule.ui.theme.AppBottomSheet
+import top.msfxp.schedule.ui.theme.AppGlassCard
 
 // 调课编辑流程子页面枚举
 enum class CourseEditPage {
@@ -108,7 +109,7 @@ private fun CourseEditMenuSheet(
     onNavigateToRecords: () -> Unit,
     onDismissRequest: () -> Unit
 ) {
-    WindowBottomSheet(
+    AppBottomSheet(
         show = true,
         title = stringResource(Res.string.course_edit_menu_title),
         onDismissRequest = onDismissRequest
@@ -119,7 +120,7 @@ private fun CourseEditMenuSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
         ) {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            AppGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     ArrowPreference(
                         title = stringResource(Res.string.course_edit_menu_color),

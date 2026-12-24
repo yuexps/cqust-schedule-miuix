@@ -21,10 +21,12 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowBottomSheet
+import top.msfxp.schedule.ui.theme.AppBottomSheet
+import top.msfxp.schedule.ui.theme.AppIconButton
 
 // 课程调色板选择底部抽屉
 @Composable
@@ -37,13 +39,16 @@ fun CoursePaletteSubSheet(
 ) {
     var selectedIdx by remember(event.colorIndex) { mutableIntStateOf(event.colorIndex) }
 
-    WindowBottomSheet(
+    AppBottomSheet(
         show = true,
         title = stringResource(Res.string.course_pick_color_title),
         startAction = {
-            IconButton(onClick = onBack) {
+            AppIconButton(
+                onClick = onBack,
+                modifier = Modifier.padding(start = 16.dp)
+            ) {
                 Icon(
-                    imageVector = MiuixIcons.ChevronBackward,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                     contentDescription = stringResource(Res.string.common_back),
                     modifier = Modifier.size(24.dp)
                 )
@@ -98,7 +103,7 @@ fun CoursePaletteSubSheet(
                             ) {
                                 if (isSelected) {
                                     Icon(
-                                        imageVector = MiuixIcons.Basic.Check,
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                                         contentDescription = null,
                                         tint = Color.White,
                                         modifier = Modifier.size(20.dp)

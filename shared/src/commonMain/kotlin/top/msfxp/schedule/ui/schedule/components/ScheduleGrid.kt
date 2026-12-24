@@ -2,12 +2,14 @@ package top.msfxp.schedule.ui.schedule.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -36,6 +38,10 @@ import top.msfxp.schedule.data.model.DefaultTimeSlots
 import top.msfxp.schedule.data.model.ScheduleGridCell
 import top.msfxp.schedule.data.model.TimeSlot
 import top.msfxp.schedule.data.model.getCourseColor
+import top.msfxp.schedule.data.model.AppMaterialTier
+import top.msfxp.schedule.ui.theme.currentMaterialTier
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -65,6 +71,8 @@ fun ScheduleGrid(
     onUnarrangedCourseClick: (CourseEventWithMeta) -> Unit,
     courseColors: List<CourseColor> = DefaultCourseColors,
     cardAlpha: Float = 1f,
+    hasCustomWallpaper: Boolean = false,
+    wallpaperBackdrop: Backdrop? = null,
     modifier: Modifier = Modifier
 ) {
     val totalDays = 7
@@ -113,7 +121,9 @@ fun ScheduleGrid(
             pageMondayDate = pageMondayDate,
             today = today,
             dayShortHeaders = dayShortHeaders,
-            totalDays = totalDays
+            totalDays = totalDays,
+            hasCustomWallpaper = hasCustomWallpaper,
+            wallpaperBackdrop = wallpaperBackdrop
         )
 
         // 课表矩阵滚动主体
@@ -128,7 +138,9 @@ fun ScheduleGrid(
                     ScheduleTimeColumn(
                         effectiveSlots = effectiveSlots,
                         currentSectionNumber = currentSectionNumber,
-                        isCurrentWeek = isCurrentWeek
+                        isCurrentWeek = isCurrentWeek,
+                        hasCustomWallpaper = hasCustomWallpaper,
+                        wallpaperBackdrop = wallpaperBackdrop
                     )
 
                     // 右侧课程网格区域
@@ -176,6 +188,8 @@ fun ScheduleGrid(
                                             cell = cell,
                                             courseColors = courseColors,
                                             cardAlpha = cardAlpha,
+                                            hasCustomWallpaper = hasCustomWallpaper,
+                                            wallpaperBackdrop = wallpaperBackdrop,
                                             onClick = { onCellClick(cell) }
                                         )
                                     }
@@ -205,8 +219,13 @@ private fun ScheduleGridHeader(
     pageMondayDate: LocalDate,
     today: LocalDate,
     dayShortHeaders: List<String>,
-    totalDays: Int
+    totalDays: Int,
+    hasCustomWallpaper: Boolean,
+    wallpaperBackdrop: Backdrop?
 ) {
+    val materialTier = currentMaterialTier()
+    val highlightShape = remember { RoundedCornerShape(10.dp) }
+    val blurRadiusPx = with(LocalDensity.current) { 10.dp.toPx() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -236,11 +255,31 @@ private fun ScheduleGridHeader(
             val date = pageMondayDate.plusDays(i)
             val isToday = date == today
 
+            val todayBgModifier = if (isToday) {
+                if (hasCustomWallpaper && wallpaperBackdrop != null && materialTier != AppMaterialTier.SOLID) {
+                    Modifier
+                        .textureBlur(
+                            backdrop = wallpaperBackdrop,
+                            shape = highlightShape,
+                            blurRadius = blurRadiusPx
+                        )
+                        .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.42f))
+                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                } else if (hasCustomWallpaper) {
+                    Modifier
+                        .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.50f))
+                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                } else {
+                    Modifier.background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                }
+            } else {
+                Modifier
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (isToday) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                    .squircleClip(10.dp)
+                    .then(todayBgModifier)
                     .padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -272,8 +311,13 @@ private fun ScheduleGridHeader(
 private fun ScheduleTimeColumn(
     effectiveSlots: List<TimeSlot>,
     currentSectionNumber: Int,
-    isCurrentWeek: Boolean
+    isCurrentWeek: Boolean,
+    hasCustomWallpaper: Boolean,
+    wallpaperBackdrop: Backdrop?
 ) {
+    val materialTier = currentMaterialTier()
+    val highlightShape = remember { RoundedCornerShape(CardCornerRadius) }
+    val blurRadiusPx = with(LocalDensity.current) { 10.dp.toPx() }
     Column(
         modifier = Modifier.width(TimeColumnWidth),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -288,6 +332,26 @@ private fun ScheduleTimeColumn(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
+                val currentSectionBgModifier = if (isCurrentSection) {
+                    if (hasCustomWallpaper && wallpaperBackdrop != null && materialTier != AppMaterialTier.SOLID) {
+                        Modifier
+                            .textureBlur(
+                                backdrop = wallpaperBackdrop,
+                                shape = highlightShape,
+                                blurRadius = blurRadiusPx
+                            )
+                            .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.42f))
+                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                    } else if (hasCustomWallpaper) {
+                        Modifier
+                            .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.50f))
+                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                    } else {
+                        Modifier.background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                    }
+                } else {
+                    Modifier
+                }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
@@ -295,8 +359,8 @@ private fun ScheduleTimeColumn(
                         .fillMaxWidth()
                         .fillMaxHeight()
                         .padding(horizontal = 2.dp, vertical = 2.dp)
-                        .clip(RoundedCornerShape(CardCornerRadius))
-                        .background(if (isCurrentSection) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                        .squircleClip(CardCornerRadius)
+                        .then(currentSectionBgModifier)
                 ) {
                     Text(
                         text = section.toString(),
@@ -331,6 +395,8 @@ private fun ScheduleCellCard(
     cell: ScheduleGridCell,
     courseColors: List<CourseColor>,
     cardAlpha: Float,
+    hasCustomWallpaper: Boolean,
+    wallpaperBackdrop: Backdrop?,
     onClick: () -> Unit
 ) {
     val cardVerticalMargin = 2.dp
@@ -355,7 +421,17 @@ private fun ScheduleCellCard(
         course?.teacher.orEmpty()
     }
     val colorIndex = exam?.let { cell.examColorIndex } ?: course?.colorIndex ?: 0
-    val cardColor = courseColors.getCourseColor(colorIndex).light.copy(alpha = cardAlpha)
+    val materialTier = currentMaterialTier()
+    val useWallpaperGlass = hasCustomWallpaper && wallpaperBackdrop != null && materialTier != AppMaterialTier.SOLID
+    val isSoftGlass = materialTier == AppMaterialTier.SOFT_GLASS
+    val effectiveAlpha = when {
+        useWallpaperGlass && isSoftGlass -> (cardAlpha * 0.65f).coerceIn(0.40f, 0.85f)
+        useWallpaperGlass -> (cardAlpha * 0.80f).coerceIn(0.50f, 0.90f)
+        else -> cardAlpha
+    }
+    val cardColor = courseColors.getCourseColor(colorIndex).light.copy(alpha = effectiveAlpha)
+    val cardShape = remember { RoundedCornerShape(CardCornerRadius) }
+    val blurRadiusPx = with(LocalDensity.current) { (if (isSoftGlass) 10.dp else 20.dp).toPx() }
     val titleMaxLines = when {
         tagText.isNotBlank() -> 2
         cell.endSection - cell.startSection >= 1 -> 3
@@ -367,8 +443,29 @@ private fun ScheduleCellCard(
             .offset(y = topOffset)
             .fillMaxWidth()
             .height(blockHeight)
-            .clip(RoundedCornerShape(CardCornerRadius))
-            .background(cardColor)
+            .then(
+                if (useWallpaperGlass) {
+                    Modifier
+                        .textureBlur(
+                            backdrop = wallpaperBackdrop,
+                            shape = cardShape,
+                            blurRadius = blurRadiusPx
+                        )
+                        .background(cardColor, cardShape)
+                        .then(
+                            if (isSoftGlass) {
+                                Modifier.border(0.6.dp, Color.White.copy(alpha = 0.28f), cardShape)
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .squircleClip(CardCornerRadius)
+                } else {
+                    Modifier
+                        .squircleClip(CardCornerRadius)
+                        .background(cardColor)
+                }
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 6.dp)
     ) {

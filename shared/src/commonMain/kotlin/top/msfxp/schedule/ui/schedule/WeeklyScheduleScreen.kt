@@ -25,7 +25,16 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import top.yukonga.miuix.kmp.window.WindowDialog
+import top.msfxp.schedule.data.model.AppMaterialTier
+import top.msfxp.schedule.ui.theme.AppDialog
+import top.msfxp.schedule.ui.theme.AppDialogButton
+import top.msfxp.schedule.ui.theme.AppIconButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.currentMaterialTier
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import top.msfxp.schedule.shared.resources.*
@@ -36,8 +45,9 @@ import top.msfxp.schedule.ui.schedule.components.ScheduleGrid
 import top.msfxp.schedule.ui.schedule.components.WeekSelectorSheet
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Download
-import top.yukonga.miuix.kmp.icon.extended.Settings
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.number
@@ -109,7 +119,13 @@ fun WeeklyScheduleScreen(
         // 当前浏览周次
         val currentBrowsingWeek = pagerState.currentPage + 1
         val isCurrentWeekBrowsing = currentBrowsingWeek == uiState.currentWeekNumber
+        val surfaceColor = MiuixTheme.colorScheme.surface
+        val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+        val wallpaperBackdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+        val materialTier = currentMaterialTier()
+        val enableCardWallpaperBlur = uiState.hasCustomWallpaper && materialTier != AppMaterialTier.SOLID
 
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
         modifier = Modifier.fillMaxSize()
@@ -117,30 +133,92 @@ fun WeeklyScheduleScreen(
         Box(
             modifier = Modifier.fillMaxSize()
         ) {
-            // 背景壁纸与暗度遮罩
-            ScheduleWallpaperBackground(
-                wallpaperBitmapFlow = viewModel.wallpaperBitmapFlow,
-                hasCustomWallpaper = uiState.hasCustomWallpaper,
-                wallpaperMaskDim = uiState.wallpaperMaskDim
-            )
-
-            Column(
+            // 仅录制壁纸与课表主体，玻璃顶栏按钮与浮层置于录制层外部以实现真实采样
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .layerBackdrop(backdrop)
             ) {
-            // 顶部控制栏
+                // 单独录制壁纸层供课程卡片轻磨砂采样，避免自采样冲突
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (enableCardWallpaperBlur) Modifier.layerBackdrop(wallpaperBackdrop) else Modifier)
+                ) {
+                    ScheduleWallpaperBackground(
+                        wallpaperBitmapFlow = viewModel.wallpaperBitmapFlow,
+                        hasCustomWallpaper = uiState.hasCustomWallpaper,
+                        wallpaperMaskDim = uiState.wallpaperMaskDim
+                    )
+                }
+
+                // 课表分页主体
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(top = 76.dp)
+                ) {
+                    HorizontalPager(
+                        state = pagerState,
+                        key = { pageIndex -> pageIndex },
+                        modifier = Modifier.fillMaxSize()
+                    ) { pageIndex ->
+                        val pageWeek = pageIndex + 1
+                        val pageStartDate = uiState.semesterStartDate
+                        val pageMonday = if (pageStartDate != null) {
+                            pageStartDate.plusWeeks(pageIndex)
+                        } else {
+                            thisMonday
+                        }
+                        val isCurrent = pageWeek == uiState.currentWeekNumber
+
+                        val pageCells = uiState.weekCellsMap[pageWeek] ?: emptyList()
+                        val pageUnarranged = uiState.weekUnarrangedMap[pageWeek] ?: emptyList()
+
+                        ScheduleGrid(
+                            pageMondayDate = pageMonday,
+                            weekNumber = pageWeek,
+                            timeSlots = uiState.timeSlots,
+                            cells = pageCells,
+                            unarrangedCourses = pageUnarranged,
+                            isCurrentWeek = isCurrent,
+                            courseColors = uiState.courseColors,
+                            cardAlpha = uiState.courseCardAlpha,
+                            hasCustomWallpaper = uiState.hasCustomWallpaper,
+                            wallpaperBackdrop = if (enableCardWallpaperBlur) wallpaperBackdrop else null,
+                            onCellClick = { cell ->
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                selectedCell = cell
+                            },
+                            onUnarrangedCourseClick = { ev ->
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                selectedCell = ScheduleGridCell(
+                                    day = 0,
+                                    startSection = 0,
+                                    endSection = 0,
+                                    courses = listOf(ev)
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            // 顶部控制栏（位于录制层外部，玻璃按钮实时采样壁纸）
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(top = innerPadding.calculateTopPadding())
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .align(Alignment.TopCenter),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 // 周次与日期选择
                 Column(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .squircleClip(10.dp)
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             showWeekSelector = true
@@ -189,12 +267,13 @@ fun WeeklyScheduleScreen(
                 // 操作按钮区
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // 同步导入按钮
-                    IconButton(
-                        enabled = !uiState.isSyncing,
+                    AppIconButton(
+                        backdrop = backdrop,
                         onClick = {
+                            if (uiState.isSyncing) return@AppIconButton
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             viewModel.onImportOrSyncClicked(onNeedLogin = onNavigateToLogin)
                         }
@@ -206,7 +285,7 @@ fun WeeklyScheduleScreen(
                             )
                         } else {
                             Icon(
-                                imageVector = MiuixIcons.Download,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Download),
                                 contentDescription = stringResource(
                                     if (uiState.isLoggedIn) Res.string.schedule_action_sync else Res.string.schedule_action_import
                                 ),
@@ -216,70 +295,21 @@ fun WeeklyScheduleScreen(
                     }
 
                     // 设置按钮
-                    IconButton(
+                    AppIconButton(
+                        backdrop = backdrop,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onNavigateToSettings()
                         }
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Settings,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
                             contentDescription = stringResource(Res.string.schedule_action_settings),
                             modifier = Modifier.size(24.dp)
                         )
                     }
                 }
             }
-
-            // 课表分页主体
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                HorizontalPager(
-                    state = pagerState,
-                    key = { pageIndex -> pageIndex },
-                    modifier = Modifier.fillMaxSize()
-                ) { pageIndex ->
-                    val pageWeek = pageIndex + 1
-                    val pageStartDate = uiState.semesterStartDate
-                    val pageMonday = if (pageStartDate != null) {
-                        pageStartDate.plusWeeks(pageIndex)
-                    } else {
-                        thisMonday
-                    }
-                    val isCurrent = pageWeek == uiState.currentWeekNumber
-
-                    val pageCells = uiState.weekCellsMap[pageWeek] ?: emptyList()
-                    val pageUnarranged = uiState.weekUnarrangedMap[pageWeek] ?: emptyList()
-
-                    ScheduleGrid(
-                        pageMondayDate = pageMonday,
-                        weekNumber = pageWeek,
-                        timeSlots = uiState.timeSlots,
-                        cells = pageCells,
-                        unarrangedCourses = pageUnarranged,
-                        isCurrentWeek = isCurrent,
-                        courseColors = uiState.courseColors,
-                        cardAlpha = uiState.courseCardAlpha,
-                        onCellClick = { cell ->
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            selectedCell = cell
-                        },
-                        onUnarrangedCourseClick = { ev ->
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            selectedCell = ScheduleGridCell(
-                                day = 0,
-                                startSection = 0,
-                                endSection = 0,
-                                courses = listOf(ev)
-                            )
-                        }
-                    )
-                }
-            }
-        }
         }
 
         // 周次选择抽屉（置于 Scaffold 内供 OverlayBottomSheet 宿主渲染）
@@ -358,67 +388,77 @@ fun WeeklyScheduleScreen(
             },
             onDismissRequest = { selectedCell = null }
         )
-    }
-    }
 
-    // 发现新版本主动弹窗 (24小时静默检查发现新版本时触发)
-    val release = updateRelease
-    if (showUpdateDialog && release != null) {
-        WindowDialog(
-            show = true,
-            title = stringResource(Res.string.about_update_has_new, release.tagName),
+        // 发现新版本主动弹窗（保留组件挂载以支持离场动效与玻璃表面）
+        val release = updateRelease
+        AppDialog(
+            show = showUpdateDialog && release != null,
+            title = release?.let { stringResource(Res.string.about_update_has_new, it.tagName) },
+            backdrop = backdrop,
             onDismissRequest = { viewModel.dismissUpdateDialog() }
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-            ) {
-                if (!release.body.isNullOrBlank()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 240.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                            .padding(12.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        Text(
-                            text = release.body.orEmpty().trim(),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurface,
-                            lineHeight = 20.sp
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+            if (release != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
                 ) {
-                    TextButton(
-                        text = stringResource(Res.string.about_update_dialog_btn_later),
-                        onClick = { viewModel.dismissUpdateDialog() },
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        onClick = {
-                            viewModel.executeDownload { message ->
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(message)
-                                }
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
+                    if (!release.body.isNullOrBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 240.dp)
+                                .squircleClip(12.dp)
+                                .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                .padding(12.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            Text(
+                                text = release.body.orEmpty().trim(),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurface,
+                                lineHeight = 20.sp
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(stringResource(Res.string.about_update_dialog_btn_download))
+                        AppDialogButton(
+                            onClick = { viewModel.dismissUpdateDialog() },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.about_update_dialog_btn_later),
+                                style = MiuixTheme.textStyles.button
+                            )
+                        }
+                        AppDialogButton(
+                            onClick = {
+                                viewModel.executeDownload { message ->
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(message)
+                                    }
+                                }
+                            },
+                            role = GlassDialogButtonRole.Primary,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.about_update_dialog_btn_download),
+                                style = MiuixTheme.textStyles.button
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+    }
     }
 }
 

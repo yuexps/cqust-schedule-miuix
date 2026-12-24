@@ -28,6 +28,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.CompositionLocalProvider
+import top.msfxp.schedule.ui.theme.AppIconButton
+import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.msfxp.schedule.shared.resources.*
 import top.msfxp.schedule.data.model.CourseGradeRecord
 import top.msfxp.schedule.data.model.EXAM_MODE_WRITTEN
@@ -39,8 +48,9 @@ import top.msfxp.schedule.data.model.formatWeeksSummary
 import top.msfxp.schedule.data.model.getCourseColor
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Search
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
@@ -88,24 +98,31 @@ fun CourseOverviewScreen(
         stringResource(Res.string.day_sunday)
     )
 
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+    val listState = rememberLazyListState()
+
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
         topBar = {
             if (!isSearching) {
-                SmallTopAppBar(
+                AppSmallTopAppBar(
                     title = stringResource(Res.string.course_overview_title),
+                    isContentScrolled = listState.canScrollBackward,
+                    backdrop = backdrop,
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
+                        AppIconButton(onClick = onBack) {
                             Icon(
-                                imageVector = MiuixIcons.ChevronBackward,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                                 contentDescription = stringResource(Res.string.common_back),
                                 modifier = Modifier.size(24.dp)
                             )
                         }
                     },
                     actions = {
-                        IconButton(onClick = { isSearching = true }) {
+                        AppIconButton(onClick = { isSearching = true }) {
                             Icon(
-                                imageVector = MiuixIcons.Basic.Search,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
                                 contentDescription = stringResource(Res.string.course_search_action),
                                 modifier = Modifier.size(24.dp)
                             )
@@ -117,11 +134,18 @@ fun CourseOverviewScreen(
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
-                contentPadding = PaddingValues(16.dp),
+                state = listState,
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = innerPadding.calculateTopPadding() + 12.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 16.dp
+                ),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .layerBackdrop(backdrop)
+                    .background(surfaceColor)
             ) {
                 // 顶部精简三栏指标卡（有成绩时聚焦成绩与 GPA，无成绩时展示课表统计）
                 if (uiState.courses.isNotEmpty() || uiState.gradeSummary != null) {
@@ -201,6 +225,7 @@ fun CourseOverviewScreen(
                 )
             }
         }
+    }
     }
 }
 

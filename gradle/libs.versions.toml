@@ -1,15 +1,15 @@
 [versions]
 # Android SDK & Tools
-agp = "9.3.1"
+agp = "9.5.3"
 android-compileSdk = "37"
-android-minSdk = "31"
+android-minSdk = "33"
 android-targetSdk = "37"
-kotlin = "2.4.10"
+kotlin = "2.5.0"
 ksp = "2.3.10"
 
 # Miuix (HyperOS Compose UI)
-miuix = "0.9.4"
-composeMultiplatform = "1.12.2"
+miuix = "0.9.5-rc06"
+composeMultiplatform = "1.13.0"
 jetbrainsLifecycle = "2.11.0"
 
 # Jetpack & Compose
@@ -26,7 +26,7 @@ workRuntime = "2.11.2"
 
 # Ktor & Serialization
 ktor = "3.5.2"
-kotlinxSerialization = "1.11.0"
+kotlinxSerialization = "1.13.0"
 kotlinxCoroutines = "1.11.0"
 kotlinxDatetime = "0.7.1"
 
@@ -61,11 +61,15 @@ compose-components-resources-kmp = { module = "org.jetbrains.compose.components:
 # Miuix (KMP + Android Components)
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui-android", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference-android", version.ref = "miuix" }
-miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons-android", version.ref = "miuix" }
+miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol-android", version.ref = "miuix" }
+miuix-material = { module = "top.yukonga.miuix.kmp:miuix-material-android", version.ref = "miuix" }
+miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass-android", version.ref = "miuix" }
 miuix-nav = { module = "top.yukonga.miuix.kmp:miuix-nav-android", version.ref = "miuix" }
 miuix-ui-kmp = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
 miuix-preference-kmp = { module = "top.yukonga.miuix.kmp:miuix-preference", version.ref = "miuix" }
-miuix-icons-kmp = { module = "top.yukonga.miuix.kmp:miuix-icons", version.ref = "miuix" }
+miuix-icons-symbol-kmp = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol", version.ref = "miuix" }
+miuix-material-kmp = { module = "top.yukonga.miuix.kmp:miuix-material", version.ref = "miuix" }
+miuix-glass-kmp = { module = "top.yukonga.miuix.kmp:miuix-glass", version.ref = "miuix" }
 miuix-nav-kmp = { module = "top.yukonga.miuix.kmp:miuix-nav", version.ref = "miuix" }
 
 # JetBrains KMP Lifecycle

@@ -2,9 +2,15 @@ package top.msfxp.schedule
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import org.koin.compose.koinInject
+import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.navigation.Route
+import top.msfxp.schedule.ui.theme.LocalMaterialTier
 import top.msfxp.schedule.platform.PlatformSubScreens
 import top.msfxp.schedule.ui.courses.CourseOverviewScreen
 import top.msfxp.schedule.ui.login.CqustLoginScreen
@@ -24,6 +30,8 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 @Composable
 fun App(platformSubScreens: PlatformSubScreens) {
     val themeController = remember { ThemeController(ColorSchemeMode.System) }
+    val settingsRepository = koinInject<SettingsRepository>()
+    val appSettings by settingsRepository.appSettingsFlow.collectAsState()
     val backStack = rememberNavBackStack<Route>(Route.Schedule)
     // 目标页已在栈顶时忽略，防止同路由重复入栈崩溃
     val navigate: (Route) -> Unit = remember {
@@ -31,6 +39,7 @@ fun App(platformSubScreens: PlatformSubScreens) {
     }
 
     MiuixTheme(controller = themeController) {
+        CompositionLocalProvider(LocalMaterialTier provides appSettings.materialTier) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MiuixTheme.colorScheme.background
@@ -170,6 +179,7 @@ fun App(platformSubScreens: PlatformSubScreens) {
                     )
                 }
             }
+        }
         }
     }
 }

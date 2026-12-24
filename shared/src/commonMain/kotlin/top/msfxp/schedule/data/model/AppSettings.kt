@@ -6,6 +6,19 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 
+// 应用界面材质档位
+enum class AppMaterialTier(val value: String) {
+    SOFT_GLASS("soft_glass"),
+    FROSTED("frosted"),
+    SOLID("solid");
+
+    companion object {
+        fun fromString(value: String?): AppMaterialTier {
+            return entries.find { it.value == value } ?: SOFT_GLASS
+        }
+    }
+}
+
 // 课中自动化控制模式
 enum class AutoControlMode(val value: String) {
     DND("DND"),
@@ -39,6 +52,7 @@ data class AppSettings(
     val calendarRemindBeforeMinutes: Int = 15,
 
     // 个性化设置
+    val materialTier: AppMaterialTier = AppMaterialTier.SOFT_GLASS,
     val hasCustomWallpaper: Boolean = false,
     val wallpaperMaskDim: Float = 0.15f,
     val courseCardAlpha: Float = 0.95f,
@@ -71,6 +85,7 @@ data class AppSettings(
         val KEY_AUTO_SYNC_TO_CALENDAR = booleanPreferencesKey("auto_sync_to_calendar")
         val KEY_CALENDAR_REMIND_BEFORE_MINUTES = intPreferencesKey("calendar_remind_before_minutes")
 
+        val KEY_MATERIAL_TIER = stringPreferencesKey("material_tier")
         val KEY_HAS_CUSTOM_WALLPAPER = booleanPreferencesKey("has_custom_wallpaper")
         val KEY_WALLPAPER_MASK_DIM = androidx.datastore.preferences.core.floatPreferencesKey("wallpaper_mask_dim")
         val KEY_COURSE_CARD_ALPHA = androidx.datastore.preferences.core.floatPreferencesKey("course_card_alpha")
@@ -100,6 +115,7 @@ data class AppSettings(
                 autoControlMode = AutoControlMode.fromString(prefs[KEY_AUTO_CONTROL_MODE]),
                 autoSyncToCalendar = prefs[KEY_AUTO_SYNC_TO_CALENDAR] ?: false,
                 calendarRemindBeforeMinutes = prefs[KEY_CALENDAR_REMIND_BEFORE_MINUTES] ?: 15,
+                materialTier = AppMaterialTier.fromString(prefs[KEY_MATERIAL_TIER]),
                 hasCustomWallpaper = prefs[KEY_HAS_CUSTOM_WALLPAPER] ?: false,
                 wallpaperMaskDim = prefs[KEY_WALLPAPER_MASK_DIM] ?: 0.15f,
                 courseCardAlpha = prefs[KEY_COURSE_CARD_ALPHA] ?: 0.95f,

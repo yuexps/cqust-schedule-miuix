@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +37,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import top.msfxp.schedule.data.model.AppMaterialTier
 import top.msfxp.schedule.data.model.DefaultCourseColors
 import top.msfxp.schedule.platform.PlatformCropSource
 import top.msfxp.schedule.platform.rememberPlatformWallpaperPicker
@@ -44,6 +46,14 @@ import top.msfxp.schedule.shared.resources.Res
 import top.msfxp.schedule.shared.resources.common_back
 import top.msfxp.schedule.shared.resources.crop_wallpaper_loading
 import top.msfxp.schedule.shared.resources.personalization_card_alpha_title
+import top.msfxp.schedule.shared.resources.personalization_material_frosted
+import top.msfxp.schedule.shared.resources.personalization_material_frosted_summary
+import top.msfxp.schedule.shared.resources.personalization_material_soft_glass
+import top.msfxp.schedule.shared.resources.personalization_material_soft_glass_summary
+import top.msfxp.schedule.shared.resources.personalization_material_solid
+import top.msfxp.schedule.shared.resources.personalization_material_solid_summary
+import top.msfxp.schedule.shared.resources.personalization_material_tier_title
+import top.msfxp.schedule.shared.resources.personalization_section_material
 import top.msfxp.schedule.shared.resources.personalization_section_palette
 import top.msfxp.schedule.shared.resources.personalization_section_wallpaper
 import top.msfxp.schedule.shared.resources.personalization_title
@@ -54,6 +64,14 @@ import top.msfxp.schedule.shared.resources.personalization_wallpaper_default_sta
 import top.msfxp.schedule.shared.resources.personalization_wallpaper_mask_dim_title
 import top.msfxp.schedule.shared.resources.personalization_wallpaper_select
 import top.msfxp.schedule.ui.settings.PersonalizationViewModel
+import top.msfxp.schedule.ui.theme.AppIconButton
+import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.LocalBackdrop
+import androidx.compose.runtime.CompositionLocalProvider
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -67,9 +85,10 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.Image
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Image
+import top.msfxp.schedule.ui.theme.AppDialog
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
@@ -114,15 +133,22 @@ fun PersonalizationScreen(
         }
     }
 
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+    val listState = rememberLazyListState()
+
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
         topBar = {
-            SmallTopAppBar(
+            AppSmallTopAppBar(
                 title = stringResource(Res.string.personalization_title),
+                isContentScrolled = listState.canScrollBackward,
+                backdrop = backdrop,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(
-                            imageVector = MiuixIcons.ChevronBackward,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                             contentDescription = stringResource(Res.string.common_back),
                             modifier = Modifier.size(24.dp)
                         )
@@ -132,19 +158,54 @@ fun PersonalizationScreen(
         }
     ) { innerPadding ->
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            state = listState,
+            contentPadding = PaddingValues(
+                start = 12.dp,
+                end = 12.dp,
+                top = innerPadding.calculateTopPadding() + 12.dp,
+                bottom = innerPadding.calculateBottomPadding() + 16.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .layerBackdrop(backdrop)
+                .background(surfaceColor)
         ) {
+            // 分组零：外观与材质
+            item {
+                SmallTitle(text = stringResource(Res.string.personalization_section_material))
+                Card(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val tierItems = listOf(
+                        stringResource(Res.string.personalization_material_soft_glass),
+                        stringResource(Res.string.personalization_material_frosted),
+                        stringResource(Res.string.personalization_material_solid)
+                    )
+                    val tierSummary = when (uiState.materialTier) {
+                        AppMaterialTier.SOFT_GLASS -> stringResource(Res.string.personalization_material_soft_glass_summary)
+                        AppMaterialTier.FROSTED -> stringResource(Res.string.personalization_material_frosted_summary)
+                        AppMaterialTier.SOLID -> stringResource(Res.string.personalization_material_solid_summary)
+                    }
+                    OverlayDropdownPreference(
+                        title = stringResource(Res.string.personalization_material_tier_title),
+                        summary = tierSummary,
+                        items = tierItems,
+                        selectedIndex = uiState.materialTier.ordinal,
+                        onSelectedIndexChange = { index ->
+                            AppMaterialTier.entries.getOrNull(index)?.let { viewModel.updateMaterialTier(it) }
+                        }
+                    )
+                }
+            }
+
             // 分组一：课表壁纸设置
             item {
                 SmallTitle(text = stringResource(Res.string.personalization_section_wallpaper))
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .squircleClip(16.dp)
                 ) {
                     Column(
                         modifier = Modifier
@@ -177,7 +238,7 @@ fun PersonalizationScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = MiuixIcons.Image,
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Image),
                                         contentDescription = null,
                                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         modifier = Modifier.size(28.dp)
@@ -336,7 +397,7 @@ fun PersonalizationScreen(
         )
 
         // 图像载入中提示弹窗
-        OverlayDialog(
+        AppDialog(
             show = isDecodingCropImage,
             title = stringResource(Res.string.crop_wallpaper_loading),
             onDismissRequest = {}
@@ -371,5 +432,6 @@ fun PersonalizationScreen(
             onDismissRequest = { cropSource = null },
             dialogProperties = wallpaperCropDialogProperties()
         )
+    }
     }
 }

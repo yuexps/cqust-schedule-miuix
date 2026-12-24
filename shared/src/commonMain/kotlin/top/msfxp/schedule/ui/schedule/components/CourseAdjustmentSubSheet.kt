@@ -17,6 +17,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import top.msfxp.schedule.shared.resources.*
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import top.msfxp.schedule.data.model.CourseAdjustment
 import top.msfxp.schedule.data.model.CourseEventWithMeta
 import top.msfxp.schedule.data.model.ExamRecord
@@ -28,11 +32,15 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.basic.Close
-import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowBottomSheet
+import top.msfxp.schedule.ui.theme.AppBottomSheet
+import top.msfxp.schedule.ui.theme.AppGlassCard
+import top.msfxp.schedule.ui.theme.AppGlassTextField
+import top.msfxp.schedule.ui.theme.AppIconButton
 
 // 课程调整底部抽屉（移动、调换、删除）
 @Composable
@@ -70,12 +78,12 @@ fun CourseAdjustmentSubSheet(
     var targetEndSection by remember(existingAdjustment, event.endSection) {
         mutableIntStateOf(existingAdjustment?.targetEndSection ?: if (event.endSection > 0) event.endSection else 2)
     }
-    var targetLocation by remember(existingAdjustment, event.location) {
-        mutableStateOf(
-            existingAdjustment?.targetLocation?.let { CourseLocationFormatter.formatDisplay(it) }
-                ?: event.displayLocation
-        )
+    val initialTargetLocation = remember(existingAdjustment, event.location) {
+        existingAdjustment?.targetLocation?.let { CourseLocationFormatter.formatDisplay(it) }
+            ?: event.displayLocation
     }
+    val targetLocationState = rememberTextFieldState(initialTargetLocation)
+    val targetLocation = targetLocationState.text.toString()
 
     // 保留原排课坐标用于更新已有调课记录
     val origWeek = existingAdjustment?.originalWeek ?: currentWeek
@@ -191,20 +199,25 @@ fun CourseAdjustmentSubSheet(
     val origLoc = existingAdjustment?.originalLocation?.let { CourseLocationFormatter.formatDisplay(it) }
         ?.ifBlank { normalizedEventLocation } ?: normalizedEventLocation
 
-    WindowBottomSheet(
+    AppBottomSheet(
         show = true,
         title = stringResource(Res.string.course_edit_adjust_title),
+        insideMargin = DpSize(0.dp, 0.dp),
         startAction = {
-            IconButton(onClick = onBack) {
+            AppIconButton(
+                onClick = onBack,
+                modifier = Modifier.padding(start = 16.dp)
+            ) {
                 Icon(
-                    imageVector = MiuixIcons.Basic.Close,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                     contentDescription = stringResource(Res.string.common_cancel)
                 )
             }
         },
         endAction = {
-            IconButton(
+            AppIconButton(
                 enabled = isConfirmEnabled,
+                modifier = Modifier.padding(end = 16.dp),
                 onClick = {
                     val tableId = event.tableId.ifBlank { "default" }
                     when (mode) {
@@ -230,7 +243,7 @@ fun CourseAdjustmentSubSheet(
                             onMoveCourse(adj)
                         }
                         CourseAdjustmentMode.SWAP -> {
-                            val conflict = targetConflictCourse ?: return@IconButton
+                            val conflict = targetConflictCourse ?: return@AppIconButton
                             val adjA = CourseAdjustment(
                                 id = existingAdjustment?.id ?: 0,
                                 tableId = tableId,
@@ -295,7 +308,7 @@ fun CourseAdjustmentSubSheet(
                 }
             ) {
                 Icon(
-                    imageVector = if (mode == CourseAdjustmentMode.DELETE) MiuixIcons.Delete else MiuixIcons.Basic.Check,
+                    painter = rememberSymbolPainter(if (mode == CourseAdjustmentMode.DELETE) MiuixIcons.Symbol.Delete else MiuixIcons.Symbol.Ok),
                     contentDescription = stringResource(
                         if (mode == CourseAdjustmentMode.DELETE) Res.string.course_edit_mode_delete else Res.string.common_confirm
                     ),
@@ -310,13 +323,16 @@ fun CourseAdjustmentSubSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 当前课程信息卡片
-            Card(modifier = Modifier.fillMaxWidth()) {
+            AppGlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -361,7 +377,10 @@ fun CourseAdjustmentSubSheet(
             }
 
             // 处理方式：移动 / 调换 / 删除
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     text = stringResource(Res.string.course_edit_mode_title),
                     style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.SemiBold),
@@ -408,6 +427,7 @@ fun CourseAdjustmentSubSheet(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(MiuixTheme.colorScheme.error.copy(alpha = 0.1f))
                             .padding(14.dp)
@@ -425,7 +445,8 @@ fun CourseAdjustmentSubSheet(
                         Text(
                             text = stringResource(Res.string.course_edit_target_week),
                             style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.SemiBold),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(horizontal = 20.dp)
                         )
                         Row(
                             modifier = Modifier
@@ -433,6 +454,7 @@ fun CourseAdjustmentSubSheet(
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            Spacer(modifier = Modifier.width(14.dp))
                             for (w in 1..totalWeeks) {
                                 val isSelected = targetWeek == w
                                 Box(
@@ -455,11 +477,15 @@ fun CourseAdjustmentSubSheet(
                                     )
                                 }
                             }
+                            Spacer(modifier = Modifier.width(14.dp))
                         }
                     }
 
                     // 目标星期选择 (一 二 三 四 五 六 日)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text(
                             text = stringResource(Res.string.course_edit_target_day),
                             style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.SemiBold),
@@ -500,7 +526,8 @@ fun CourseAdjustmentSubSheet(
                         Text(
                             text = stringResource(Res.string.course_edit_target_sections),
                             style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.SemiBold),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(horizontal = 20.dp)
                         )
                         Row(
                             modifier = Modifier
@@ -508,6 +535,7 @@ fun CourseAdjustmentSubSheet(
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            Spacer(modifier = Modifier.width(14.dp))
                             sectionPresets.forEach { preset ->
                                 val isSelected = targetStartSection == preset.start && targetEndSection == preset.end
                                 Box(
@@ -534,26 +562,30 @@ fun CourseAdjustmentSubSheet(
                                     )
                                 }
                             }
+                            Spacer(modifier = Modifier.width(14.dp))
                         }
                     }
 
                     // 目标地点输入
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text(
                             text = stringResource(Res.string.course_edit_target_location),
                             style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.SemiBold),
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
-                        TextField(
-                            value = targetLocation,
-                            onValueChange = { targetLocation = it },
+                        AppGlassTextField(
+                            state = targetLocationState,
                             label = stringResource(Res.string.course_edit_target_location_hint),
                             modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
+                            lineLimits = TextFieldLineLimits.SingleLine
                         )
                     }
 
                     // 状态提示条
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                     if (mode == CourseAdjustmentMode.MOVE) {
                         if (isSlotChanged) {
                             if (targetExamConflict != null) {
@@ -671,6 +703,7 @@ fun CourseAdjustmentSubSheet(
                             }
                         }
                     }
+                    }
                 }
             }
 
@@ -682,7 +715,9 @@ fun CourseAdjustmentSubSheet(
                         onDeleteAdjustment(existingAdjustment.id)
                         onDismissRequest()
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
                 ) {
                     Text(
                         text = stringResource(Res.string.course_edit_btn_restore),

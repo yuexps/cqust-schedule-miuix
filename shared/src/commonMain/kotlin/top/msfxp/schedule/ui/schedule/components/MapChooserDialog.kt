@@ -23,10 +23,12 @@ import top.msfxp.schedule.shared.resources.*
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.MapAlbum
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.MapAlbum
 import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
+import top.msfxp.schedule.ui.theme.AppDialog
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 // 地图步行导航选择弹窗
 @Composable
@@ -35,26 +37,26 @@ fun MapChooserDialog(
     rawPosition: String,
     onDismissRequest: () -> Unit
 ) {
-    if (!show) return
     val destination = remember(rawPosition) {
         PlatformExternalActions.buildWalkingDestination(rawPosition)
-    } ?: return
+    }
     val availableApps = remember(rawPosition) {
         PlatformExternalActions.getAvailableMapApps()
     }
 
-    WindowDialog(
-        show = true,
+    AppDialog(
+        show = show && destination != null,
         title = stringResource(Res.string.map_navigate_title),
-        summary = stringResource(Res.string.map_navigate_destination_label) + ": " + destination,
+        summary = destination?.let { stringResource(Res.string.map_navigate_destination_label) + ": " + it },
         onDismissRequest = onDismissRequest
     ) {
+        if (destination == null) return@AppDialog
         val dismiss = LocalDismissState.current
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .squircleClip(16.dp)
                 .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
             verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
@@ -95,7 +97,7 @@ fun MapChooserDialog(
                         )
                     } else {
                         Icon(
-                            imageVector = MiuixIcons.MapAlbum,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.MapAlbum),
                             contentDescription = appName,
                             tint = MiuixTheme.colorScheme.primary,
                             modifier = Modifier.size(24.dp)

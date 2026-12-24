@@ -24,12 +24,17 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.Clear
-import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Clear
+import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowBottomSheet
-import top.yukonga.miuix.kmp.window.WindowDialog
+import top.msfxp.schedule.ui.theme.AppBottomSheet
+import top.msfxp.schedule.ui.theme.AppDialog
+import top.msfxp.schedule.ui.theme.AppDialogButton
+import top.msfxp.schedule.ui.theme.AppGlassCard
+import top.msfxp.schedule.ui.theme.AppIconButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 
 // 调课记录列表子抽屉
 @Composable
@@ -53,13 +58,13 @@ fun CourseAdjustmentRecordsSubSheet(
         stringResource(Res.string.day_sunday)
     )
 
-    WindowBottomSheet(
+    AppBottomSheet(
         show = true,
         title = stringResource(Res.string.adjustments_screen_title),
         startAction = {
-            IconButton(onClick = onBack) {
+            AppIconButton(onClick = onBack) {
                 Icon(
-                    imageVector = MiuixIcons.ChevronBackward,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                     contentDescription = stringResource(Res.string.common_back),
                     modifier = Modifier.size(24.dp)
                 )
@@ -67,9 +72,9 @@ fun CourseAdjustmentRecordsSubSheet(
         },
         endAction = {
             if (adjustments.isNotEmpty()) {
-                IconButton(onClick = { showClearDialog = true }) {
+                AppIconButton(onClick = { showClearDialog = true }) {
                     Icon(
-                        imageVector = MiuixIcons.Clear,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Clear),
                         contentDescription = stringResource(Res.string.adjustments_action_clear_all)
                     )
                 }
@@ -110,7 +115,7 @@ fun CourseAdjustmentRecordsSubSheet(
                         val targetDayStr = if (adj.targetDay in 1..7) dayNames[adj.targetDay - 1] else stringResource(Res.string.course_pending_location)
                         val itemColor = courseColors.getCourseColor(item.colorIndex).light
 
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        AppGlassCard(modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -206,7 +211,7 @@ fun CourseAdjustmentRecordsSubSheet(
                                     modifier = Modifier.padding(start = 8.dp)
                                 ) {
                                     Icon(
-                                        imageVector = MiuixIcons.Delete,
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
                                         contentDescription = stringResource(Res.string.adjustments_restore_single),
                                         tint = MiuixTheme.colorScheme.error
                                     )
@@ -219,38 +224,36 @@ fun CourseAdjustmentRecordsSubSheet(
         }
     }
 
-    if (showClearDialog) {
-        WindowDialog(
-            show = true,
-            title = stringResource(Res.string.adjustments_clear_dialog_title),
-            summary = stringResource(Res.string.adjustments_clear_dialog_message),
-            onDismissRequest = { showClearDialog = false }
+    AppDialog(
+        show = showClearDialog,
+        title = stringResource(Res.string.adjustments_clear_dialog_title),
+        summary = stringResource(Res.string.adjustments_clear_dialog_message),
+        onDismissRequest = { showClearDialog = false }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            AppDialogButton(
+                onClick = { showClearDialog = false },
+                modifier = Modifier.weight(1f)
             ) {
-                Button(
-                    onClick = { showClearDialog = false },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(text = stringResource(Res.string.common_cancel))
-                }
-                Button(
-                    onClick = {
-                        onClearAllAdjustments()
-                        showClearDialog = false
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(
-                        text = stringResource(Res.string.adjustments_action_clear_all),
-                        color = MiuixTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Text(text = stringResource(Res.string.common_cancel))
+            }
+            AppDialogButton(
+                onClick = {
+                    onClearAllAdjustments()
+                    showClearDialog = false
+                },
+                role = GlassDialogButtonRole.Destructive,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = stringResource(Res.string.adjustments_action_clear_all),
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }

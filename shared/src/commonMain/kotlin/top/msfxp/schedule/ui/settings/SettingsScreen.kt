@@ -23,12 +23,26 @@ import top.msfxp.schedule.data.model.effectiveStartDate
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.basic.Close
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.Import
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Import
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.CompositionLocalProvider
+import top.msfxp.schedule.ui.theme.AppIconButton
+import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.msfxp.schedule.ui.theme.AppBottomSheet
+import top.msfxp.schedule.ui.theme.AppDialog
+import top.msfxp.schedule.ui.theme.AppDialogButton
+import top.msfxp.schedule.ui.theme.appGlassCardColor
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -67,16 +81,23 @@ fun SettingsScreen(
         }
     }
 
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+    val listState = rememberLazyListState()
+
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
         topBar = {
-            SmallTopAppBar(
+            AppSmallTopAppBar(
                 title = stringResource(Res.string.settings_title),
+                isContentScrolled = listState.canScrollBackward,
+                backdrop = backdrop,
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack) {
+                        AppIconButton(onClick = onBack) {
                             Icon(
-                                imageVector = MiuixIcons.ChevronBackward,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                                 contentDescription = stringResource(Res.string.common_back),
                                 modifier = Modifier.size(24.dp)
                             )
@@ -87,11 +108,18 @@ fun SettingsScreen(
         }
     ) { innerPadding ->
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
+            state = listState,
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = innerPadding.calculateTopPadding() + 12.dp,
+                bottom = innerPadding.calculateBottomPadding() + 16.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .layerBackdrop(backdrop)
+                .background(surfaceColor)
         ) {
             // 用户信息卡片
             item {
@@ -182,6 +210,7 @@ fun SettingsScreen(
             },
             onDismiss = { showSetDateDialog = false }
         )
+    }
     }
 }
 
@@ -295,7 +324,7 @@ private fun UserProfileCard(
             if (settings.isLoggedIn && settings.studentId.isNotBlank()) {
                 IconButton(onClick = onLogoutClick) {
                     Icon(
-                        imageVector = MiuixIcons.Import,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Import),
                         contentDescription = stringResource(Res.string.settings_dialog_logout_title),
                         modifier = Modifier.size(24.dp),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -519,7 +548,7 @@ private fun LogoutConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    OverlayDialog(
+    AppDialog(
         show = show,
         title = stringResource(Res.string.settings_dialog_logout_title),
         summary = stringResource(Res.string.settings_dialog_logout_message),
@@ -527,18 +556,26 @@ private fun LogoutConfirmDialog(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            TextButton(
-                text = stringResource(Res.string.common_cancel),
+            AppDialogButton(
                 onClick = onDismiss,
                 modifier = Modifier.weight(1f)
-            )
-            Button(
+            ) {
+                Text(
+                    text = stringResource(Res.string.common_cancel),
+                    style = MiuixTheme.textStyles.button
+                )
+            }
+            AppDialogButton(
                 onClick = onConfirm,
+                role = GlassDialogButtonRole.Destructive,
                 modifier = Modifier.weight(1f)
             ) {
-                Text(stringResource(Res.string.settings_dialog_logout_title))
+                Text(
+                    text = stringResource(Res.string.settings_dialog_logout_title),
+                    style = MiuixTheme.textStyles.button
+                )
             }
         }
     }
@@ -552,7 +589,7 @@ private fun SemesterPickerBottomSheet(
     onSelectSemester: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    OverlayBottomSheet(
+    AppBottomSheet(
         show = show,
         title = stringResource(Res.string.settings_sheet_switch_semester),
         onDismissRequest = onDismiss
@@ -575,10 +612,10 @@ private fun SemesterPickerBottomSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .squircleClip(14.dp)
                         .background(
-                            if (isSelected) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)
-                            else MiuixTheme.colorScheme.surfaceVariant
+                            if (isSelected) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            else appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant)
                         )
                         .clickable(enabled = uiState.switchingSemesterId == null) {
                             if (isSelected) {
@@ -662,20 +699,20 @@ private fun StartDatePickerDialog(
         pickedDate?.previousOrSameMonday()
     }
 
-    OverlayBottomSheet(
+    AppBottomSheet(
         show = show,
         title = stringResource(Res.string.settings_dialog_set_start_date),
         onDismissRequest = onDismiss,
         startAction = {
-            IconButton(onClick = onDismiss) {
+            AppIconButton(onClick = onDismiss) {
                 Icon(
-                    imageVector = MiuixIcons.Basic.Close,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                     contentDescription = stringResource(Res.string.common_cancel)
                 )
             }
         },
         endAction = {
-            IconButton(
+            AppIconButton(
                 onClick = {
                     if (calculatedMonday != null) {
                         onConfirm(calculatedMonday)
@@ -685,7 +722,7 @@ private fun StartDatePickerDialog(
                 }
             ) {
                 Icon(
-                    imageVector = MiuixIcons.Basic.Check,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                     contentDescription = stringResource(Res.string.common_confirm)
                 )
             }
@@ -702,8 +739,8 @@ private fun StartDatePickerDialog(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                    .squircleClip(16.dp)
+                    .background(appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)))
                     .padding(vertical = 10.dp, horizontal = 8.dp)
             ) {
                 Row(
