@@ -7,6 +7,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import top.msfxp.schedule.data.model.requireBaseCourseCode
+import top.msfxp.schedule.util.AppLogger
 
 // 原始实践实验排课条目模型
 data class RawPracticalItem(
@@ -30,11 +31,23 @@ data class PracticalSemesterInfo(
     val isCurrent: Boolean
 )
 
+// 实践课表初始化上下文
+data class PracticalSessionContext(
+    val actualBase: String,
+    val bookResultUrl: String,
+    val initHtml: String,
+    val detectedCurrentTerm: String?,
+    val currentWeek: Int?,
+    val courseCodeMap: Map<String, String>
+)
+
 // 实践课表抓取结果
 data class PracticalFetchResult(
     val success: Boolean,
     val errorMessage: String? = null,
     val yearTerm: String? = null,
+    val defaultYearTerm: String? = null,
+    val currentWeek: Int? = null,
     val items: List<RawPracticalItem> = emptyList()
 )
 
@@ -49,24 +62,19 @@ object CqustPracticalParser {
     )
     private val TIME_REGEX = Regex("""([\d,\-~—至]+)\s*周\s*(?:星期|周)\s*([一二三四五六日天])\s*(中午)?\s*第?\s*(\d+)\s*[-~—至]\s*(?:中午)?\s*第?\s*(\d+)\s*节""")
     private val RANGE_REGEX = Regex("""^(\d+)\s*[-~至—]\s*(\d+)$""")
+    private val CURRENT_WEEK_REGEX = Regex("""第\s*(\d+)\s*教学周""")
 
-    // 获取并解析实践教学课表
-    suspend fun fetchAndParse(
-        session: CqustWebVpnSession,
-        studentId: String,
-        targetYearTerm: String? = null
-    ): PracticalFetchResult {
+    // 完成实践系统单点登录并拉取初始页元数据
+    suspend fun initSession(session: CqustWebVpnSession): Result<PracticalSessionContext> {
         return try {
             val sjjxVpnBase = CqustVpnCrypto.buildVpnUrl("http", SJJX_HOST, "")
 
-            // 1. 单点登录与三级 JS 跳转跟随
             val ssoEntryUrl = "$sjjxVpnBase/cqust_sso"
             val (actualSsoUrl, ssoResp) = session.getFollowingRedirects(ssoEntryUrl)
             if (ssoResp.status != HttpStatusCode.OK) {
-                return PracticalFetchResult(success = false, errorMessage = "实践教学单点登录失败(HTTP ${ssoResp.status.value})")
+                return Result.failure(Exception("实践系统登录失败(HTTP ${ssoResp.status.value})"))
             }
 
-            // 解析实践系统基地址
             val actualBase = if (actualSsoUrl.contains("web.cqust.edu.cn")) {
                 sjjxVpnBase
             } else {
@@ -81,10 +89,9 @@ object CqustPracticalParser {
 
             val ssoHtml = ssoResp.bodyAsText()
             val jsLocationMatch = Regex("""(?:self|window)\.location\s*=\s*['"]([^'"]+)['"]""").find(ssoHtml)
-                ?: return PracticalFetchResult(success = false, errorMessage = "未能提取实践系统跳转票据")
+                ?: return Result.failure(Exception("实践系统登录跳转失败"))
 
-            val step2Path = jsLocationMatch.groupValues[1]
-            val step2Url = resolveSjjxUrl(session, actualBase, actualSsoUrl, step2Path)
+            val step2Url = resolveSjjxUrl(session, actualBase, actualSsoUrl, jsLocationMatch.groupValues[1])
             val (step2ActualUrl, step2Resp) = session.getFollowingRedirects(step2Url, referer = actualSsoUrl)
 
             val step2Html = step2Resp.bodyAsText()
@@ -96,34 +103,62 @@ object CqustPracticalParser {
             }
             session.getFollowingRedirects(finalLoginUrl, referer = step2ActualUrl)
 
-            // 2. 访问课表页面提取当前选中学年学期与学期列表
             val bookResultUrl = "$actualBase/StuExpbook/teach/bookResult.jsp"
             val (_, initResp) = session.getFollowingRedirects(bookResultUrl, referer = finalLoginUrl)
             val initHtml = initResp.bodyAsText()
-
             val (detectedCurrentTerm, _) = extractSemesters(initHtml)
-            val courseCodeMap = extractCourseCodeMap(initHtml)
-            val activeYearTerm = targetYearTerm?.ifBlank { null } ?: detectedCurrentTerm.orEmpty()
+
+            Result.success(
+                PracticalSessionContext(
+                    actualBase = actualBase,
+                    bookResultUrl = bookResultUrl,
+                    initHtml = initHtml,
+                    detectedCurrentTerm = detectedCurrentTerm,
+                    currentWeek = extractCurrentWeek(initHtml),
+                    courseCodeMap = extractCourseCodeMap(initHtml)
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(Exception("实践课表初始化失败，请稍后重试", e))
+        }
+    }
+
+    // 基于已初始化的实践会话抓取并解析指定学期课表（默认学期直接复用首页）
+    suspend fun fetchPages(
+        context: PracticalSessionContext,
+        session: CqustWebVpnSession,
+        targetYearTerm: String? = null
+    ): PracticalFetchResult {
+        return try {
+            val activeYearTerm = targetYearTerm?.ifBlank { null } ?: context.detectedCurrentTerm.orEmpty()
             if (activeYearTerm.isBlank()) {
-                return PracticalFetchResult(success = false, errorMessage = "未能提取到实践教学有效学期")
+                return PracticalFetchResult(
+                    success = false,
+                    errorMessage = "未能识别实践课学期",
+                    defaultYearTerm = context.detectedCurrentTerm,
+                    currentWeek = context.currentWeek
+                )
             }
 
             val rawRows = mutableListOf<List<String>>()
+            val reusedInit = canReuseInitPage(context, activeYearTerm)
+            AppLogger.d("PracticalParser", "Fetch pages term=$activeYearTerm, reusedInit=$reusedInit, currentWeek=${context.currentWeek}")
+            val firstPageHtml = if (reusedInit) {
+                context.initHtml
+            } else {
+                val firstPageBody = "currYearterm=${activeYearTerm.encodeURLParameter()}&currTeachCourseCode=%25&currWeek=%25&page=1"
+                session.post(
+                    url = context.bookResultUrl,
+                    body = firstPageBody,
+                    referer = context.bookResultUrl
+                ).bodyAsText()
+            }
 
-            // 3. POST 请求第一页数据与分页参数
-            val firstPageBody = "currYearterm=${activeYearTerm.encodeURLParameter()}&currTeachCourseCode=%25&currWeek=%25&page=1"
-            val firstPageResp = session.post(
-                url = bookResultUrl,
-                body = firstPageBody,
-                referer = bookResultUrl
-            )
-            val firstPageHtml = firstPageResp.bodyAsText()
-
-            // 提取第一页数据与分页参数
             val (totalCount, pageSize) = extractPageInfo(firstPageHtml)
             extractTableRows(firstPageHtml, rawRows)
 
-            // 4. 并发翻页抓取剩余页码条目
             if (totalCount > pageSize && pageSize > 0) {
                 val totalPages = ((totalCount + pageSize - 1) / pageSize).coerceAtMost(MAX_PRACTICAL_PAGES)
                 coroutineScope {
@@ -131,9 +166,9 @@ object CqustPracticalParser {
                         async {
                             val postBody = "currYearterm=${activeYearTerm.encodeURLParameter()}&currTeachCourseCode=%25&currWeek=%25&page=$page"
                             session.post(
-                                url = bookResultUrl,
+                                url = context.bookResultUrl,
                                 body = postBody,
-                                referer = bookResultUrl
+                                referer = context.bookResultUrl
                             ).bodyAsText()
                         }
                     }.awaitAll()
@@ -143,19 +178,55 @@ object CqustPracticalParser {
                 }
             }
 
-            // 5. 解析实践数据行（优先使用目标学期响应中的课程代码字典，避免切学期时误用当前学期字典）
-            val finalCodeMap = extractCourseCodeMap(firstPageHtml).ifEmpty { courseCodeMap }
+            val finalCodeMap = extractCourseCodeMap(firstPageHtml).ifEmpty { context.courseCodeMap }
             val items = parseRowsToItems(rawRows, finalCodeMap)
             PracticalFetchResult(
                 success = true,
                 yearTerm = activeYearTerm,
+                defaultYearTerm = context.detectedCurrentTerm,
+                currentWeek = context.currentWeek,
                 items = items
             )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PracticalFetchResult(success = false, errorMessage = "实践课表获取异常: ${e.message}")
+            PracticalFetchResult(
+                success = false,
+                errorMessage = "实践课表获取失败，请稍后重试",
+                defaultYearTerm = context.detectedCurrentTerm,
+                currentWeek = context.currentWeek
+            )
         }
+    }
+
+    // 获取并解析实践教学课表
+    suspend fun fetchAndParse(
+        session: CqustWebVpnSession,
+        studentId: String,
+        targetYearTerm: String? = null
+    ): PracticalFetchResult {
+        val initResult = initSession(session)
+        if (initResult.isFailure) {
+            return PracticalFetchResult(
+                success = false,
+                errorMessage = initResult.exceptionOrNull()?.message ?: "实践课表初始化失败"
+            )
+        }
+        return fetchPages(initResult.getOrThrow(), session, targetYearTerm)
+    }
+
+    // 判断初始页 HTML 是否可直接复用为目标学期第 1 页
+    internal fun canReuseInitPage(context: PracticalSessionContext, activeYearTerm: String): Boolean {
+        if (activeYearTerm.isBlank() || activeYearTerm != context.detectedCurrentTerm) return false
+        val html = context.initHtml
+        if (!html.contains("createPageBar(")) return false
+        return !html.contains("loginForm", ignoreCase = true) && !html.contains("authserver/login", ignoreCase = true)
+    }
+
+    // 提取实践页左侧栏当前教学周（仅接受 1..30 有效范围）
+    internal fun extractCurrentWeek(html: String): Int? {
+        val week = CURRENT_WEEK_REGEX.find(html)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        return week.takeIf { it in 1..MAX_VALID_WEEK }
     }
 
     // 兼容 WebVPN 路径前缀的实践系统相对地址解析

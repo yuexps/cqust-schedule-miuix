@@ -19,6 +19,7 @@
 - 命名：变量用名词，函数用动词，布尔用 `is/has/can/should`。
 - 纯逻辑与 IO、网络、文件、UI 分离；资源必须释放。
 - 外部输入必须校验；不硬编码密钥；日志分级且不泄露敏感信息。
+- 所有运行时日志必须统一通过 `AppLogger`（`shared/src/commonMain/.../util/AppLogger.kt`）输出，严禁直接调用 `Log.*` 或 `println`（仅平台初始化 `platformPrinter` 桥接除外），且严禁记录学号、密码、Cookie、Token、验证码及 HTML 正文。
 - 性能优化必须有依据，优先保证正确、清晰。
 
 ## 4. UI 与组件规范 (Miuix / HyperOS)

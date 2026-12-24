@@ -4,17 +4,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import org.jetbrains.compose.resources.stringResource
@@ -53,17 +58,24 @@ fun CourseOverviewScreen(
     var isSearching by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
+    val searchFocusRequester = remember { FocusRequester() }
 
     val query = searchQuery.trim()
-    val visibleCourses = if (query.isEmpty()) uiState.courses else uiState.courses.filter { it.matchesSearch(query) }
-    val visibleUnmatchedExams =
-        if (query.isEmpty()) uiState.unmatchedExams else uiState.unmatchedExams.filter { it.matchesSearch(query) }
-    val visibleUnmatchedGrades =
-        if (query.isEmpty()) uiState.unmatchedGrades else uiState.unmatchedGrades.filter { it.matchesSearch(query) }
+    val filteredCourses = if (query.isEmpty()) emptyList() else uiState.courses.filter { it.matchesSearch(query) }
+    val filteredUnmatchedExams =
+        if (query.isEmpty()) emptyList() else uiState.unmatchedExams.filter { it.matchesSearch(query) }
+    val filteredUnmatchedGrades =
+        if (query.isEmpty()) emptyList() else uiState.unmatchedGrades.filter { it.matchesSearch(query) }
     val exitSearch = {
         searchQuery = ""
         isSearching = false
         focusManager.clearFocus()
+    }
+
+    LaunchedEffect(isSearching) {
+        if (isSearching) {
+            searchFocusRequester.requestFocus()
+        }
     }
 
     val dayNames = listOf(
@@ -78,13 +90,7 @@ fun CourseOverviewScreen(
 
     Scaffold(
         topBar = {
-            if (isSearching) {
-                CourseSearchTopBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    onCancel = exitSearch
-                )
-            } else {
+            if (!isSearching) {
                 SmallTopAppBar(
                     title = stringResource(Res.string.course_overview_title),
                     navigationIcon = {
@@ -109,302 +115,319 @@ fun CourseOverviewScreen(
             }
         }
     ) { innerPadding ->
-        LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .imePadding()
-        ) {
-            // 顶部精简三栏指标卡（与设置页概览卡同款，有成绩时聚焦成绩与 GPA，无成绩时展示课表统计）
-            if (!isSearching && (uiState.courses.isNotEmpty() || uiState.gradeSummary != null)) {
-                item(key = "summary") {
-                    Box(modifier = Modifier.animateItem()) {
-                        OverviewSummaryCard(
-                            theoryCount = uiState.theoryCount,
-                            practicalCount = uiState.practicalCount,
-                            totalCredits = uiState.totalCredits,
-                            gradeSummary = uiState.gradeSummary
-                        )
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                // 顶部精简三栏指标卡（有成绩时聚焦成绩与 GPA，无成绩时展示课表统计）
+                if (uiState.courses.isNotEmpty() || uiState.gradeSummary != null) {
+                    item(key = "summary") {
+                        Box(modifier = Modifier.animateItem()) {
+                            OverviewSummaryCard(
+                                theoryCount = uiState.theoryCount,
+                                practicalCount = uiState.practicalCount,
+                                totalCredits = uiState.totalCredits,
+                                gradeSummary = uiState.gradeSummary
+                            )
+                        }
                     }
                 }
+
+                courseOverviewItems(
+                    courses = uiState.courses,
+                    unmatchedExams = uiState.unmatchedExams,
+                    unmatchedGrades = uiState.unmatchedGrades,
+                    courseColors = uiState.courseColors,
+                    dayNames = dayNames,
+                    emptyTextRes = Res.string.course_empty_data
+                )
             }
 
-            // 课程列表
-            if (visibleCourses.isEmpty() && visibleUnmatchedGrades.isEmpty() && visibleUnmatchedExams.isEmpty()) {
-                item(key = "empty") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 80.dp)
-                            .animateItem(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (query.isEmpty()) Res.string.course_empty_data else Res.string.course_search_empty
-                            ),
-                            style = MiuixTheme.textStyles.body1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        )
-                    }
-                }
-            } else {
-                items(visibleCourses, key = { it.courseId }) { item ->
-                    val courseThemeColor = uiState.courseColors.getCourseColor(item.colorIndex).light
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .animateItem()
-                    ) {
-                        Column(
+            if (isSearching) {
+                SearchBar(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MiuixTheme.colorScheme.surface)
+                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+                        .imePadding(),
+                    inputField = {
+                        InputField(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            onSearch = { focusManager.clearFocus() },
+                            expanded = true,
+                            onExpandedChange = { if (!it) exitSearch() },
+                            label = stringResource(Res.string.course_search_placeholder),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            // 课程头部信息
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Top
+                                .focusRequester(searchFocusRequester)
+                        )
+                    },
+                    expanded = true,
+                    onExpandedChange = { if (!it) exitSearch() },
+                    outsideEndAction = {
+                        Text(
+                            text = stringResource(Res.string.common_cancel),
+                            modifier = Modifier
+                                .padding(end = 12.dp)
+                                .clickable { exitSearch() },
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MiuixTheme.colorScheme.primary
+                        )
+                    },
+                    content = {
+                        if (query.isNotEmpty()) {
+                            LazyColumn(
+                                contentPadding = PaddingValues(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier.fillMaxSize()
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 10.dp),
-                                    verticalAlignment = Alignment.Top,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .padding(top = 3.dp)
-                                            .size(width = 4.dp, height = 20.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(courseThemeColor)
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = item.name,
-                                            style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
-                                            color = MiuixTheme.colorScheme.onSurface,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            if (item.category.isNotBlank()) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(4.dp))
-                                                        .background(Color(0xFF8B5CF6).copy(alpha = 0.12f))
-                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                ) {
-                                                    Text(
-                                                        text = item.category,
-                                                        style = MiuixTheme.textStyles.footnote2.copy(
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            fontSize = 10.sp
-                                                        ),
-                                                        color = Color(0xFF8B5CF6)
-                                                    )
-                                                }
-                                            }
-                                            if (item.hasTheory && item.hasPractical) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(4.dp))
-                                                        .background(Color(0xFF059669).copy(alpha = 0.12f))
-                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(Res.string.course_overview_badge_combined),
-                                                        style = MiuixTheme.textStyles.footnote2.copy(
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            fontSize = 10.sp
-                                                        ),
-                                                        color = Color(0xFF059669)
-                                                    )
-                                                }
-                                            } else if (item.isPracticalOnly && item.projectCount > 0) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(4.dp))
-                                                        .background(Color(0xFF059669).copy(alpha = 0.12f))
-                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(Res.string.course_overview_practice_items_format, item.projectCount),
-                                                        style = MiuixTheme.textStyles.footnote2.copy(
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            fontSize = 10.sp
-                                                        ),
-                                                        color = Color(0xFF059669)
-                                                    )
-                                                }
-                                            }
-                                            if (item.credit.isNotBlank()) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(4.dp))
-                                                        .background(Color(0xFF2563EB).copy(alpha = 0.12f))
-                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(Res.string.course_overview_credit_format, item.credit),
-                                                        style = MiuixTheme.textStyles.footnote2.copy(
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            fontSize = 10.sp
-                                                        ),
-                                                        color = Color(0xFF2563EB)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (item.primaryTeacher.isNotBlank()) {
-                                    Box(
-                                        modifier = Modifier
-                                            .widthIn(max = 110.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(MiuixTheme.colorScheme.surfaceVariant)
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            text = item.primaryTeacher,
-                                            style = MiuixTheme.textStyles.footnote2.copy(
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Medium
-                                            ),
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-
-                            // 课程时段展示
-                            if (item.hasTheory) {
-                                CourseSlotSection(
-                                    title = stringResource(Res.string.course_overview_section_theory),
-                                    slots = item.theorySlots,
-                                    courseThemeColor = courseThemeColor,
-                                    dayNames = dayNames
-                                )
-                            }
-                            if (item.hasPractical) {
-                                CourseSlotSection(
-                                    title = stringResource(Res.string.course_overview_section_practical),
-                                    slots = item.practicalSlots,
-                                    trailingText = item.practicalTeacher,
-                                    courseThemeColor = courseThemeColor,
-                                    dayNames = dayNames
-                                )
-                            }
-
-                            if (item.hasExam) {
-                                CourseExamSection(
-                                    exams = item.exams,
+                                courseOverviewItems(
+                                    courses = filteredCourses,
+                                    unmatchedExams = filteredUnmatchedExams,
+                                    unmatchedGrades = filteredUnmatchedGrades,
+                                    courseColors = uiState.courseColors,
                                     dayNames = dayNames,
-                                    courseThemeColor = courseThemeColor
-                                )
-                            }
-
-                            item.grade?.let { grade ->
-                                CourseGradeSection(
-                                    grade = grade,
-                                    courseThemeColor = courseThemeColor
+                                    emptyTextRes = Res.string.course_search_empty
                                 )
                             }
                         }
                     }
-                }
-            }
-
-            // 未匹配课程的考试记录
-            if (visibleUnmatchedExams.isNotEmpty()) {
-                item(key = "unmatched_exams") {
-                    Box(modifier = Modifier.animateItem()) {
-                        UnmatchedExamCard(exams = visibleUnmatchedExams, dayNames = dayNames)
-                    }
-                }
-            }
-
-            // 未匹配课程的成绩记录（如四级转换免修课程）
-            if (visibleUnmatchedGrades.isNotEmpty()) {
-                item(key = "unmatched_grades") {
-                    Box(modifier = Modifier.animateItem()) {
-                        UnmatchedGradeCard(grades = visibleUnmatchedGrades)
-                    }
-                }
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(16.dp))
+                )
             }
         }
     }
 }
 
-// 搜索态顶栏：状态栏下整行搜索胶囊 + 取消
-@Composable
-private fun CourseSearchTopBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onCancel: () -> Unit
+// 复用课程总览与搜索结果的列表项渲染
+private fun LazyListScope.courseOverviewItems(
+    courses: List<CourseGroupItem>,
+    unmatchedExams: List<ExamRecord>,
+    unmatchedGrades: List<CourseGradeRecord>,
+    courseColors: List<top.msfxp.schedule.data.model.CourseColor>,
+    dayNames: List<String>,
+    emptyTextRes: org.jetbrains.compose.resources.StringResource
 ) {
-    val focusManager = LocalFocusManager.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MiuixTheme.colorScheme.surface)
-            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
-            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SearchBar(
-                modifier = Modifier.weight(1f),
-                inputField = {
-                    InputField(
-                        query = query,
-                        onQueryChange = onQueryChange,
-                        onSearch = { focusManager.clearFocus() },
-                        expanded = true,
-                        onExpandedChange = { if (!it) onCancel() },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                },
-                expanded = true,
-                onExpandedChange = { if (!it) onCancel() },
-                outsideEndAction = {
-                    Text(
-                        text = stringResource(Res.string.common_cancel),
-                        modifier = Modifier
-                            .padding(end = 12.dp)
-                            .clickable { onCancel() },
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.primary
-                    )
-                },
-                content = {}
-            )
+    if (courses.isEmpty() && unmatchedGrades.isEmpty() && unmatchedExams.isEmpty()) {
+        item(key = "empty") {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 80.dp)
+                    .animateItem(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(emptyTextRes),
+                    style = MiuixTheme.textStyles.body1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+            }
         }
+    } else {
+        items(courses, key = { it.courseId }) { item ->
+            val courseThemeColor = courseColors.getCourseColor(item.colorIndex).light
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .animateItem()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // 课程头部信息
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 10.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 3.dp)
+                                    .size(width = 4.dp, height = 20.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(courseThemeColor)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.name,
+                                    style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (item.category.isNotBlank()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(Color(0xFF8B5CF6).copy(alpha = 0.12f))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = item.category,
+                                                style = MiuixTheme.textStyles.footnote2.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 10.sp
+                                                ),
+                                                color = Color(0xFF8B5CF6)
+                                            )
+                                        }
+                                    }
+                                    if (item.hasTheory && item.hasPractical) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(Color(0xFF059669).copy(alpha = 0.12f))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(Res.string.course_overview_badge_combined),
+                                                style = MiuixTheme.textStyles.footnote2.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 10.sp
+                                                ),
+                                                color = Color(0xFF059669)
+                                            )
+                                        }
+                                    } else if (item.isPracticalOnly && item.projectCount > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(Color(0xFF059669).copy(alpha = 0.12f))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(Res.string.course_overview_practice_items_format, item.projectCount),
+                                                style = MiuixTheme.textStyles.footnote2.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 10.sp
+                                                ),
+                                                color = Color(0xFF059669)
+                                            )
+                                        }
+                                    }
+                                    if (item.credit.isNotBlank()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(Color(0xFF2563EB).copy(alpha = 0.12f))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(Res.string.course_overview_credit_format, item.credit),
+                                                style = MiuixTheme.textStyles.footnote2.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 10.sp
+                                                ),
+                                                color = Color(0xFF2563EB)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (item.primaryTeacher.isNotBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .widthIn(max = 110.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MiuixTheme.colorScheme.surfaceVariant)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = item.primaryTeacher,
+                                    style = MiuixTheme.textStyles.footnote2.copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    // 课程时段展示
+                    if (item.hasTheory) {
+                        CourseSlotSection(
+                            title = stringResource(Res.string.course_overview_section_theory),
+                            slots = item.theorySlots,
+                            courseThemeColor = courseThemeColor,
+                            dayNames = dayNames
+                        )
+                    }
+                    if (item.hasPractical) {
+                        CourseSlotSection(
+                            title = stringResource(Res.string.course_overview_section_practical),
+                            slots = item.practicalSlots,
+                            trailingText = item.practicalTeacher,
+                            courseThemeColor = courseThemeColor,
+                            dayNames = dayNames
+                        )
+                    }
+
+                    if (item.hasExam) {
+                        CourseExamSection(
+                            exams = item.exams,
+                            dayNames = dayNames,
+                            courseThemeColor = courseThemeColor
+                        )
+                    }
+
+                    item.grade?.let { grade ->
+                        CourseGradeSection(
+                            grade = grade,
+                            courseThemeColor = courseThemeColor
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // 未匹配课程的考试记录
+    if (unmatchedExams.isNotEmpty()) {
+        item(key = "unmatched_exams") {
+            Box(modifier = Modifier.animateItem()) {
+                UnmatchedExamCard(exams = unmatchedExams, dayNames = dayNames)
+            }
+        }
+    }
+
+    // 未匹配课程的成绩记录（如四级转换免修课程）
+    if (unmatchedGrades.isNotEmpty()) {
+        item(key = "unmatched_grades") {
+            Box(modifier = Modifier.animateItem()) {
+                UnmatchedGradeCard(grades = unmatchedGrades)
+            }
+        }
+    }
+
+    item {
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
 

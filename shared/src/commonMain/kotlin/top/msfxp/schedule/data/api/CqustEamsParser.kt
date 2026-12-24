@@ -7,6 +7,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
+import top.msfxp.schedule.data.model.ExamFetchResult
+import top.msfxp.schedule.data.model.GradeFetchResult
+import top.msfxp.schedule.data.model.RawExamItem
+import top.msfxp.schedule.data.model.RawGradeItem
 import top.msfxp.schedule.data.model.Semester
 import top.msfxp.schedule.data.model.StudentProfile
 import top.msfxp.schedule.data.model.requireBaseCourseCode
@@ -42,6 +46,13 @@ data class EamsFetchResult(
     val isNetworkError: Boolean = false
 )
 
+// 教务全量（课表 + 考试 + 成绩）聚合抓取结果
+data class EamsBundleResult(
+    val eamsResult: EamsFetchResult,
+    val examResult: ExamFetchResult? = null,
+    val gradeResult: GradeFetchResult? = null
+)
+
 // 课表入口数据模型
 private data class CourseTableEntryInfo(
     val tagId: String,
@@ -59,6 +70,206 @@ object CqustEamsParser {
     private val BG_GO_EAMS_REGEX = Regex("""bg\.Go\(\s*['"](/eams/[^'"]+)['"]""")
     private val PROJECT_ID_REGEX = Regex("""projectId=(\d+)""")
 
+    // 按项目屏障并发抓取课表、培养计划、考试与成绩（主修四路并行，附加项目串行切换）
+    suspend fun fetchAllWithExtras(
+        session: CqustWebVpnSession,
+        studentId: String,
+        targetSemesterId: String? = null,
+        onSemesterCalendarReady: ((List<Semester>, String) -> Unit)? = null,
+        onProgress: ((String) -> Unit)? = null
+    ): EamsBundleResult {
+        return try {
+            coroutineScope {
+                val baseUrl = session.eamsBaseUrl ?: CqustVpnCrypto.buildVpnUrl("http", JWNEW_HOST, "/eams")
+
+                // 1. 档案无下游依赖，挂起至汇合前再 await；同时获取课表入口信息
+                onProgress?.invoke("正在获取学期信息")
+                val profileDeferred = async { fetchStudentProfile(session, baseUrl, studentId) }
+                val entryInfo = fetchCourseTableEntry(session, baseUrl)
+                if (entryInfo.scheduleIds.isBlank()) {
+                    onSemesterCalendarReady?.invoke(emptyList(), targetSemesterId.orEmpty())
+                    return@coroutineScope EamsBundleResult(
+                        eamsResult = EamsFetchResult(success = false, errorMessage = "未能获取排课信息，请稍后重试")
+                    )
+                }
+
+                // 2. 学期日历：已知 targetSemesterId 时不阻塞主修四路业务请求
+                val semDeferred = async {
+                    fetchSemesterCalendar(
+                        session = session,
+                        baseUrl = baseUrl,
+                        tagId = entryInfo.tagId,
+                        targetSemesterId = targetSemesterId.orEmpty(),
+                        defaultSemesterId = entryInfo.defaultSemesterId
+                    ).also { (semId, list) ->
+                        val resolved = targetSemesterId?.ifBlank { null }
+                            ?: semId.ifBlank { list.find { it.isCurrent }?.id ?: list.firstOrNull()?.id.orEmpty() }
+                        onSemesterCalendarReady?.invoke(list, resolved)
+                    }
+                }
+
+                val initialSemesterId = targetSemesterId?.ifBlank { null }
+                val detectedSemesterId = if (initialSemesterId != null) {
+                    initialSemesterId
+                } else {
+                    val (dynamicSemId, list) = semDeferred.await()
+                    dynamicSemId.ifBlank { list.find { it.isCurrent }?.id ?: list.firstOrNull()?.id.orEmpty() }
+                }
+
+                // 3. 主修项目内部四路并发（课表 || 培养计划 || 考试 || 成绩）
+                onProgress?.invoke("正在同步数据")
+                val tableDeferred = async {
+                    fetchProjectCourseTableHtml(
+                        session = session,
+                        baseUrl = baseUrl,
+                        projectId = entryInfo.primaryProjectId,
+                        semesterId = detectedSemesterId,
+                        scheduleIds = entryInfo.scheduleIds
+                    )
+                }
+                val planDeferred = async {
+                    fetchTeachingPlan(session, baseUrl, detectedSemesterId, entryInfo.primaryProjectId)
+                }
+                val examDeferred = async {
+                    CqustExamParser.fetchSingleProject(session, detectedSemesterId.ifBlank { null })
+                }
+                val gradeDeferred = async {
+                    CqustGradeParser.fetchSingleProject(session, detectedSemesterId)
+                }
+
+                val primaryTableHtml = tableDeferred.await()
+                val primaryPlanMap = planDeferred.await()
+                val primaryExamRes = examDeferred.await()
+                val primaryGradeRes = gradeDeferred.await()
+
+                if (isSessionExpiredHtml(primaryTableHtml)) {
+                    return@coroutineScope EamsBundleResult(
+                        eamsResult = EamsFetchResult(
+                            success = false,
+                            errorMessage = "教务登录已失效，请重新登录",
+                            isNetworkError = false
+                        )
+                    )
+                }
+
+                val mergedCourses = mutableListOf<RawEamsCourse>()
+                val mergedPlanMap = primaryPlanMap.toMutableMap()
+                if (hasCourseTablePayload(primaryTableHtml)) {
+                    mergedCourses.addAll(parseCourseTableHtml(primaryTableHtml))
+                }
+
+                val mergedExams = mutableListOf<RawExamItem>()
+                var examAnySucceeded = primaryExamRes.success
+                var examLastError = primaryExamRes.errorMessage
+                if (primaryExamRes.success) mergedExams.addAll(primaryExamRes.items)
+
+                val mergedGrades = mutableListOf<RawGradeItem>()
+                var gradeSessionExpired = primaryGradeRes.isSessionExpired
+                var gradeLastError = primaryGradeRes.errorMessage
+                if (primaryGradeRes.success) mergedGrades.addAll(primaryGradeRes.items)
+
+                // 4. 附加培养项目（如微专业）：按项目串行切换，避免 Session 竞态
+                val extraProjects = entryInfo.projectIds.filter { it != entryInfo.primaryProjectId }
+                if (extraProjects.isNotEmpty()) {
+                    try {
+                        for (projectId in extraProjects) {
+                            val extraData = fetchExtraProjectData(
+                                session = session,
+                                baseUrl = baseUrl,
+                                projectId = projectId,
+                                semesterId = detectedSemesterId,
+                                fallbackScheduleIds = entryInfo.scheduleIds
+                            )
+                            mergedCourses.addAll(extraData.first)
+                            extraData.second.forEach { (code, info) ->
+                                if (!mergedPlanMap.containsKey(code)) mergedPlanMap[code] = info
+                            }
+
+                            val extraExam = CqustExamParser.fetchSingleProject(
+                                session = session,
+                                semesterId = detectedSemesterId.ifBlank { null },
+                                switchProjectId = projectId
+                            )
+                            if (extraExam.success) {
+                                examAnySucceeded = true
+                                mergedExams.addAll(extraExam.items)
+                            } else {
+                                examLastError = extraExam.errorMessage
+                            }
+
+                            val extraGrade = CqustGradeParser.fetchSingleProject(
+                                session = session,
+                                semesterId = detectedSemesterId,
+                                switchProjectId = projectId
+                            )
+                            if (extraGrade.success) {
+                                mergedGrades.addAll(extraGrade.items)
+                            } else {
+                                if (extraGrade.isSessionExpired) gradeSessionExpired = true
+                                gradeLastError = extraGrade.errorMessage
+                            }
+                        }
+                    } finally {
+                        if (currentCoroutineContext().isActive) {
+                            try {
+                                session.getFollowingRedirects("$baseUrl/courseTableForStd!index.action?projectId=${entryInfo.primaryProjectId}")
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                            }
+                        }
+                    }
+                }
+
+                // 5. 等待后台挂起的学期日历与学生档案
+                val (_, semesterList) = semDeferred.await()
+                val profile = profileDeferred.await()
+
+                val finalCourses = deduplicateCourses(mergedCourses).map { c ->
+                    val info = mergedPlanMap[c.courseCode]
+                    if (info != null) {
+                        c.copy(
+                            category = info.category.ifBlank { c.category },
+                            credit = info.credit.ifBlank { c.credit },
+                            studentCount = if (info.studentCount > 0) info.studentCount else c.studentCount
+                        )
+                    } else {
+                        c
+                    }
+                }
+
+                val eamsResult = EamsFetchResult(
+                    success = true,
+                    studentId = studentId,
+                    semesterId = detectedSemesterId,
+                    profile = profile,
+                    semesters = semesterList,
+                    courses = finalCourses,
+                    projectIds = entryInfo.projectIds
+                )
+                val examResult = when {
+                    primaryExamRes.isSessionExpired -> primaryExamRes
+                    !examAnySucceeded && examLastError != null -> ExamFetchResult(success = false, errorMessage = examLastError)
+                    else -> ExamFetchResult(success = true, items = CqustExamParser.mergeExamItems(mergedExams))
+                }
+                val gradeResult = when {
+                    gradeSessionExpired -> GradeFetchResult(success = false, errorMessage = "教务登录已失效，请重新登录", isSessionExpired = true)
+                    !primaryGradeRes.success && mergedGrades.isEmpty() -> GradeFetchResult(success = false, errorMessage = gradeLastError)
+                    else -> GradeFetchResult(success = true, items = CqustGradeParser.mergeGradeItems(mergedGrades))
+                }
+                EamsBundleResult(eamsResult, examResult, gradeResult)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalStateException) {
+            onSemesterCalendarReady?.invoke(emptyList(), targetSemesterId.orEmpty())
+            EamsBundleResult(EamsFetchResult(success = false, errorMessage = "教务课表校验失败: ${e.message}", isNetworkError = false))
+        } catch (e: Exception) {
+            onSemesterCalendarReady?.invoke(emptyList(), targetSemesterId.orEmpty())
+            EamsBundleResult(EamsFetchResult(success = false, errorMessage = "教务课表获取失败，请稍后重试", isNetworkError = true))
+        }
+    }
+
     // 抓取并解析教务系统课表数据（自动兼容并合并主修/微专业等多培养项目）
     suspend fun fetchAndParse(
         session: CqustWebVpnSession,
@@ -70,7 +281,7 @@ object CqustEamsParser {
             val baseUrl = session.eamsBaseUrl ?: CqustVpnCrypto.buildVpnUrl("http", JWNEW_HOST, "/eams")
 
             // 1. 并发获取学生档案与课表入口信息（均自动穿透多项目异步壳页）
-            onProgress?.invoke("正在获取学生档案与学期日历")
+            onProgress?.invoke("正在获取学期信息")
             val (profile, entryInfo) = coroutineScope {
                 val profileDeferred = async { fetchStudentProfile(session, baseUrl, studentId) }
                 val entryDeferred = async { fetchCourseTableEntry(session, baseUrl) }
@@ -80,7 +291,7 @@ object CqustEamsParser {
             if (entryInfo.scheduleIds.isBlank()) {
                 return EamsFetchResult(
                     success = false,
-                    errorMessage = "未能获取到学生排课标识（ids）"
+                    errorMessage = "未能获取排课信息，请稍后重试"
                 )
             }
 
@@ -96,7 +307,7 @@ object CqustEamsParser {
                 ?: dynamicSemId.ifBlank { semesterList.find { it.isCurrent }?.id ?: semesterList.firstOrNull()?.id.orEmpty() }
 
             // 3. 获取主修项目课表与培养计划
-            onProgress?.invoke("正在获取并解析课表正文")
+            onProgress?.invoke("正在同步数据")
             val (primaryTableHtml, primaryPlanMap) = coroutineScope {
                 val tableDeferred = async {
                     fetchProjectCourseTableHtml(
@@ -116,7 +327,7 @@ object CqustEamsParser {
             if (isSessionExpiredHtml(primaryTableHtml)) {
                 return EamsFetchResult(
                     success = false,
-                    errorMessage = "教务会话已失效或课表页面不可用",
+                    errorMessage = "教务登录已失效，请重新登录",
                     isNetworkError = false
                 )
             }
@@ -193,7 +404,7 @@ object CqustEamsParser {
         } catch (e: Exception) {
             EamsFetchResult(
                 success = false,
-                errorMessage = "教务课表解析异常: ${e.message}",
+                errorMessage = "教务课表获取失败，请稍后重试",
                 isNetworkError = true
             )
         }

@@ -30,6 +30,7 @@ import top.msfxp.schedule.ui.settings.UpdateCheckState
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
+import top.yukonga.miuix.kmp.icon.extended.Share
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -43,6 +44,7 @@ private const val GITHUB_REPO_URL = "https://github.com/yuexps/cqust-schedule-mi
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
+    onNavigateToLogs: () -> Unit = {},
     viewModel: AboutViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -80,6 +82,8 @@ fun AboutScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
         topBar = {
+            val shareTitle = stringResource(Res.string.about_share_title)
+            val shareText = stringResource(Res.string.about_share_text)
             SmallTopAppBar(
                 title = stringResource(Res.string.about_title),
                 navigationIcon = {
@@ -87,6 +91,22 @@ fun AboutScreen(
                         Icon(
                             imageVector = MiuixIcons.ChevronBackward,
                             contentDescription = stringResource(Res.string.common_back),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = {
+                            PlatformExternalActions.shareText(
+                                text = shareText,
+                                title = shareTitle
+                            )
+                        }
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Share,
+                            contentDescription = stringResource(Res.string.about_share_action),
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -220,6 +240,13 @@ fun AboutScreen(
                                     }
                                 }
                             }
+                        )
+
+                        // 诊断日志
+                        ArrowPreference(
+                            title = stringResource(Res.string.about_item_logs),
+                            summary = stringResource(Res.string.about_desc_logs),
+                            onClick = onNavigateToLogs
                         )
 
                         // 测试功能开关

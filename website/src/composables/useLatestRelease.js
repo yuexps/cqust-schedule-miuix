@@ -6,16 +6,20 @@ const DEFAULT_GITEE_URL = 'https://gitee.com/yuexps/cqust-schedule-miuix/release
 function buildPlatformUrls(tagName, asset, fallbackName, source) {
   const fileName = asset?.name || fallbackName
   const direct = asset?.browser_download_url
+  const explicitGithub = asset?.github_download_url
+  const explicitGitee = asset?.gitee_download_url
   return {
     name: fileName,
     githubUrl:
-      source === 'github' && direct
+      explicitGithub ||
+      (source === 'github' && direct
         ? direct
-        : `https://github.com/yuexps/cqust-schedule-miuix/releases/download/${tagName}/${fileName}`,
+        : `https://github.com/yuexps/cqust-schedule-miuix/releases/download/${tagName}/${fileName}`),
     giteeUrl:
-      source === 'gitee' && direct
+      explicitGitee ||
+      (source === 'gitee' && direct
         ? direct
-        : `https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/${tagName}/${fileName}`,
+        : `https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/${tagName}/${fileName}`),
   }
 }
 
@@ -68,6 +72,20 @@ async function syncLatestRelease() {
   if (inFlightPromise) return inFlightPromise
 
   inFlightPromise = (async () => {
+    try {
+      const manifestRes = await fetch(`./latest.json?_=${Date.now()}`)
+      if (manifestRes.ok) {
+        const info = extractReleaseInfo(await manifestRes.json(), 'manifest')
+        if (info) {
+          releaseInfo.value = info
+          versionText.value = info.tagName
+          return
+        }
+      }
+    } catch {
+      // 同源 latest.json 不可用时回退到 Gitee API
+    }
+
     try {
       const giteeRes = await fetch('https://gitee.com/api/v5/repos/yuexps/cqust-schedule-miuix/releases/latest')
       if (giteeRes.ok) {

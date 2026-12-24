@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import top.msfxp.schedule.util.AppLogger
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -156,7 +157,7 @@ class IosCalendarSync(
             } catch (e: CancellationException) {
                 throw e
             } catch (error: Exception) {
-                println("iOS calendar sync failed: ${error.message ?: "unknown error"}")
+                AppLogger.e("IosCalendarSync", "Calendar sync failed", error)
                 false
             }
         }
@@ -182,7 +183,7 @@ class IosCalendarSync(
                 throw e
             } catch (error: Exception) {
                 store.reset()
-                println("iOS calendar deletion failed: ${error.message ?: "unknown error"}")
+                AppLogger.e("IosCalendarSync", "Calendar deletion failed", error)
                 false
             }
         }

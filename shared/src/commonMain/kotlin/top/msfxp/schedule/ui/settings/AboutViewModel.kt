@@ -76,7 +76,7 @@ class AboutViewModel(
                                 tagName = cachedTag,
                                 body = settings.latestVersionBody,
                                 htmlUrl = if (isDirectApk) {
-                                    "https://github.com/yuexps/cqust-schedule-miuix/releases/tag/$cachedTag"
+                                    "https://cqust.msfxp.top/#/download?platform=android"
                                 } else {
                                     cachedUrl
                                 },

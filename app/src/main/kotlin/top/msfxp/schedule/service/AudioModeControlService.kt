@@ -8,8 +8,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.util.Log
 import androidx.core.app.NotificationCompat
+import top.msfxp.schedule.util.AppLogger
 import androidx.core.app.ServiceCompat
 import androidx.core.content.getSystemService
 import kotlinx.coroutines.CancellationException
@@ -49,7 +49,7 @@ class AudioModeControlService : Service() {
                 }
                 true
             } catch (e: Exception) {
-                Log.e(TAG, "Start AudioModeControlService failed, fallback to direct toggle", e)
+                AppLogger.e(TAG, "Start AudioModeControlService failed, fallback to direct toggle", e)
                 false
             }
             if (!started) {
@@ -91,7 +91,7 @@ class AudioModeControlService : Service() {
         try {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, foregroundType)
         } catch (e: Exception) {
-            Log.w(TAG, "startForeground failed, executing fallback and stopping service: ${e.message}")
+            AppLogger.w(TAG, "startForeground failed, executing fallback and stopping service: ${e.message}")
             activeTasks.incrementAndGet()
             serviceScope.launch {
                 try {
@@ -100,7 +100,7 @@ class AudioModeControlService : Service() {
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (ex: Exception) {
-                    Log.e(TAG, "Fallback toggleMode failed", ex)
+                    AppLogger.e(TAG, "Fallback toggleMode failed", ex)
                 } finally {
                     if (activeTasks.decrementAndGet() <= 0) {
                         stopSelf(latestStartId.get())
@@ -118,13 +118,13 @@ class AudioModeControlService : Service() {
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                Log.e(TAG, "Execute toggleMode in foreground service failed", e)
+                AppLogger.e(TAG, "Execute toggleMode in foreground service failed", e)
             } finally {
                 if (activeTasks.decrementAndGet() <= 0) {
                     try {
                         ServiceCompat.stopForeground(this@AudioModeControlService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     } catch (e: Exception) {
-                        Log.w(TAG, "stopForeground in finally failed: ${e.message}")
+                        AppLogger.w(TAG, "stopForeground in finally failed: ${e.message}")
                     }
                     stopSelf(latestStartId.get())
                 }
@@ -144,7 +144,7 @@ class AudioModeControlService : Service() {
         try {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         } catch (e: Exception) {
-            Log.w(TAG, "stopForeground on timeout failed: ${e.message}")
+            AppLogger.w(TAG, "stopForeground on timeout failed: ${e.message}")
         }
         stopSelf(startId)
     }

@@ -11,8 +11,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import android.util.Log
 import androidx.core.app.NotificationManagerCompat
+import top.msfxp.schedule.util.AppLogger
 import androidx.core.content.ContextCompat
 
 // 权限检测与系统设置跳转工具类
@@ -149,7 +149,7 @@ object PermissionHelper {
                 context.startActivity(intent)
                 return
             } catch (e: Exception) {
-                Log.w(TAG, "Start vendor autostart intent failed: ${e.message}")
+                AppLogger.w(TAG, "Start vendor autostart intent failed: ${e.message}")
             }
         }
         openAppDetailsSettings(context)
@@ -184,7 +184,7 @@ object PermissionHelper {
             }
             context.startActivity(intent)
         } catch (e: Exception) {
-            Log.e(TAG, "Open app details settings failed: ${e.message}")
+            AppLogger.e(TAG, "Open app details settings failed", e)
         }
     }
 }

@@ -86,7 +86,7 @@ actual object PlatformConfig {
         supportsDesktopWidget = false
     )
     actual var appVersionName: String =
-        (NSBundle.mainBundle.infoDictionary?.get("CFBundleShortVersionString") as? String) ?: "1.1.6"
+        (NSBundle.mainBundle.infoDictionary?.get("CFBundleShortVersionString") as? String) ?: "1.1.7"
 }
 
 // iOS 端 Ktor Darwin HTTP 客户端工厂
@@ -373,6 +373,23 @@ object IosPlatformExternalHandler : PlatformExternalHandler {
         runOnMainThread {
             platform.UIKit.UIPasteboard.generalPasteboard.string = text
         }
+    }
+
+    override fun shareText(text: String, title: String): Boolean {
+        if (text.isBlank()) return false
+        runOnMainThread {
+            val root = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return@runOnMainThread
+            var top = root
+            while (top.presentedViewController != null) {
+                top = top.presentedViewController ?: break
+            }
+            val activity = platform.UIKit.UIActivityViewController(
+                activityItems = listOf(text),
+                applicationActivities = null
+            )
+            top.presentViewController(activity, animated = true, completion = null)
+        }
+        return true
     }
 
     override fun joinQQGroup(key: String): Boolean {

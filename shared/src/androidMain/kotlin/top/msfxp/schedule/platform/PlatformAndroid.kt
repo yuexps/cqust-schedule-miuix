@@ -2,8 +2,8 @@ package top.msfxp.schedule.platform
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.util.Log
 import io.ktor.client.HttpClient
+import top.msfxp.schedule.util.AppLogger
 import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.HttpTimeout
 import java.security.KeyStore
@@ -27,7 +27,7 @@ actual object PlatformConfig {
         supportsInAppApkUpdate = true,
         supportsDesktopWidget = true
     )
-    actual var appVersionName: String = "1.1.6"
+    actual var appVersionName: String = "1.1.7"
 }
 
 // Android 端 Ktor HTTP 客户端工厂
@@ -112,7 +112,7 @@ private object AndroidKeyStoreCredentialCrypto : PlatformCredentialCrypto {
             cipherText.copyInto(combined, destinationOffset = iv.size)
             Base64.encode(combined)
         } catch (e: Exception) {
-            Log.e("LocalCrypto", "KeyStore encryption failed", e)
+            AppLogger.e("LocalCrypto", "KeyStore encryption failed", e)
             throw IllegalStateException("本地凭证加密失败", e)
         }
     }
@@ -129,7 +129,7 @@ private object AndroidKeyStoreCredentialCrypto : PlatformCredentialCrypto {
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), spec)
             cipher.doFinal(cipherText).decodeToString()
         } catch (e: Exception) {
-            Log.e("LocalCrypto", "KeyStore decryption failed", e)
+            AppLogger.e("LocalCrypto", "KeyStore decryption failed", e)
             ""
         }
     }

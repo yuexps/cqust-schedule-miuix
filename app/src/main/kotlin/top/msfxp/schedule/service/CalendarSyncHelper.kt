@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import top.msfxp.schedule.R
+import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.data.model.ExamRecord
 import top.msfxp.schedule.data.model.effectiveStartDate
 import top.msfxp.schedule.data.model.findSectionTimeSlot
@@ -146,7 +147,7 @@ class CalendarSyncHelper(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("CalendarSyncHelper", "Sync schedule to calendar failed", e)
+                AppLogger.e("CalendarSyncHelper", "Sync schedule to calendar failed", e)
                 false
             }
         }
@@ -266,11 +267,11 @@ class CalendarSyncHelper(
             remindersToDelete.isEmpty() &&
             remindersToInsertForExisting.isEmpty()
         ) {
-            android.util.Log.d("CalendarSyncHelper", "Calendar sync: already up-to-date, 0 changes needed.")
+            AppLogger.d("CalendarSyncHelper", "Calendar sync: already up-to-date, 0 changes needed.")
             return true
         }
 
-        android.util.Log.i(
+        AppLogger.i(
             "CalendarSyncHelper",
             "Incremental sync diff: insert=${eventsToInsert.size}, update=${eventsToUpdate.size}, " +
                     "deleteEvents=${eventsToDelete.size}, updateReminders=${remindersToInsertForExisting.size}, deleteReminders=${remindersToDelete.size}"
@@ -402,7 +403,7 @@ class CalendarSyncHelper(
             try {
                 context.contentResolver.query(uri, fallbackProjection, selection, selectionArgs, null)
             } catch (e: Exception) {
-                android.util.Log.e("CalendarSyncHelper", "Query existing events failed", e)
+                AppLogger.e("CalendarSyncHelper", "Query existing events failed", e)
                 null
             }
         }
@@ -465,7 +466,7 @@ class CalendarSyncHelper(
             val cursor = try {
                 context.contentResolver.query(uri, projection, selection, selectionArgs, null)
             } catch (e: Exception) {
-                android.util.Log.e("CalendarSyncHelper", "Query reminders failed", e)
+                AppLogger.e("CalendarSyncHelper", "Query reminders failed", e)
                 null
             }
 
@@ -536,7 +537,7 @@ class CalendarSyncHelper(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("CalendarSyncHelper", "Delete schedule calendar failed", e)
+                AppLogger.e("CalendarSyncHelper", "Delete schedule calendar failed", e)
                 false
             }
         }

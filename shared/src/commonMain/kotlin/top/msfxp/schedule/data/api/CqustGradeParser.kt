@@ -42,19 +42,11 @@ object CqustGradeParser {
 
             try {
                 for (projectId in targetProjects) {
-                    if (targetProjects.size > 1) {
-                        session.getFollowingRedirects("$baseUrl$GRADE_BASE_PATH!index.action?projectId=$projectId")
-                        session.getFollowingRedirects("$baseUrl$GRADE_BASE_PATH!innerIndex.action?projectId=$projectId")
-                        hasSwitchedProject = true
-                    }
-                    val html = fetchSemesterGradeHtml(session, baseUrl, semesterId)
-                    if (isSessionExpired(html)) {
-                        return GradeFetchResult(success = false, errorMessage = "教务会话已失效", isSessionExpired = true)
-                    }
-                    if (html.contains("FreeMarker template error", ignoreCase = true)) {
-                        continue
-                    }
-                    allItems.addAll(parseGradeTableHtml(html))
+                    val switchId = if (targetProjects.size > 1) projectId else null
+                    if (switchId != null) hasSwitchedProject = true
+                    val res = fetchSingleProject(session, semesterId, switchId)
+                    if (res.isSessionExpired) return res
+                    allItems.addAll(res.items)
                 }
             } finally {
                 if (hasSwitchedProject && targetProjects.last() != primaryProjectId && currentCoroutineContext().isActive) {
@@ -71,9 +63,42 @@ object CqustGradeParser {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            GradeFetchResult(success = false, errorMessage = "课程成绩获取异常: ${e.message}")
+            GradeFetchResult(success = false, errorMessage = "课程成绩获取失败，请稍后重试")
         }
     }
+
+    // 拉取单个项目指定学期的课程成绩（switchProjectId 非空时先切换项目会话）
+    suspend fun fetchSingleProject(
+        session: CqustWebVpnSession,
+        semesterId: String,
+        switchProjectId: String? = null
+    ): GradeFetchResult {
+        if (semesterId.isBlank()) {
+            return GradeFetchResult(success = true, items = emptyList())
+        }
+        val baseUrl = session.eamsBaseUrl ?: CqustVpnCrypto.buildVpnUrl("http", JWNEW_HOST, "/eams")
+        return try {
+            if (!switchProjectId.isNullOrBlank()) {
+                session.getFollowingRedirects("$baseUrl$GRADE_BASE_PATH!index.action?projectId=$switchProjectId")
+                session.getFollowingRedirects("$baseUrl$GRADE_BASE_PATH!innerIndex.action?projectId=$switchProjectId")
+            }
+            val html = fetchSemesterGradeHtml(session, baseUrl, semesterId)
+            if (isSessionExpired(html)) {
+                return GradeFetchResult(success = false, errorMessage = "教务登录已失效，请重新登录", isSessionExpired = true)
+            }
+            if (html.contains("FreeMarker template error", ignoreCase = true)) {
+                return GradeFetchResult(success = true, items = emptyList())
+            }
+            GradeFetchResult(success = true, items = parseGradeTableHtml(html))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            GradeFetchResult(success = false, errorMessage = "课程成绩获取失败，请稍后重试")
+        }
+    }
+
+    // 合并并去重多项目课程成绩
+    internal fun mergeGradeItems(items: List<RawGradeItem>): List<RawGradeItem> = deduplicateGrades(items)
 
     // 拉取指定学期的成绩列表 HTML 片段
     private suspend fun fetchSemesterGradeHtml(

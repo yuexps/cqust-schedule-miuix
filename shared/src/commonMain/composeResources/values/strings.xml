@@ -95,11 +95,19 @@
     <string name="login_show_password">显示密码</string>
     <string name="login_hide_password">隐藏密码</string>
     <string name="login_button_text">登录并同步</string>
-    <string name="login_progress_default">正在登录并同步...</string>
+    <string name="login_progress_default">正在登录并同步</string>
     <string name="login_error_empty_student_id">请输入学号</string>
     <string name="login_error_empty_password">请输入教务密码</string>
-    <string name="login_connecting_hint">正在连接教务系统...</string>
+    <string name="login_connecting_hint">正在连接</string>
     <string name="login_failed_general">登录失败，请检查网络或账号密码</string>
+    <string name="login_captcha_title">请输入图形验证码</string>
+    <string name="login_captcha_desc">该账号需要安全验证，请输入下方图片中的字符</string>
+    <string name="login_captcha_input_label">验证码</string>
+    <string name="login_captcha_refresh_hint">换一张</string>
+    <string name="login_captcha_error_empty">请输入验证码</string>
+    <string name="login_captcha_image_desc">图形验证码</string>
+    <string name="login_captcha_confirm">确认</string>
+    <string name="login_captcha_cancel">取消</string>
     <string name="login_disclaimer">当前周次依据行课起始日期推算，请自行对照校历校准。\n本课表仅供参考，不保证实时准确，请以教务处通知为准！\n本工具由个人独立开发，非学校官方发布。\n本程序仅用于技术交流学习，禁止滥用！\n数据仅保存在当前设备本地，保障隐私安全。</string>
 
     <!-- 设置主页面 -->
@@ -217,6 +225,7 @@
     <!-- 课程总览与详情页面 -->
     <string name="course_overview_title">课程总览</string>
     <string name="course_search_action">搜索课程</string>
+    <string name="course_search_placeholder">搜索课程名、课程号或教师</string>
     <string name="course_search_empty">没有匹配的课程，试试课程名、课程号或教师姓名</string>
     <string name="course_overview_credit_format">%1$s 学分</string>
     <string name="course_summary_label_theory">理论课</string>
@@ -389,6 +398,18 @@
     <string name="about_update_has_new">发现新版本 %1$s</string>
     <string name="about_item_qq_group">QQ交流群</string>
     <string name="about_desc_qq_group">重科课表 (767082393)</string>
+    <string name="about_item_logs">诊断日志</string>
+    <string name="about_desc_logs">查看与分享运行日志</string>
+    <string name="about_share_action">分享应用</string>
+    <string name="about_share_title">分享重科课表</string>
+    <string name="about_share_text">重科课表 - 支持理论/实践课表、考试与成绩同步：https://cqust.msfxp.top</string>
+    <string name="logs_title">诊断日志</string>
+    <string name="logs_action_share">分享</string>
+    <string name="logs_action_clear">清空</string>
+    <string name="logs_empty">暂无日志记录</string>
+    <string name="logs_share_failed_toast">暂无可分享的日志文件</string>
+    <string name="logs_cleared_toast">已清空日志</string>
+    <string name="logs_share_title">分享诊断日志</string>
     <string name="about_item_disclaimer">说明</string>
     <string name="about_update_dialog_btn_download">立即下载</string>
     <string name="about_update_dialog_btn_later">稍后再说</string>

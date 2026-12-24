@@ -332,10 +332,10 @@ jobs:
             PREV_TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
             if [ -n "$PREV_TAG" ]; then
               echo "Extracting changelog since previous tag: $PREV_TAG"
-              RELEASE_NOTES=$(git log "${PREV_TAG}..HEAD" --pretty=format:"- %s" --no-merges | grep -v "\[skip ci\]" || true)
+              RELEASE_NOTES=$(git log "${PREV_TAG}..HEAD" --pretty=format:"- %s" --no-merges | grep -vE "\[skip ci\]|chore\(website\): update latest\.json" || true)
             else
               echo "No previous tag found, extracting recent commits"
-              RELEASE_NOTES=$(git log -n 10 --pretty=format:"- %s" --no-merges | grep -v "\[skip ci\]" || true)
+              RELEASE_NOTES=$(git log -n 10 --pretty=format:"- %s" --no-merges | grep -vE "\[skip ci\]|chore\(website\): update latest\.json" || true)
             fi
             if [ -z "$RELEASE_NOTES" ]; then
               RELEASE_NOTES="常规体验优化与问题修复"
@@ -433,3 +433,54 @@ jobs:
             fi
             echo "Uploaded $(basename "$ASSET_FILE") (HTTP $UPLOAD_CODE)"
           done
+          echo "GITEE_PUBLISHED=true" >> "$GITHUB_ENV"
+
+      - name: Update website/public/latest.json
+        env:
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+          RELEASE_TITLE: ${{ needs.prepare.outputs.release_title }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          mkdir -p website/public
+          ASSETS_JSON="[]"
+          for ASSET_FILE in release_assets/*; do
+            [ -f "$ASSET_FILE" ] || continue
+            FILE_NAME=$(basename "$ASSET_FILE")
+            FILE_SIZE=$(wc -c < "$ASSET_FILE" | tr -d ' ')
+            GH_URL="https://github.com/yuexps/cqust-schedule-miuix/releases/download/${TAG_NAME}/${FILE_NAME}"
+            if [ "${GITEE_PUBLISHED:-false}" = "true" ]; then
+              GITEE_URL="https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/${TAG_NAME}/${FILE_NAME}"
+              PRIMARY_URL="$GITEE_URL"
+            else
+              GITEE_URL=""
+              PRIMARY_URL="$GH_URL"
+            fi
+            ASSETS_JSON=$(echo "$ASSETS_JSON" | jq \
+              --arg name "$FILE_NAME" \
+              --argjson size "$FILE_SIZE" \
+              --arg primary "$PRIMARY_URL" \
+              --arg gh "$GH_URL" \
+              --arg gitee "$GITEE_URL" \
+              '. + [{name: $name, size: $size, browser_download_url: $primary, github_download_url: $gh, gitee_download_url: $gitee}]')
+          done
+
+          jq -n \
+            --arg tag_name "$TAG_NAME" \
+            --arg name "$RELEASE_TITLE" \
+            --arg body "${RELEASE_NOTES:-}" \
+            --arg html_url "https://cqust.msfxp.top/#/download" \
+            --argjson assets "$ASSETS_JSON" \
+            '{tag_name: $tag_name, name: $name, body: $body, html_url: $html_url, assets: $assets}' \
+            > website/public/latest.json
+
+          if git diff --quiet website/public/latest.json && git ls-files --error-unmatch website/public/latest.json >/dev/null 2>&1; then
+            echo "website/public/latest.json unchanged, skipping push."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add website/public/latest.json
+          git commit -m "chore(website): update latest.json for ${TAG_NAME}"
+          git pull --rebase origin "$TARGET_BRANCH"
+          git push origin "HEAD:${TARGET_BRANCH}"

@@ -11,6 +11,7 @@ import top.msfxp.schedule.ui.login.CqustLoginScreen
 import top.msfxp.schedule.ui.schedule.WeeklyScheduleScreen
 import top.msfxp.schedule.ui.settings.SettingsScreen
 import top.msfxp.schedule.ui.settings.subscreens.AboutScreen
+import top.msfxp.schedule.ui.settings.subscreens.DiagnosticLogsScreen
 import top.msfxp.schedule.ui.settings.subscreens.PersonalizationScreen
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
@@ -151,6 +152,18 @@ fun App(platformSubScreens: PlatformSubScreens) {
                 // 关于应用二级页面
                 entry<Route.About> {
                     AboutScreen(
+                        onBack = {
+                            backStack.removeLastOrNull()
+                        },
+                        onNavigateToLogs = {
+                            navigate(Route.DiagnosticLogs)
+                        }
+                    )
+                }
+
+                // 诊断日志二级页面
+                entry<Route.DiagnosticLogs> {
+                    DiagnosticLogsScreen(
                         onBack = {
                             backStack.removeLastOrNull()
                         }

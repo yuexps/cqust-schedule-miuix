@@ -1,5 +1,6 @@
 package top.msfxp.schedule.data.api
 
+import kotlinx.datetime.LocalDate
 import top.msfxp.schedule.data.model.CourseGradeRecord
 import top.msfxp.schedule.data.model.buildGradeRecordId
 import top.msfxp.schedule.data.model.calculateSemesterGpa
@@ -9,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CqustParsersTest {
@@ -205,5 +207,53 @@ class CqustParsersTest {
 
         val practicalWeeks = CqustPracticalParser.parseWeeksList("1-3,100,29-999")
         assertEquals(listOf(1, 2, 3, 29, 30), practicalWeeks)
+    }
+
+    @Test
+    fun practicalParserExtractsCurrentWeekSafely() {
+        assertEquals(16, CqustPracticalParser.extractCurrentWeek("<div><strong>第16教学周</strong></div>"))
+        assertEquals(1, CqustPracticalParser.extractCurrentWeek("第 1 教学周"))
+        assertNull(CqustPracticalParser.extractCurrentWeek("第0教学周"))
+        assertNull(CqustPracticalParser.extractCurrentWeek("第99教学周"))
+        assertNull(CqustPracticalParser.extractCurrentWeek("无教学周信息"))
+    }
+
+    @Test
+    fun practicalParserReusesInitPageOnlyWhenValidAndTermMatches() {
+        val validContext = PracticalSessionContext(
+            actualBase = "https://web.cqust.edu.cn/http/token",
+            bookResultUrl = "https://web.cqust.edu.cn/http/token/StuExpbook/teach/bookResult.jsp",
+            initHtml = "<script>createPageBar(27, 10, 1)</script>",
+            detectedCurrentTerm = "2026-2027-1",
+            currentWeek = 16,
+            courseCodeMap = emptyMap()
+        )
+        assertTrue(CqustPracticalParser.canReuseInitPage(validContext, "2026-2027-1"))
+        assertFalse(CqustPracticalParser.canReuseInitPage(validContext, "2025-2026-2"))
+        assertFalse(CqustPracticalParser.canReuseInitPage(validContext.copy(initHtml = "<div>empty</div>"), "2026-2027-1"))
+        assertFalse(
+            CqustPracticalParser.canReuseInitPage(
+                validContext.copy(initHtml = "createPageBar(0,10,1) <form id='loginForm'>"),
+                "2026-2027-1"
+            )
+        )
+    }
+
+    @Test
+    fun inferSemesterStartDateFromWeekCalculatesMondayCorrectly() {
+        assertEquals(
+            LocalDate(2026, 9, 7),
+            inferSemesterStartDateFromWeek(LocalDate(2026, 12, 24), 16)
+        )
+        assertEquals(
+            LocalDate(2026, 9, 7),
+            inferSemesterStartDateFromWeek(LocalDate(2026, 9, 13), 1)
+        )
+        assertEquals(
+            LocalDate(2026, 8, 31),
+            inferSemesterStartDateFromWeek(LocalDate(2027, 1, 4), 19)
+        )
+        assertNull(inferSemesterStartDateFromWeek(LocalDate(2026, 12, 24), 0))
+        assertNull(inferSemesterStartDateFromWeek(LocalDate(2026, 12, 24), 31))
     }
 }

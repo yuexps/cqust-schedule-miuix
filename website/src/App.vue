@@ -19,13 +19,25 @@ const mobileNavItems = [
   { label: '关于' },
 ]
 
-function parseHashRoute() {
-  const raw = window.location.hash.replace(/^#\/?/, '').split('?')[0]
-  return VALID_ROUTES.includes(raw) ? raw : 'home'
+function detectDefaultPlatform() {
+  return /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? 'ios' : 'android'
 }
 
-const currentRoute = ref(parseHashRoute())
-const downloadPlatform = ref('android')
+function parseHashState() {
+  const cleaned = window.location.hash.replace(/^#\/?/, '')
+  const [rawRoute, rawQuery = ''] = cleaned.split('?')
+  const route = VALID_ROUTES.includes(rawRoute) ? rawRoute : 'home'
+  const params = new URLSearchParams(rawQuery)
+  const platformParam = (params.get('platform') || '').toLowerCase()
+  const platform = platformParam === 'ios' || platformParam === 'android'
+    ? platformParam
+    : detectDefaultPlatform()
+  return { route, platform }
+}
+
+const initialHashState = parseHashState()
+const currentRoute = ref(initialHashState.route)
+const downloadPlatform = ref(initialHashState.platform)
 
 const mobileNavIndex = computed({
   get: () => {
@@ -39,7 +51,7 @@ const mobileNavIndex = computed({
 
 function navigate(route, options = {}) {
   const target = VALID_ROUTES.includes(route) ? route : 'home'
-  if (options.platform) {
+  if (options.platform === 'ios' || options.platform === 'android') {
     downloadPlatform.value = options.platform
   }
   currentRoute.value = target
@@ -51,7 +63,9 @@ function navigate(route, options = {}) {
 }
 
 function handleHashChange() {
-  currentRoute.value = parseHashRoute()
+  const next = parseHashState()
+  currentRoute.value = next.route
+  downloadPlatform.value = next.platform
   window.scrollTo({ top: 0, behavior: 'instant' })
 }
 

@@ -1,6 +1,8 @@
 package top.msfxp.schedule.ui.login
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -26,12 +29,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
+import top.msfxp.schedule.platform.decodeImageBitmap
 import top.msfxp.schedule.shared.resources.*
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Show
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 教务登录界面
@@ -251,6 +256,136 @@ fun CqustLoginScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+            }
+        }
+
+        CaptchaDialog(
+            uiState = uiState,
+            onInputChange = viewModel::onCaptchaInputChanged,
+            onRefresh = viewModel::refreshCaptcha,
+            onDismiss = viewModel::dismissCaptchaDialog,
+            onConfirm = {
+                focusManager.clearFocus()
+                viewModel.submitCaptcha(onLoginSuccess)
+            }
+        )
+    }
+}
+
+// 图形验证码输入对话框
+@Composable
+private fun CaptchaDialog(
+    uiState: LoginUiState,
+    onInputChange: (String) -> Unit,
+    onRefresh: () -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val challenge = uiState.captchaChallenge
+    val captchaBitmap = remember(challenge?.imageBytes) {
+        challenge?.imageBytes?.let(::decodeImageBitmap)
+    }
+    // 弹窗内同步维护输入文本，避免异步 StateFlow 重组把光标重置到开头
+    var localInput by remember(challenge) { mutableStateOf(uiState.captchaInput) }
+    LaunchedEffect(uiState.captchaInput) {
+        if (uiState.captchaInput.isEmpty() && localInput.isNotEmpty()) {
+            localInput = ""
+        }
+    }
+
+    OverlayDialog(
+        show = challenge != null,
+        title = stringResource(Res.string.login_captcha_title),
+        summary = stringResource(Res.string.login_captcha_desc),
+        onDismissRequest = onDismiss
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = !uiState.isRefreshingCaptcha, onClick = onRefresh),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    when {
+                        uiState.isRefreshingCaptcha -> InfiniteProgressIndicator(modifier = Modifier.size(20.dp))
+                        captchaBitmap != null -> Image(
+                            bitmap = captchaBitmap,
+                            contentDescription = stringResource(Res.string.login_captcha_image_desc),
+                            contentScale = ContentScale.FillHeight,
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(8.dp))
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(Res.string.login_captcha_refresh_hint),
+                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                    color = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = !uiState.isRefreshingCaptcha, onClick = onRefresh)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                )
+            }
+
+            TextField(
+                value = localInput,
+                onValueChange = { newValue ->
+                    localInput = newValue
+                    onInputChange(newValue)
+                },
+                label = stringResource(Res.string.login_captcha_input_label),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        if (localInput.isNotBlank() && !uiState.isLoading) {
+                            onConfirm()
+                        }
+                    }
+                )
+            )
+
+            uiState.captchaError?.takeIf { it.isNotBlank() }?.let { errText ->
+                Text(
+                    text = errText,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = Color(0xFFD93025)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TextButton(
+                    text = stringResource(Res.string.login_captcha_cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    text = stringResource(Res.string.login_captcha_confirm),
+                    onClick = onConfirm,
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    enabled = !uiState.isLoading && localInput.isNotBlank(),
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }

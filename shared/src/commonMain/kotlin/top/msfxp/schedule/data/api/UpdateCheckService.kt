@@ -19,6 +19,10 @@ data class AppAsset(
     val name: String = "",
     @SerialName("browser_download_url")
     val browserDownloadUrl: String = "",
+    @SerialName("github_download_url")
+    val githubDownloadUrl: String = "",
+    @SerialName("gitee_download_url")
+    val giteeDownloadUrl: String = "",
     @SerialName("size")
     val size: Long = 0L
 )
@@ -41,8 +45,9 @@ data class AppRelease(
 typealias GithubAsset = AppAsset
 typealias GithubRelease = AppRelease
 
-// 应用更新检查服务 (优先 Gitee 快速通道，降级 GitHub 官方源)
+// 应用更新检查服务 (优先官网 latest.json，降级 Gitee，再降级 GitHub)
 object UpdateCheckService {
+    private const val WEBSITE_MANIFEST_URL = "https://cqust.msfxp.top/latest.json"
     private const val GITEE_API_BASE = "https://gitee.com/api/v5/repos"
     private const val GITHUB_API_BASE = "https://api.github.com/repos"
     private const val DEFAULT_OWNER = "yuexps"
@@ -62,12 +67,24 @@ object UpdateCheckService {
         )
     }
 
-    // 检查是否有新版本 Release (优先 Gitee，降级 GitHub)
+    // 检查是否有新版本 Release (优先官网 latest.json，依次降级 Gitee 与 GitHub)
     suspend fun fetchLatestRelease(
         owner: String = DEFAULT_OWNER,
         repo: String = DEFAULT_REPO,
         onFallbackToGithub: (() -> Unit)? = null
     ): Result<AppRelease> {
+        val manifestUrl = "$WEBSITE_MANIFEST_URL?_=${currentEpochMillis()}"
+        val manifestResult = try {
+            Result.success(fetchReleaseFromUrl(manifestUrl))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+        if (manifestResult.isSuccess) {
+            return manifestResult
+        }
+
         val giteeUrl = "$GITEE_API_BASE/$owner/$repo/releases/latest"
         val giteeResult = try {
             val release = fetchReleaseFromUrl(giteeUrl)
@@ -87,10 +104,10 @@ object UpdateCheckService {
             return giteeResult
         }
 
-        // Gitee 失败，通知降级回调
+        // 官网与 Gitee 均失败，通知降级回调
         onFallbackToGithub?.invoke()
 
-        // Gitee 失败时平滑降级至 GitHub 官方源
+        // 平滑降级至 GitHub 官方源
         val githubUrl = "$GITHUB_API_BASE/$owner/$repo/releases/latest"
         return try {
             Result.success(fetchReleaseFromUrl(githubUrl))

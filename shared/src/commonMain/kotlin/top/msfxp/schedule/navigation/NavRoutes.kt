@@ -46,4 +46,8 @@ sealed interface Route : NavKey {
     // 关于应用二级页面
     @Serializable
     data object About : Route
+
+    // 诊断日志二级页面
+    @Serializable
+    data object DiagnosticLogs : Route
 }

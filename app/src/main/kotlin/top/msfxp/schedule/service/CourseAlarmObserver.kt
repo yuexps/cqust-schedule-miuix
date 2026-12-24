@@ -1,8 +1,8 @@
 package top.msfxp.schedule.service
 
 import android.content.Context
-import android.util.Log
 import kotlinx.coroutines.CoroutineScope
+import top.msfxp.schedule.util.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -108,7 +108,7 @@ class CourseAlarmObserver(
             .distinctUntilChanged()
             .debounce(500L)
             .onEach { DndSchedulerWorker.triggerImmediately(context) }
-            .catch { e -> Log.e(TAG, "Alarm observer pipeline error", e) }
+            .catch { e -> AppLogger.e(TAG, "Alarm observer pipeline error", e) }
             .launchIn(scope)
 
         // 2. 桌面小组件刷新管道
@@ -133,7 +133,7 @@ class CourseAlarmObserver(
             .distinctUntilChanged()
             .debounce(500L)
             .onEach { updateAllAppWidgets(context) }
-            .catch { e -> Log.e(TAG, "Widget observer pipeline error", e) }
+            .catch { e -> AppLogger.e(TAG, "Widget observer pipeline error", e) }
             .launchIn(scope)
 
         // 3. 日历自动同步管道
@@ -161,7 +161,7 @@ class CourseAlarmObserver(
                     calendarSyncHelper.syncCurrentScheduleToCalendar()
                 }
             }
-            .catch { e -> Log.e(TAG, "Calendar observer pipeline error", e) }
+            .catch { e -> AppLogger.e(TAG, "Calendar observer pipeline error", e) }
             .launchIn(scope)
     }
 

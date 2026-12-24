@@ -5,10 +5,15 @@ import androidx.room.useWriterConnection
 import top.msfxp.schedule.util.currentEpochMillis
 import top.msfxp.schedule.util.ioDispatcher
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import top.msfxp.schedule.data.db.ScheduleDatabase
+import top.msfxp.schedule.util.minusDays
+import top.msfxp.schedule.util.previousOrSameMonday
+import top.msfxp.schedule.util.todayLocalDate
 import top.msfxp.schedule.data.model.Course
 import top.msfxp.schedule.data.model.CourseGradeRecord
 import top.msfxp.schedule.data.model.EXAM_TYPE_DEFAULT
@@ -27,6 +32,13 @@ import top.msfxp.schedule.data.repository.ExamRepository
 import top.msfxp.schedule.data.repository.GradeRepository
 import top.msfxp.schedule.data.repository.ScheduleRepository
 import top.msfxp.schedule.data.repository.SettingsRepository
+import top.msfxp.schedule.util.AppLogger
+
+// 需要用户输入图形验证码时抛出的携带会话挑战异常
+class CaptchaRequiredException(
+    message: String,
+    val challenge: CasCaptchaChallenge
+) : Exception(message)
 
 // 同步结果统计数据模型
 data class SyncResultSummary(
@@ -43,6 +55,9 @@ private data class ScheduleFetchBundle(
     val eamsResult: EamsFetchResult,
     val practicalItems: List<RawPracticalItem>,
     val practicalError: String? = null,
+    val practicalYearTerm: String? = null,
+    val practicalDefaultTerm: String? = null,
+    val practicalCurrentWeek: Int? = null,
     val examResult: ExamFetchResult? = null,
     val gradeResult: GradeFetchResult? = null
 )
@@ -62,6 +77,8 @@ class CqustSyncManager(
         passwordRaw: String,
         targetSemesterId: String? = null,
         allowEmpty: Boolean = true,
+        captchaChallenge: CasCaptchaChallenge? = null,
+        captchaInput: String = "",
         onProgress: ((String) -> Unit)? = null
     ): Result<SyncResultSummary> = withContext(ioDispatcher) {
         val sid = studentId.trim()
@@ -70,16 +87,42 @@ class CqustSyncManager(
         if (sid.isEmpty()) return@withContext Result.failure(IllegalArgumentException("学号不能为空"))
         if (pwd.isEmpty()) return@withContext Result.failure(IllegalArgumentException("密码不能为空"))
 
-        // 1. 建立教务传输会话
-        val connectResult = CqustCasAuthClient.connect(sid, pwd, onProgress)
-        if (connectResult.isFailure) {
-            return@withContext Result.failure(connectResult.exceptionOrNull() ?: Exception("教务网络连接失败"))
+        // 1. 统一身份认证登录获取 WebVPN 会话
+        val syncStartMs = currentEpochMillis()
+        AppLogger.i("SyncManager", "Start sync (hasTargetSemester=${!targetSemesterId.isNullOrBlank()}, withCaptcha=${captchaChallenge != null})")
+        onProgress?.invoke("正在登录")
+        val casResult = CqustCasAuthClient.login(
+            studentId = sid,
+            passwordRaw = pwd,
+            captchaChallenge = captchaChallenge,
+            captchaInput = captchaInput
+        )
+        if (!casResult.success || casResult.session == null) {
+            val errMsg = casResult.errorMessage ?: "登录失败，请检查账号或网络"
+            val challenge = casResult.captchaChallenge
+            if (casResult.isNeedCaptcha && challenge != null) {
+                AppLogger.w("SyncManager", "Captcha required")
+                return@withContext Result.failure(CaptchaRequiredException(errMsg, challenge))
+            }
+            AppLogger.e("SyncManager", "CAS login failed: $errMsg")
+            return@withContext Result.failure(Exception(errMsg))
         }
-        val session = connectResult.getOrThrow()
+        val session = casResult.session
 
-        // 2. 抓取课表与考试数据
-        onProgress?.invoke("正在同步课表数据")
-        val fetchBundle = fetchScheduleData(session, sid, targetSemesterId, onProgress)
+        // 2. 预查本地学期映射，避免实践分支等待教务系统
+        val localPracticalTerm = targetSemesterId?.takeIf { it.isNotBlank() }?.let { semId ->
+            scheduleRepository.getSemesterById(semId)?.let { "${it.schoolYear}-${it.name}" }
+        }
+
+        // 3. 并行接入教务系统与实践系统并抓取全量数据
+        onProgress?.invoke("正在接入系统")
+        val fetchBundle = fetchScheduleData(
+            session = session,
+            studentId = sid,
+            targetSemesterId = targetSemesterId,
+            localPracticalTerm = localPracticalTerm,
+            onProgress = onProgress
+        )
         val eamsResult = fetchBundle.eamsResult
         val practicalItems = fetchBundle.practicalItems
 
@@ -100,7 +143,7 @@ class CqustSyncManager(
         val semesterId = eamsResult.semesterId?.ifBlank { null }
             ?: eamsResult.semesters.firstOrNull()?.id.orEmpty()
         if (semesterId.isBlank()) {
-            return@withContext Result.failure(Exception("未能确定当前学期标识，同步已终止"))
+            return@withContext Result.failure(Exception("未能识别当前学期，已取消同步"))
         }
 
         // 3. 构建时空原子矩阵（继承该学期已有课程配色）
@@ -116,7 +159,16 @@ class CqustSyncManager(
 
         // 4. 单事务原子持久化
         try {
-            val semesterEntities = buildSemesterEntities(eamsResult, semesterId)
+            val calibratedStartDate = if (
+                fetchBundle.practicalCurrentWeek != null &&
+                !fetchBundle.practicalYearTerm.isNullOrBlank() &&
+                fetchBundle.practicalYearTerm == fetchBundle.practicalDefaultTerm
+            ) {
+                inferSemesterStartDateFromWeek(todayLocalDate(), fetchBundle.practicalCurrentWeek)
+            } else {
+                null
+            }
+            val semesterEntities = buildSemesterEntities(eamsResult, semesterId, calibratedStartDate)
             val examRecords = buildExamRecords(
                 result = fetchBundle.examResult,
                 tableId = tableId,
@@ -153,95 +205,103 @@ class CqustSyncManager(
             }
             persistProfileAndCredentials(sid, pwd, eamsResult.profile)
 
-            Result.success(
-                SyncResultSummary(
-                    regularCount = buildResult.theoryCourseCount,
-                    practicalCount = buildResult.practicalCourseCount,
-                    examCount = examRecords?.size ?: 0,
-                    gradeCount = gradeRecords?.size ?: 0
-                )
+            val summary = SyncResultSummary(
+                regularCount = buildResult.theoryCourseCount,
+                practicalCount = buildResult.practicalCourseCount,
+                examCount = examRecords?.size ?: 0,
+                gradeCount = gradeRecords?.size ?: 0
             )
+            val elapsedMs = currentEpochMillis() - syncStartMs
+            AppLogger.i(
+                "SyncManager",
+                "Sync completed in ${elapsedMs}ms: regular=${summary.regularCount}, practical=${summary.practicalCount}, exam=${summary.examCount}, grade=${summary.gradeCount}"
+            )
+            Result.success(summary)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.failure(Exception("课表数据入库失败: ${e.message}", e))
+            AppLogger.e("SyncManager", "Save schedule failed", e)
+            Result.failure(Exception("课表保存失败，请重试", e))
         }
     }
 
-    // 协同抓取教务常规课表、实践课表、考试安排与课程成绩（EAMS 内按序执行避免多项目 Session 竞态）
+    // 并行执行教务（SSO + 按项目屏障并发）与实践（SSO + 首页复用）两条独立主线
     private suspend fun fetchScheduleData(
         session: CqustWebVpnSession,
         studentId: String,
         targetSemesterId: String?,
+        localPracticalTerm: String?,
         onProgress: ((String) -> Unit)?
-    ): ScheduleFetchBundle {
-        val (eamsBundle, practicalResult) = coroutineScope {
-            val practicalDeferred = if (targetSemesterId == null) {
-                async {
-                    CqustPracticalParser.fetchAndParse(
-                        session = session,
-                        studentId = studentId,
-                        targetYearTerm = null
-                    )
-                }
-            } else null
+    ): ScheduleFetchBundle = coroutineScope {
+        val semCalendarDeferred = CompletableDeferred<Pair<List<Semester>, String>>()
 
-            val eamsDeferred = async {
-                val eamsResult = CqustEamsParser.fetchAndParse(
-                    session = session,
-                    studentId = studentId,
-                    targetSemesterId = targetSemesterId,
-                    onProgress = onProgress
+        val practicalDeferred = async {
+            val initResult = CqustPracticalParser.initSession(session)
+            if (initResult.isFailure) {
+                return@async PracticalFetchResult(
+                    success = false,
+                    errorMessage = initResult.exceptionOrNull()?.message ?: "实践课表初始化失败"
                 )
-                if (!eamsResult.success) {
-                    return@async Triple(eamsResult, null, null)
-                }
-                val resolvedSemesterId = eamsResult.semesterId?.ifBlank { null }
-                    ?: eamsResult.semesters.firstOrNull()?.id.orEmpty()
-                val projectIds = eamsResult.projectIds
-
-                onProgress?.invoke("正在获取考试安排")
-                val examResult = CqustExamParser.fetchAndParse(
-                    session = session,
-                    semesterId = resolvedSemesterId.ifBlank { null },
-                    projectIds = projectIds
-                )
-
-                onProgress?.invoke("正在获取课程成绩")
-                val gradeResult = CqustGradeParser.fetchAndParse(
-                    session = session,
-                    semesterId = resolvedSemesterId,
-                    projectIds = projectIds
-                )
-                Triple(eamsResult, examResult, gradeResult)
             }
-
-            eamsDeferred.await() to practicalDeferred?.await()
+            val context = initResult.getOrThrow()
+            val resolvedTerm = when {
+                targetSemesterId.isNullOrBlank() -> null
+                !localPracticalTerm.isNullOrBlank() -> localPracticalTerm
+                else -> {
+                    val (semesters, activeId) = semCalendarDeferred.await()
+                    val matched = semesters.find { it.id == activeId } ?: semesters.firstOrNull()
+                    matched?.let { "${it.schoolYear}-${it.name}" }
+                }
+            }
+            CqustPracticalParser.fetchPages(context, session, resolvedTerm)
         }
 
-        val (eamsResult, examResult, gradeResult) = eamsBundle
-
-        var practicalItems = emptyList<RawPracticalItem>()
-        var practicalError: String? = null
-        if (practicalResult != null && practicalResult.success) {
-            practicalItems = practicalResult.items
-        } else if (practicalResult != null && practicalResult.errorMessage?.contains("缺少课程代码") == true) {
-            practicalError = practicalResult.errorMessage
-        } else if (targetSemesterId != null) {
-            val semesterId = eamsResult.semesterId ?: eamsResult.semesters.firstOrNull()?.id.orEmpty()
-            val semInfo = eamsResult.semesters.find { it.id == semesterId } ?: eamsResult.semesters.firstOrNull()
-            val practicalTerm = if (semInfo != null) "${semInfo.schoolYear}-${semInfo.name}" else null
-
-            onProgress?.invoke("正在获取学期实践课表")
-            val termResult = CqustPracticalParser.fetchAndParse(session, studentId, practicalTerm)
-            if (termResult.success) {
-                practicalItems = termResult.items
-            } else if (termResult.errorMessage?.contains("缺少课程代码") == true) {
-                practicalError = termResult.errorMessage
+        val eamsDeferred = async {
+            val eamsConn = CqustCasAuthClient.connectEams(session)
+            if (eamsConn.isFailure) {
+                if (!semCalendarDeferred.isCompleted) {
+                    semCalendarDeferred.complete(emptyList<Semester>() to targetSemesterId.orEmpty())
+                }
+                val errMsg = eamsConn.exceptionOrNull()?.message ?: "教务系统单点登录失败"
+                return@async EamsBundleResult(EamsFetchResult(success = false, errorMessage = errMsg))
+            }
+            CqustEamsParser.fetchAllWithExtras(
+                session = session,
+                studentId = studentId,
+                targetSemesterId = targetSemesterId,
+                onSemesterCalendarReady = { semesters, resolvedId ->
+                    if (!semCalendarDeferred.isCompleted) {
+                        semCalendarDeferred.complete(semesters to resolvedId)
+                    }
+                },
+                onProgress = onProgress
+            ).also {
+                if (!semCalendarDeferred.isCompleted) {
+                    semCalendarDeferred.complete(it.eamsResult.semesters to it.eamsResult.semesterId.orEmpty())
+                }
             }
         }
 
-        return ScheduleFetchBundle(eamsResult, practicalItems, practicalError, examResult, gradeResult)
+        val eamsBundle = eamsDeferred.await()
+        val practicalResult = practicalDeferred.await()
+
+        val practicalItems = if (practicalResult.success) practicalResult.items else emptyList()
+        val practicalError = if (!practicalResult.success && practicalResult.errorMessage?.contains("缺少课程代码") == true) {
+            practicalResult.errorMessage
+        } else {
+            null
+        }
+
+        ScheduleFetchBundle(
+            eamsResult = eamsBundle.eamsResult,
+            practicalItems = practicalItems,
+            practicalError = practicalError,
+            practicalYearTerm = practicalResult.yearTerm,
+            practicalDefaultTerm = practicalResult.defaultYearTerm,
+            practicalCurrentWeek = practicalResult.currentWeek,
+            examResult = eamsBundle.examResult,
+            gradeResult = eamsBundle.gradeResult
+        )
     }
 
     // 构建课程成绩实体并绑定唯一课程主键
@@ -316,15 +376,17 @@ class CqustSyncManager(
         }
     }
 
-    // 构建学期实体列表（保留已有开学日期与总周数配置）
+    // 构建学期实体列表（优先级：本地已有 startDate > 实践页教学周反推 > 默认估算）
     private suspend fun buildSemesterEntities(
         eamsResult: EamsFetchResult,
-        activeSemesterId: String
+        activeSemesterId: String,
+        calibratedStartDate: LocalDate? = null
     ): List<Semester> {
         val semesterEntities = mutableListOf<Semester>()
         for (semInfo in eamsResult.semesters) {
             val existing = scheduleRepository.getSemesterById(semInfo.id)
             val startDate = existing?.startDate?.ifBlank { null }
+                ?: (if (semInfo.id == activeSemesterId) calibratedStartDate?.toString() else null)
                 ?: semInfo.effectiveStartDate.toString()
 
             semesterEntities.add(
@@ -400,4 +462,10 @@ object LocalCrypto {
 
     fun decrypt(encryptedText: String): String =
         top.msfxp.schedule.platform.PlatformCryptoProvider.credentialCrypto.decrypt(encryptedText)
+}
+
+// 根据当前日期与教学周反推第 1 周周一开学日期
+internal fun inferSemesterStartDateFromWeek(today: LocalDate, currentWeek: Int): LocalDate? {
+    if (currentWeek !in 1..30) return null
+    return today.previousOrSameMonday().minusDays((currentWeek - 1) * 7)
 }

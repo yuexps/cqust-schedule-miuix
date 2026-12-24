@@ -9,6 +9,7 @@ import org.koin.mp.KoinPlatformTools
 import platform.UIKit.UIViewController
 import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.platform.IosCalendarSync
+import top.msfxp.schedule.platform.IosLogFileStore
 import top.msfxp.schedule.platform.IosNotificationScheduler
 import top.msfxp.schedule.platform.IosPlatformExternalHandler
 import top.msfxp.schedule.platform.PlatformExternalActions
@@ -17,6 +18,7 @@ import top.msfxp.schedule.platform.installIosNotificationCenterDelegate
 import top.msfxp.schedule.platform.iosModule
 import top.msfxp.schedule.ui.IosCalendarSyncScreen
 import top.msfxp.schedule.ui.IosPreClassReminderScreen
+import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.iosCoroutineExceptionHandler
 import top.msfxp.schedule.util.ioDispatcher
 
@@ -29,6 +31,11 @@ fun initIosDependencies() {
     if (isIosInitialized) return
 
     PlatformExternalActions.delegate = IosPlatformExternalHandler
+    AppLogger.platformPrinter = { level, tag, message, throwable ->
+        val suffix = throwable?.let { " (${it::class.simpleName}: ${it.message})" }.orEmpty()
+        println("[ios] [${level.label}] [$tag] $message$suffix")
+    }
+    AppLogger.attachFileStore(IosLogFileStore())
     installIosNotificationCenterDelegate()
 
     startKoin {

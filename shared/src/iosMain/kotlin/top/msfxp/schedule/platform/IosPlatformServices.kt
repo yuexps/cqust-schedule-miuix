@@ -178,17 +178,11 @@ object IosPlatformStringProvider : PlatformStringProvider {
     override fun testCourseDefaultTeacher(): String = "张老师"
 }
 
-// iOS 端版本发布跳转实现
+// iOS 端版本发布跳转实现（统一打开官网 iOS 下载与自签教程页）
 object IosPlatformReleaseInstaller : PlatformReleaseInstaller {
     override fun processReleaseDownload(release: AppRelease, onNotify: (String) -> Unit): Boolean {
-        val candidate = release.htmlUrl.trim()
-        val url = when {
-            candidate.isNotBlank() && !candidate.endsWith(".apk", ignoreCase = true) -> candidate
-            release.tagName.isNotBlank() -> "https://github.com/yuexps/cqust-schedule-miuix/releases/tag/${release.tagName}"
-            else -> "https://github.com/yuexps/cqust-schedule-miuix/releases"
-        }
-        val opened = IosPlatformExternalHandler.openBrowser(url)
-        if (opened) onNotify("已在浏览器打开新版本页面")
+        val opened = IosPlatformExternalHandler.openBrowser("https://cqust.msfxp.top/#/download?platform=ios")
+        if (opened) onNotify("已在浏览器打开下载页面")
         return opened
     }
 }

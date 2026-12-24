@@ -27,6 +27,7 @@ data class PlatformMapAppItem(
 interface PlatformExternalHandler {
     fun openBrowser(url: String): Boolean
     fun copyToClipboard(text: String, label: String = "Text")
+    fun shareText(text: String, title: String = ""): Boolean
     fun joinQQGroup(key: String): Boolean
     fun showToast(message: String)
     fun getAvailableMapApps(): List<PlatformMapAppItem>
@@ -64,6 +65,7 @@ object PlatformExternalActions : PlatformExternalHandler {
 
     override fun openBrowser(url: String): Boolean = delegate.openBrowser(url)
     override fun copyToClipboard(text: String, label: String) = delegate.copyToClipboard(text, label)
+    override fun shareText(text: String, title: String): Boolean = delegate.shareText(text, title)
     override fun joinQQGroup(key: String): Boolean = delegate.joinQQGroup(key)
     override fun showToast(message: String) = delegate.showToast(message)
     override fun getAvailableMapApps(): List<PlatformMapAppItem> = delegate.getAvailableMapApps()
@@ -74,6 +76,7 @@ object PlatformExternalActions : PlatformExternalHandler {
 private object NoOpPlatformExternalHandler : PlatformExternalHandler {
     override fun openBrowser(url: String): Boolean = false
     override fun copyToClipboard(text: String, label: String) = Unit
+    override fun shareText(text: String, title: String): Boolean = false
     override fun joinQQGroup(key: String): Boolean = false
     override fun showToast(message: String) = Unit
     override fun getAvailableMapApps(): List<PlatformMapAppItem> = emptyList()

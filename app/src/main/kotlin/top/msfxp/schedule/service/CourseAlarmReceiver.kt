@@ -7,8 +7,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
-import android.util.Log
 import android.os.Build
+import top.msfxp.schedule.util.AppLogger
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import kotlinx.coroutines.CancellationException
@@ -88,7 +88,7 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
                             sp.edit().remove(KEY_PREV_DND_FILTER).remove(KEY_WAS_DND_BY_APP).apply()
                         }
                     } catch (e: Exception) {
-                        Log.e(TAG, "Toggle DND filter failed", e)
+                        AppLogger.e(TAG, "Toggle DND filter failed", e)
                     }
                 }
                 AutoControlMode.SILENT -> {
@@ -108,7 +108,7 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
                                 audioManager.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_MUTE, 0)
                                 audioManager.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_MUTE, 0)
                             } catch (e: Exception) {
-                                Log.w(TAG, "Auxiliary stream mute failed: ${e.message}")
+                                AppLogger.w(TAG, "Auxiliary stream mute failed: ${e.message}")
                             }
                         } else {
                             val wasMutedByApp = sp.getBoolean(KEY_WAS_MUTED_BY_APP, false)
@@ -119,13 +119,13 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
                                     audioManager.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_UNMUTE, 0)
                                     audioManager.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_UNMUTE, 0)
                                 } catch (e: Exception) {
-                                    Log.w(TAG, "Auxiliary stream unmute failed: ${e.message}")
+                                    AppLogger.w(TAG, "Auxiliary stream unmute failed: ${e.message}")
                                 }
                             }
                             sp.edit().remove(KEY_PREV_RINGER_MODE).remove(KEY_WAS_MUTED_BY_APP).apply()
                         }
                     } catch (e: Exception) {
-                        Log.e(TAG, "Toggle silent mode failed", e)
+                        AppLogger.e(TAG, "Toggle silent mode failed", e)
                     }
                 }
             }
@@ -223,7 +223,7 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Process alarm broadcast failed", e)
+                AppLogger.e(TAG, "Process alarm broadcast failed", e)
             } finally {
                 pendingResult.finish()
             }

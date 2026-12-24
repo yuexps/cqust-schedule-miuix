@@ -51,25 +51,16 @@ object CqustExamParser {
 
             try {
                 for (projectId in targetProjects) {
-                    if (targetProjects.size > 1) {
-                        session.getFollowingRedirects("$baseUrl/stdExamTable!index.action?projectId=$projectId")
-                        session.getFollowingRedirects("$baseUrl/stdExamTable!innerIndex.action?projectId=$projectId")
-                        hasSwitchedProject = true
-                    }
-                    val html = fetchExamTableHtml(session, baseUrl, semesterId)
-                    if (isSessionExpired(html)) {
-                        return ExamFetchResult(success = false, errorMessage = "教务会话已失效", isSessionExpired = true)
-                    }
-                    if (isEmptyExamPage(html)) {
-                        anySucceeded = true
-                        continue
-                    }
-                    if (!html.contains("formTable", ignoreCase = true)) {
-                        lastError = "考试页面结构异常"
+                    val switchId = if (targetProjects.size > 1) projectId else null
+                    if (switchId != null) hasSwitchedProject = true
+                    val res = fetchSingleProject(session, semesterId, switchId)
+                    if (res.isSessionExpired) return res
+                    if (!res.success) {
+                        lastError = res.errorMessage
                         continue
                     }
                     anySucceeded = true
-                    allItems.addAll(parseExamHtml(html))
+                    allItems.addAll(res.items)
                 }
             } finally {
                 if (hasSwitchedProject && targetProjects.last() != primaryProjectId && currentCoroutineContext().isActive) {
@@ -89,9 +80,42 @@ object CqustExamParser {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            ExamFetchResult(success = false, errorMessage = "考试信息获取异常: ${e.message}")
+            ExamFetchResult(success = false, errorMessage = "考试信息获取失败，请稍后重试")
         }
     }
+
+    // 拉取单个项目指定学期的考试安排（switchProjectId 非空时先切换项目会话）
+    suspend fun fetchSingleProject(
+        session: CqustWebVpnSession,
+        semesterId: String? = null,
+        switchProjectId: String? = null
+    ): ExamFetchResult {
+        val baseUrl = session.eamsBaseUrl ?: CqustVpnCrypto.buildVpnUrl("http", JWNEW_HOST, "/eams")
+        return try {
+            if (!switchProjectId.isNullOrBlank()) {
+                session.getFollowingRedirects("$baseUrl/stdExamTable!index.action?projectId=$switchProjectId")
+                session.getFollowingRedirects("$baseUrl/stdExamTable!innerIndex.action?projectId=$switchProjectId")
+            }
+            val html = fetchExamTableHtml(session, baseUrl, semesterId)
+            if (isSessionExpired(html)) {
+                return ExamFetchResult(success = false, errorMessage = "教务登录已失效，请重新登录", isSessionExpired = true)
+            }
+            if (isEmptyExamPage(html)) {
+                return ExamFetchResult(success = true, items = emptyList())
+            }
+            if (!html.contains("formTable", ignoreCase = true)) {
+                return ExamFetchResult(success = false, errorMessage = "考试页面结构异常")
+            }
+            ExamFetchResult(success = true, items = parseExamHtml(html))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ExamFetchResult(success = false, errorMessage = "考试信息获取失败，请稍后重试")
+        }
+    }
+
+    // 合并并去重多项目考试条目
+    internal fun mergeExamItems(items: List<RawExamItem>): List<RawExamItem> = sortAndDeduplicate(items)
 
     // 拉取单个项目指定学期的考试表 HTML
     private suspend fun fetchExamTableHtml(

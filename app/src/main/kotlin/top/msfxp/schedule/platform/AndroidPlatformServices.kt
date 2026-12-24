@@ -6,8 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
+import top.msfxp.schedule.util.AppLogger
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -182,7 +182,7 @@ class AndroidPlatformAutomationTester(private val context: Context) : PlatformAu
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("AutomationTester", "testToggleModeImmediately failed", e)
+            AppLogger.e("AutomationTester", "testToggleModeImmediately failed", e)
         } finally {
             withContext(NonCancellable) {
                 AudioModeControlService.applyMode(context, false, mode)
@@ -252,6 +252,21 @@ class AndroidPlatformExternalHandler(private val context: Context) : PlatformExt
 
     override fun copyToClipboard(text: String, label: String) =
         AppActionHelper.copyToClipboard(context, text, label)
+
+    override fun shareText(text: String, title: String): Boolean {
+        if (text.isBlank()) return false
+        return runCatching {
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            val chooser = Intent.createChooser(sendIntent, title.ifBlank { null }).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            true
+        }.getOrDefault(false)
+    }
 
     override fun joinQQGroup(key: String): Boolean = AppActionHelper.joinQQGroup(context, key)
 
