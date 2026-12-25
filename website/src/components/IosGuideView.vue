@@ -92,6 +92,11 @@ function openExternal(url) {
           </div>
           <MiuixDivider />
           <div class="ios-faq-item">
+            <div class="ios-faq-q">「纯净版」和「含桌面小组件版」有什么区别？</div>
+            <div class="ios-faq-a">纯净版不含 Widget 扩展，免费 Apple ID 自签兼容性最好；含小组件版内置今日/今明课程小组件，但需签名工具同时签发并保留 App Group 权限才能与主应用共享课表数据。</div>
+          </div>
+          <MiuixDivider />
+          <div class="ios-faq-item">
             <div class="ios-faq-q">设置里找不到「开发者模式」？</div>
             <div class="ios-faq-a">需先完成一次 IPA 安装后，该开关才会在「设置 → 隐私与安全性」底部出现。</div>
           </div>

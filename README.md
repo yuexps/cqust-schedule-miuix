@@ -4,23 +4,29 @@
 
 ## 核心特性
 
-- **教务极速同步**：支持统一身份认证（CAS）与校外 WebVPN 隧道直连，一键同步理论课表、集中实践/实验排课、考试安排与课程成绩（支持多培养项目/微专业合并）；
-- **考试与成绩总览**：课程总览页集成考试周次映射、座位号展示、标考/非标标记，以及学期 GPA 汇总与成绩分项；
-- **HyperOS / Miuix 设计**：遵循 Miuix 视觉规范，支持自定义壁纸裁剪与暗度调节、16 色课程调色板与卡片不透明度微调；
-- **课堂提醒与自动化**：课前横幅通知提醒（Android 精确闹钟 / iOS 7 天滑动窗口本地通知），Android 端支持课中自动静音 / 勿扰模式（DND）与下课恢复；
-- **日历、微件与调课**：支持系统独立日历同步、桌面快捷课表微件、课程移动/调换/停课与记录还原，以及校内教学楼地图步行导航；
+- **教务极速同步**：支持统一身份认证（CAS、含图形验证码弹窗）与校外 WebVPN 隧道直连，并行化同步理论课表、集中实践/实验排课、考试安排与课程成绩（支持多培养项目/微专业合并）；
+- **考试、成绩与搜索**：课程总览页集成课程搜索、考试周次映射、座位号展示、标考/非标标记，以及学期 GPA 汇总与成绩分项；
+- **HyperOS / Miuix 质感**：基于 Miuix，支持玻璃/纯色两档材质与全屏课表外观编辑器（草稿实时预览、网格虚线开关）；支持自定义壁纸库（最多 5 张）、原创校园涂鸦预置壁纸、16 色课程调色板与卡片不透明度微调；
+- **双端桌面小组件**：Android 提供今日课程（4×2）、今明课程（4×2）极简柔白小组件，iOS 提供 `CourseWidget` Extension，同节次课程合并展示；
+- **课堂提醒与自动化**：课前横幅通知提醒（Android 精确闹钟 / iOS 7 天滑动窗口本地通知与前台通知展示），Android 端支持课中自动静音 / 勿扰模式（DND）与下课恢复；
+- **日历、调课与导航**：支持系统独立日历同步、课程移动/调换/停课与记录还原、校内教学楼地图步行导航，以及统一诊断日志查看/分享；
 - **纯净安全**：无广告、无推广，账号凭据经 AndroidKeyStore / iOS Keychain 加密存储于本地设备。
 
 ## 技术栈
 
 - **跨平台架构**：Kotlin Multiplatform (`shared` + `app` + `iosApp`)，JDK 21
-- **界面架构**：Compose Multiplatform + [Miuix](https://github.com/miuix-kotlin/miuix)
+- **界面架构**：Compose Multiplatform + [Miuix](https://github.com/miuix-kotlin/miuix)（`miuix-glass` / `miuix-material` / `miuix-icons-symbol`）
 - **数据持久化**：Room KMP (v4) + DataStore Preferences
 - **网络与依赖注入**：Ktor (Android / Darwin 引擎) + Koin
-- **后台与系统能力**：WorkManager（Android）、`UNUserNotificationCenter`（iOS）
-- **目标平台**：Android (`arm64-v8a`，minSdk 31) / iOS (SwiftUI 宿主 + `ComposeApp` Framework)
+- **后台与系统能力**：WorkManager（Android）、`UNUserNotificationCenter` / WidgetKit（iOS）
+- **目标平台**：Android (`minSdk 33` / Android 13+，提供 `arm64-v8a` / `x86_64` 双包) / iOS (SwiftUI 宿主 + `ComposeApp` Framework，提供纯净自签版与含小组件版双 IPA)
 
 > **校区适配说明**：目前教室地点解析与楼栋映射已覆盖 **虎溪校区** 及 **金凤校区北区**（`CourseLocationFormatter.kt`）；未匹配到的地点保持教务原始文本，欢迎继续提交 PR 补充。
+
+## 下载与官网
+
+- **项目官网**：<https://cqust.msfxp.top/>（含在线预览、多架构/双版本下载与 iOS 自签教程）
+- **发布渠道**：[GitHub Releases](https://github.com/yuexps/cqust-schedule-miuix/releases/latest) · [Gitee 镜像](https://gitee.com/yuexps/cqust-schedule-miuix/releases/latest)
 
 ## 许可协议
 

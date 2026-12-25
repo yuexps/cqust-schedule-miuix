@@ -1,8 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { MiuixTabRow, MiuixDialog, MiuixButton, MiuixNavigationBar, MiuixSnackbarHost } from 'miuix-vue'
+import { MiuixDialog, MiuixButton, MiuixNavigationBar, MiuixSnackbarHost } from 'miuix-vue'
 import SiteNav from './components/SiteNav.vue'
-import AppPreviewPhone from './components/AppPreviewPhone.vue'
 import ScreenshotGallery from './components/ScreenshotGallery.vue'
 import FeatureGrid from './components/FeatureGrid.vue'
 import DownloadSection from './components/DownloadSection.vue'
@@ -69,9 +68,6 @@ function handleHashChange() {
   window.scrollTo({ top: 0, behavior: 'instant' })
 }
 
-const showcaseTabs = ['交互预览', '真机截图']
-const activeShowcaseTab = ref(0)
-
 const lightboxOpen = ref(false)
 const lightboxItem = ref(null)
 
@@ -107,14 +103,14 @@ onUnmounted(() => {
             <img :src="faviconUrl" width="64" height="64" alt="重科课表图标" class="hero-app-icon">
             <h1 class="hero-title">重科课表</h1>
             <p class="hero-tagline">
-              重庆科技大学开源课表应用，支持课表、考试与成绩查询，校外免连 VPN 一键同步。
+              重庆科技大学开源课表应用，支持课表、考试与成绩查询，校内外均可一键同步。
             </p>
             <div class="hero-cta-row">
               <MiuixButton type="primary" class="hero-cta-btn" @click="navigate('download')">
                 下载安装
               </MiuixButton>
               <MiuixButton type="default" class="hero-cta-btn" @click="navigate('preview')">
-                在线预览
+                查看预览
               </MiuixButton>
             </div>
           </section>
@@ -122,14 +118,9 @@ onUnmounted(() => {
           <FeatureGrid />
         </div>
 
-        <!-- 视图 2: 预览 -->
+        <!-- 视图 2: 预览（仅真机截图） -->
         <section v-else-if="currentRoute === 'preview'" key="preview" class="tile-section view-section">
-          <div class="showcase-tab-wrap">
-            <MiuixTabRow v-model="activeShowcaseTab" :tabs="showcaseTabs" :contour="true" class="showcase-tabs" />
-          </div>
-
-          <AppPreviewPhone v-if="activeShowcaseTab === 0" />
-          <ScreenshotGallery v-else @open-lightbox="openLightbox" />
+          <ScreenshotGallery @open-lightbox="openLightbox" />
         </section>
 
         <!-- 视图 3: 下载 -->

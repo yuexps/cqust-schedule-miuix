@@ -3,13 +3,20 @@ import { ref, onMounted } from 'vue'
 const DEFAULT_GITHUB_URL = 'https://github.com/yuexps/cqust-schedule-miuix/releases/latest'
 const DEFAULT_GITEE_URL = 'https://gitee.com/yuexps/cqust-schedule-miuix/releases/latest'
 
-function buildPlatformUrls(tagName, asset, fallbackName, source) {
+function formatFileSize(bytes) {
+  const value = Number(bytes)
+  if (!Number.isFinite(value) || value <= 0) return ''
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function buildAssetInfo(tagName, asset, fallbackName, source) {
   const fileName = asset?.name || fallbackName
   const direct = asset?.browser_download_url
   const explicitGithub = asset?.github_download_url
   const explicitGitee = asset?.gitee_download_url
   return {
     name: fileName,
+    sizeText: formatFileSize(asset?.size),
     githubUrl:
       explicitGithub ||
       (source === 'github' && direct
@@ -30,48 +37,52 @@ function extractReleaseInfo(data, source) {
   const apkAssets = assets.filter((a) => a.name && a.name.toLowerCase().endsWith('.apk'))
   const ipaAssets = assets.filter((a) => a.name && a.name.toLowerCase().endsWith('.ipa'))
 
-  const apkAsset =
+  const apkArm64Asset =
     apkAssets.find((a) => a.name.toLowerCase().includes('arm64-v8a')) || apkAssets[0] || null
   const apkX86Asset =
     apkAssets.find((a) => a.name.toLowerCase().includes('x86_64')) || null
-
   const ipaWidgetAsset =
     ipaAssets.find((a) => a.name.toLowerCase().includes('-widget')) || null
   const ipaAsset =
     ipaAssets.find((a) => !a.name.toLowerCase().includes('-widget')) || ipaAssets[0] || null
 
-  const apk = buildPlatformUrls(tagName, apkAsset, `cqust-schedule-${tagName}-arm64-v8a.apk`, source)
+  const apk = buildAssetInfo(tagName, apkArm64Asset, `cqust-schedule-${tagName}-arm64-v8a.apk`, source)
   const apkX86 = apkX86Asset
-    ? buildPlatformUrls(tagName, apkX86Asset, apkX86Asset.name, source)
+    ? buildAssetInfo(tagName, apkX86Asset, apkX86Asset.name, source)
     : null
   const ipa = ipaAsset
-    ? buildPlatformUrls(tagName, ipaAsset, ipaAsset.name, source)
+    ? buildAssetInfo(tagName, ipaAsset, ipaAsset.name, source)
     : {
-        name: `cqust-schedule-${tagName}.ipa`,
+        name: `cqust-schedule-${tagName}-ios-arm64-unsigned.ipa`,
+        sizeText: '',
         githubUrl: DEFAULT_GITHUB_URL,
         giteeUrl: DEFAULT_GITEE_URL,
       }
   const ipaWidget = ipaWidgetAsset
-    ? buildPlatformUrls(tagName, ipaWidgetAsset, ipaWidgetAsset.name, source)
+    ? buildAssetInfo(tagName, ipaWidgetAsset, ipaWidgetAsset.name, source)
     : null
 
   return {
     tagName,
+    body: typeof data.body === 'string' ? data.body.trim() : '',
     apkName: apk.name,
+    apkSizeText: apk.sizeText,
     apkGithubUrl: apk.githubUrl,
     apkGiteeUrl: apk.giteeUrl,
     apkX86Name: apkX86?.name || '',
+    apkX86SizeText: apkX86?.sizeText || '',
     apkX86GithubUrl: apkX86?.githubUrl || '',
     apkX86GiteeUrl: apkX86?.giteeUrl || '',
     ipaName: ipa.name,
+    ipaSizeText: ipa.sizeText,
     ipaGithubUrl: ipa.githubUrl,
     ipaGiteeUrl: ipa.giteeUrl,
     ipaWidgetName: ipaWidget?.name || '',
+    ipaWidgetSizeText: ipaWidget?.sizeText || '',
     ipaWidgetGithubUrl: ipaWidget?.githubUrl || '',
     ipaWidgetGiteeUrl: ipaWidget?.giteeUrl || '',
-    hasIpaAsset: Boolean(ipaAsset),
-    hasIpaWidgetAsset: Boolean(ipaWidgetAsset),
     hasApkX86Asset: Boolean(apkX86Asset),
+    hasIpaWidgetAsset: Boolean(ipaWidgetAsset),
     isReady: true,
   }
 }
@@ -79,21 +90,25 @@ function extractReleaseInfo(data, source) {
 // 模块级共享缓存，避免切换页面重复请求 API 触发限流
 const releaseInfo = ref({
   tagName: '',
+  body: '',
   apkName: '',
+  apkSizeText: '',
   apkGithubUrl: DEFAULT_GITHUB_URL,
   apkGiteeUrl: DEFAULT_GITEE_URL,
   apkX86Name: '',
+  apkX86SizeText: '',
   apkX86GithubUrl: '',
   apkX86GiteeUrl: '',
   ipaName: '',
+  ipaSizeText: '',
   ipaGithubUrl: DEFAULT_GITHUB_URL,
   ipaGiteeUrl: DEFAULT_GITEE_URL,
   ipaWidgetName: '',
+  ipaWidgetSizeText: '',
   ipaWidgetGithubUrl: '',
   ipaWidgetGiteeUrl: '',
-  hasIpaAsset: false,
-  hasIpaWidgetAsset: false,
   hasApkX86Asset: false,
+  hasIpaWidgetAsset: false,
   isReady: false,
 })
 const versionText = ref('')
@@ -145,7 +160,7 @@ async function syncLatestRelease() {
         }
       }
     } catch {
-      // 均失败时保留兜底 releases 页面链接，不显示占位文案
+      // 均失败时保留兜底 releases 页面链接
     }
   })()
 
@@ -156,17 +171,25 @@ async function syncLatestRelease() {
   }
 }
 
-// 获取 GitHub / Gitee 最新 Release 的 APK 与 IPA 下载链接
+// 获取 GitHub / Gitee 最新 Release 的 4 个安装包下载链接
 export function useLatestRelease() {
-  async function openDownload(channel, platform = 'android') {
+  async function openDownload(channel, platform = 'android', variant = 'default') {
     if (!releaseInfo.value.isReady) {
       await syncLatestRelease()
     }
     let targetUrl = ''
     if (platform === 'ios') {
-      targetUrl = channel === 'gitee' ? releaseInfo.value.ipaGiteeUrl : releaseInfo.value.ipaGithubUrl
+      if (variant === 'widget' && releaseInfo.value.hasIpaWidgetAsset) {
+        targetUrl = channel === 'gitee' ? releaseInfo.value.ipaWidgetGiteeUrl : releaseInfo.value.ipaWidgetGithubUrl
+      } else {
+        targetUrl = channel === 'gitee' ? releaseInfo.value.ipaGiteeUrl : releaseInfo.value.ipaGithubUrl
+      }
     } else {
-      targetUrl = channel === 'gitee' ? releaseInfo.value.apkGiteeUrl : releaseInfo.value.apkGithubUrl
+      if (variant === 'x86' && releaseInfo.value.hasApkX86Asset) {
+        targetUrl = channel === 'gitee' ? releaseInfo.value.apkX86GiteeUrl : releaseInfo.value.apkX86GithubUrl
+      } else {
+        targetUrl = channel === 'gitee' ? releaseInfo.value.apkGiteeUrl : releaseInfo.value.apkGithubUrl
+      }
     }
     if (targetUrl) {
       window.location.href = targetUrl

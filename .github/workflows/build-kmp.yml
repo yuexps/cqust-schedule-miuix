@@ -16,17 +16,17 @@ on:
         type: boolean
         default: false
       version_name:
-        description: '版本号 (例如 1.1.5，仅勾选发布时生效，留空则保持当前版本)'
+        description: '版本号'
         type: string
         required: false
         default: ''
       release_title:
-        description: 'Release 标题 (选填，留空默认使用 Tag 名)'
+        description: 'Release 标题'
         type: string
         required: false
         default: ''
       release_notes:
-        description: 'Release 更新说明 (选填，留空自动提取至上个 Tag 的提交记录)'
+        description: 'Release 更新说明'
         type: string
         required: false
         default: ''
@@ -182,13 +182,17 @@ jobs:
           echo "FINAL_APK_ARM64_PATH=$ARM64_OUT" >> "$GITHUB_ENV"
           echo "FINAL_APK_X86_64_PATH=$X86_OUT" >> "$GITHUB_ENV"
 
-      - name: Upload Android Release APKs
+      - name: Upload Android Release APK (arm64-v8a)
         uses: actions/upload-artifact@v4
         with:
-          name: cqust-schedule-android-arm64
-          path: |
-            ${{ env.FINAL_APK_ARM64_PATH }}
-            ${{ env.FINAL_APK_X86_64_PATH }}
+          name: cqust-schedule-android-arm64-v8a
+          path: ${{ env.FINAL_APK_ARM64_PATH }}
+
+      - name: Upload Android Release APK (x86_64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cqust-schedule-android-x86_64
+          path: ${{ env.FINAL_APK_X86_64_PATH }}
 
   build-ios:
     name: Build iOS Release IPA (arm64)
@@ -296,9 +300,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cqust-schedule-ios-arm64
-          path: |
-            ${{ env.FINAL_IPA_PATH }}
-            ${{ env.FINAL_IPA_WIDGET_PATH }}
+          path: ${{ env.FINAL_IPA_PATH }}
+
+      - name: Upload iOS Release IPA (with Widget)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cqust-schedule-ios-arm64-widget
+          path: ${{ env.FINAL_IPA_WIDGET_PATH }}
 
       - name: Upload iOS Release dSYM
         uses: actions/upload-artifact@v4
@@ -325,11 +333,18 @@ jobs:
           ref: ${{ needs.prepare.outputs.build_ref }}
           fetch-depth: 0
 
-      - name: Download Android APK Artifact
+      - name: Download Android arm64-v8a APK Artifact
         if: ${{ inputs.build_android }}
         uses: actions/download-artifact@v4
         with:
-          name: cqust-schedule-android-arm64
+          name: cqust-schedule-android-arm64-v8a
+          path: release_assets
+
+      - name: Download Android x86_64 APK Artifact
+        if: ${{ inputs.build_android }}
+        uses: actions/download-artifact@v4
+        with:
+          name: cqust-schedule-android-x86_64
           path: release_assets
 
       - name: Download iOS IPA Artifact
@@ -337,6 +352,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: cqust-schedule-ios-arm64
+          path: release_assets
+
+      - name: Download iOS Widget IPA Artifact
+        if: ${{ inputs.build_ios }}
+        uses: actions/download-artifact@v4
+        with:
+          name: cqust-schedule-ios-arm64-widget
           path: release_assets
 
       - name: Prepare Release Notes & Verify Assets
