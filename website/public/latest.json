@@ -7,24 +7,28 @@
     {
       "name": "cqust-schedule-v1.1.8-arm64-v8a.apk",
       "size": 4075245,
+      "sha256": "09786a37afbac9f342ac691f32d5c37eee99704b47c8cf6e73829944c1ff6274",
       "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.8/cqust-schedule-v1.1.8-arm64-v8a.apk",
       "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.8/cqust-schedule-v1.1.8-arm64-v8a.apk"
     },
     {
       "name": "cqust-schedule-v1.1.8-ios-arm64-unsigned.ipa",
       "size": 15497707,
+      "sha256": "729a763ad0bf7540223eba69584ccf0a3c909481d3cb0668a5fdf1c66c2305ae",
       "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.8/cqust-schedule-v1.1.8-ios-arm64-unsigned.ipa",
       "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.8/cqust-schedule-v1.1.8-ios-arm64-unsigned.ipa"
     },
     {
       "name": "cqust-schedule-v1.1.8-ios-arm64-widget-unsigned.ipa",
       "size": 15568615,
+      "sha256": "1912e53bdf8fb6cc06a27b225ff9d34acb40ba782a0fd1de17902c2428ca22f5",
       "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.8/cqust-schedule-v1.1.8-ios-arm64-widget-unsigned.ipa",
       "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.8/cqust-schedule-v1.1.8-ios-arm64-widget-unsigned.ipa"
     },
     {
       "name": "cqust-schedule-v1.1.8-x86_64.apk",
       "size": 4054756,
+      "sha256": "03c1db911e2d827f44823497ec21310278454e4739472b67baba24b16909699b",
       "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.8/cqust-schedule-v1.1.8-x86_64.apk",
       "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.8/cqust-schedule-v1.1.8-x86_64.apk"
     }

@@ -1795,6 +1795,23 @@ a {
   word-break: break-all;
 }
 
+.download-sha-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}
+
+.download-sha-btn:hover {
+  color: var(--m-color-on-surface);
+}
+
 .variant-list {
   display: flex;
   flex-direction: column;

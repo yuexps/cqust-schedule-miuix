@@ -31,6 +31,7 @@ const androidVariants = computed(() => {
       desc: '绝大多数 Android 13 及以上手机真机',
       name: releaseInfo.value.apkName,
       sizeText: releaseInfo.value.apkSizeText,
+      sha256: releaseInfo.value.apkSha256,
     },
   ]
   if (releaseInfo.value.hasApkX86Asset) {
@@ -41,6 +42,7 @@ const androidVariants = computed(() => {
       desc: '电脑模拟器等 x86_64 架构设备',
       name: releaseInfo.value.apkX86Name,
       sizeText: releaseInfo.value.apkX86SizeText,
+      sha256: releaseInfo.value.apkX86Sha256,
     })
   }
   return list
@@ -55,6 +57,7 @@ const iosVariants = computed(() => {
       desc: '兼容 Sideloadly / iloader 等常规自签工具',
       name: releaseInfo.value.ipaName,
       sizeText: releaseInfo.value.ipaSizeText,
+      sha256: releaseInfo.value.ipaSha256,
     },
   ]
   if (releaseInfo.value.hasIpaWidgetAsset) {
@@ -65,6 +68,7 @@ const iosVariants = computed(() => {
       desc: '需签名环境支持 App Group 才能共享课表数据',
       name: releaseInfo.value.ipaWidgetName,
       sizeText: releaseInfo.value.ipaWidgetSizeText,
+      sha256: releaseInfo.value.ipaWidgetSha256,
     })
   }
   return list
@@ -87,6 +91,32 @@ const selectedVariant = computed(() =>
 const currentMetaText = computed(() =>
   [selectedVariant.value?.name, selectedVariant.value?.sizeText].filter(Boolean).join(' · '),
 )
+
+const isShaCopied = ref(false)
+let copyResetTimer = null
+
+const currentSha256 = computed(() => selectedVariant.value?.sha256 || '')
+const shortSha256 = computed(() =>
+  currentSha256.value ? currentSha256.value.slice(0, 8) : '',
+)
+
+async function copySha256() {
+  if (!currentSha256.value || !navigator.clipboard?.writeText) return
+  try {
+    await navigator.clipboard.writeText(currentSha256.value)
+    isShaCopied.value = true
+    if (copyResetTimer) clearTimeout(copyResetTimer)
+    copyResetTimer = setTimeout(() => {
+      isShaCopied.value = false
+    }, 1500)
+  } catch {
+    // 剪贴板不可用时静默忽略
+  }
+}
+
+watch([activePlatform, currentVariantKey], () => {
+  isShaCopied.value = false
+})
 
 function openExternal(url) {
   window.open(url, '_blank', 'noopener')
@@ -167,7 +197,20 @@ watch(
             </MiuixButton>
           </div>
 
-          <div v-if="currentMetaText" class="download-meta-line">{{ currentMetaText }}</div>
+          <div v-if="selectedVariant?.name || currentSha256" class="download-meta-line">
+            <span v-if="selectedVariant?.name">{{ selectedVariant.name }}</span>
+            <template v-if="currentSha256">
+              <span v-if="selectedVariant?.name" class="download-meta-sep"> · </span>
+              <button
+                type="button"
+                class="download-sha-btn"
+                :title="`点击复制完整 sha256：${currentSha256}`"
+                @click="copySha256"
+              >
+                {{ isShaCopied ? '已复制 sha256' : `sha256: ${shortSha256}` }}
+              </button>
+            </template>
+          </div>
 
           <template v-if="isIos">
             <MiuixDivider class="download-inner-divider" />

@@ -6,7 +6,17 @@ const DEFAULT_GITEE_URL = 'https://gitee.com/yuexps/cqust-schedule-miuix/release
 function formatFileSize(bytes) {
   const value = Number(bytes)
   if (!Number.isFinite(value) || value <= 0) return ''
-  return `${(value / (1024 * 1024)).toFixed(1)} MB`
+  return `${(value / (1024 * 1024)).toFixed(2)} MB`
+}
+
+function extractSha256(asset) {
+  if (typeof asset?.sha256 === 'string' && asset.sha256.trim()) {
+    return asset.sha256.trim()
+  }
+  if (typeof asset?.digest === 'string' && asset.digest.startsWith('sha256:')) {
+    return asset.digest.slice('sha256:'.length).trim()
+  }
+  return ''
 }
 
 function buildAssetInfo(tagName, asset, fallbackName, source) {
@@ -17,6 +27,7 @@ function buildAssetInfo(tagName, asset, fallbackName, source) {
   return {
     name: fileName,
     sizeText: formatFileSize(asset?.size),
+    sha256: extractSha256(asset),
     githubUrl:
       explicitGithub ||
       (source === 'github' && direct
@@ -55,6 +66,7 @@ function extractReleaseInfo(data, source) {
     : {
         name: `cqust-schedule-${tagName}-ios-arm64-unsigned.ipa`,
         sizeText: '',
+        sha256: '',
         githubUrl: DEFAULT_GITHUB_URL,
         giteeUrl: DEFAULT_GITEE_URL,
       }
@@ -67,18 +79,22 @@ function extractReleaseInfo(data, source) {
     body: typeof data.body === 'string' ? data.body.trim() : '',
     apkName: apk.name,
     apkSizeText: apk.sizeText,
+    apkSha256: apk.sha256,
     apkGithubUrl: apk.githubUrl,
     apkGiteeUrl: apk.giteeUrl,
     apkX86Name: apkX86?.name || '',
     apkX86SizeText: apkX86?.sizeText || '',
+    apkX86Sha256: apkX86?.sha256 || '',
     apkX86GithubUrl: apkX86?.githubUrl || '',
     apkX86GiteeUrl: apkX86?.giteeUrl || '',
     ipaName: ipa.name,
     ipaSizeText: ipa.sizeText,
+    ipaSha256: ipa.sha256,
     ipaGithubUrl: ipa.githubUrl,
     ipaGiteeUrl: ipa.giteeUrl,
     ipaWidgetName: ipaWidget?.name || '',
     ipaWidgetSizeText: ipaWidget?.sizeText || '',
+    ipaWidgetSha256: ipaWidget?.sha256 || '',
     ipaWidgetGithubUrl: ipaWidget?.githubUrl || '',
     ipaWidgetGiteeUrl: ipaWidget?.giteeUrl || '',
     hasApkX86Asset: Boolean(apkX86Asset),
@@ -93,18 +109,22 @@ const releaseInfo = ref({
   body: '',
   apkName: '',
   apkSizeText: '',
+  apkSha256: '',
   apkGithubUrl: DEFAULT_GITHUB_URL,
   apkGiteeUrl: DEFAULT_GITEE_URL,
   apkX86Name: '',
   apkX86SizeText: '',
+  apkX86Sha256: '',
   apkX86GithubUrl: '',
   apkX86GiteeUrl: '',
   ipaName: '',
   ipaSizeText: '',
+  ipaSha256: '',
   ipaGithubUrl: DEFAULT_GITHUB_URL,
   ipaGiteeUrl: DEFAULT_GITEE_URL,
   ipaWidgetName: '',
   ipaWidgetSizeText: '',
+  ipaWidgetSha256: '',
   ipaWidgetGithubUrl: '',
   ipaWidgetGiteeUrl: '',
   hasApkX86Asset: false,
