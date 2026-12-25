@@ -1,7 +1,7 @@
 {
   "tag_name": "v1.1.8",
   "name": "v1.1.8",
-  "body": "- feat: 新增原创校园涂鸦壁纸，完善 iOS 前台通知与小组件联调并补强同步日志",
+  "body": "- fix: 小组件同节次课程合并展示并倒序显示诊断日志\n- ci(release): Gitee 附件同步支持仅同步与幂等重试\n- feat: 新增原创校园涂鸦壁纸，完善 iOS 前台通知与小组件联调并补强同步日志 (v1.1.8)",
   "html_url": "https://cqust.msfxp.top/#/download",
   "assets": [
     {
@@ -12,13 +12,13 @@
     },
     {
       "name": "cqust-schedule-v1.1.8-ios-arm64-unsigned.ipa",
-      "size": 15493706,
+      "size": 15497707,
       "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.8/cqust-schedule-v1.1.8-ios-arm64-unsigned.ipa",
       "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.8/cqust-schedule-v1.1.8-ios-arm64-unsigned.ipa"
     },
     {
       "name": "cqust-schedule-v1.1.8-ios-arm64-widget-unsigned.ipa",
-      "size": 15564614,
+      "size": 15568615,
       "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.8/cqust-schedule-v1.1.8-ios-arm64-widget-unsigned.ipa",
       "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.8/cqust-schedule-v1.1.8-ios-arm64-widget-unsigned.ipa"
     },
