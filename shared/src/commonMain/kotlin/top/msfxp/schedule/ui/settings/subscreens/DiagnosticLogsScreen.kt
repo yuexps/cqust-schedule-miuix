@@ -158,7 +158,7 @@ fun DiagnosticLogsScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(logs) { entry ->
+                        items(logs.asReversed()) { entry ->
                             val levelColor = when (entry.level) {
                                 LogLevel.ERROR -> Color(0xFFD93025)
                                 LogLevel.WARN -> Color(0xFFD97706)

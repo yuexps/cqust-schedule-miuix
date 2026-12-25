@@ -21,6 +21,7 @@ import top.msfxp.schedule.data.model.CourseWithEvents
 import top.msfxp.schedule.data.model.Semester
 import top.msfxp.schedule.data.model.TodayCourseItem
 import top.msfxp.schedule.data.model.findSectionTimeSlot
+import top.msfxp.schedule.data.model.toMergedBlocks
 import top.msfxp.schedule.domain.EffectiveScheduleResolver
 import top.msfxp.schedule.util.currentEpochMillis
 import top.msfxp.schedule.util.nowLocalTime
@@ -130,10 +131,10 @@ class ScheduleRepository(
         val events = EffectiveScheduleResolver.resolveDayEvents(allEvents, adjustments, currentWeek, dayOfWeek)
         val currentTime = nowLocalTime()
 
-        // 按作息时刻排序，使非标准作息节次落在正确位置
-        return events.map { ev ->
-            val startSlot = findSectionTimeSlot(ev.startSection)
-            val endSlot = findSectionTimeSlot(ev.endSection) ?: startSlot
+        // 同一节次区间的多条排课按课表网格规则合并，仅保留主条目
+        return events.toMergedBlocks().map { block ->
+            val startSlot = findSectionTimeSlot(block.startSection)
+            val endSlot = findSectionTimeSlot(block.endSection) ?: startSlot
 
             val startTimeStr = startSlot?.startTime ?: "08:30"
             val endTimeStr = endSlot?.endTime ?: "09:15"
@@ -145,7 +146,7 @@ class ScheduleRepository(
             }
 
             TodayCourseItem(
-                event = ev,
+                event = block.primaryEvent,
                 startTime = startTimeStr,
                 endTime = endTimeStr,
                 isFinished = isFinished
