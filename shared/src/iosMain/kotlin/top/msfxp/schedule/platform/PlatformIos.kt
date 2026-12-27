@@ -85,7 +85,7 @@ actual object PlatformConfig {
         supportsDesktopWidget = false
     )
     actual var appVersionName: String =
-        (NSBundle.mainBundle.infoDictionary?.get("CFBundleShortVersionString") as? String) ?: "1.1.8"
+        (NSBundle.mainBundle.infoDictionary?.get("CFBundleShortVersionString") as? String) ?: "1.1.9"
 }
 
 // iOS 端 Ktor Darwin HTTP 客户端工厂

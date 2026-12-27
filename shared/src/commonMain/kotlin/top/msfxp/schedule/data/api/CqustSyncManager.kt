@@ -9,6 +9,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import top.msfxp.schedule.data.db.ScheduleDatabase
+import top.msfxp.schedule.data.model.COURSE_TYPE_PRACTICAL
 import top.msfxp.schedule.data.model.Course
 import top.msfxp.schedule.data.model.CourseGradeRecord
 import top.msfxp.schedule.data.model.EXAM_TYPE_DEFAULT
@@ -55,6 +56,7 @@ private data class ScheduleFetchBundle(
     val eamsResult: EamsFetchResult,
     val practicalItems: List<RawPracticalItem>,
     val practicalError: String? = null,
+    val practicalFetched: Boolean = false,
     val practicalYearTerm: String? = null,
     val practicalDefaultTerm: String? = null,
     val practicalCurrentWeek: Int? = null,
@@ -128,7 +130,6 @@ class CqustSyncManager(
         )
         val fetchElapsedMs = currentEpochMillis() - fetchStartMs
         val eamsResult = fetchBundle.eamsResult
-        val practicalItems = fetchBundle.practicalItems
 
         if (!eamsResult.success) {
             val errMsg = eamsResult.errorMessage ?: "教务课表解析失败"
@@ -163,6 +164,12 @@ class CqustSyncManager(
 
         // 3. 构建时空原子矩阵（继承该学期已有课程配色）
         val tableId = scheduleRepository.getOrCreateDefaultTableId()
+        val practicalItems = if (fetchBundle.practicalFetched) {
+            fetchBundle.practicalItems
+        } else {
+            AppLogger.w("SyncManager", "Practical fetch failed, keep local practical courses")
+            loadExistingPracticalItems(tableId, semesterId)
+        }
         val existingColorMap = scheduleRepository.getCourseColorMap(tableId, semesterId)
         val buildResult = ScheduleMatrixBuilder.build(
             tableId = tableId,
@@ -240,7 +247,7 @@ class CqustSyncManager(
         }
     }
 
-    // 并行执行教务（SSO + 按项目屏障并发）与实践（SSO + 首页复用）两条独立主线
+    // 先串行完成教务单点登录，再并行抓取实践与教务数据，避免两个 SSO 争用同一网关会话
     private suspend fun fetchScheduleData(
         session: CqustWebVpnSession,
         studentId: String,
@@ -248,6 +255,15 @@ class CqustSyncManager(
         localPracticalTerm: String?,
         onProgress: ((String) -> Unit)?
     ): ScheduleFetchBundle = coroutineScope {
+        val eamsConn = CqustCasAuthClient.connectEams(session)
+        if (eamsConn.isFailure) {
+            val errMsg = eamsConn.exceptionOrNull()?.message ?: "教务系统单点登录失败"
+            return@coroutineScope ScheduleFetchBundle(
+                eamsResult = EamsFetchResult(success = false, errorMessage = errMsg),
+                practicalItems = emptyList()
+            )
+        }
+
         val semCalendarDeferred = CompletableDeferred<Pair<List<Semester>, String>>()
 
         val practicalDeferred = async {
@@ -272,14 +288,6 @@ class CqustSyncManager(
         }
 
         val eamsDeferred = async {
-            val eamsConn = CqustCasAuthClient.connectEams(session)
-            if (eamsConn.isFailure) {
-                if (!semCalendarDeferred.isCompleted) {
-                    semCalendarDeferred.complete(emptyList<Semester>() to targetSemesterId.orEmpty())
-                }
-                val errMsg = eamsConn.exceptionOrNull()?.message ?: "教务系统单点登录失败"
-                return@async EamsBundleResult(EamsFetchResult(success = false, errorMessage = errMsg))
-            }
             CqustEamsParser.fetchAllWithExtras(
                 session = session,
                 studentId = studentId,
@@ -301,8 +309,8 @@ class CqustSyncManager(
         val practicalResult = practicalDeferred.await()
 
         val practicalItems = if (practicalResult.success) practicalResult.items else emptyList()
-        val practicalError = if (!practicalResult.success) {
-            practicalResult.errorMessage ?: "实践课表获取失败，请稍后重试"
+        val practicalError = if (!practicalResult.success && practicalResult.errorMessage?.contains("缺少课程代码") == true) {
+            practicalResult.errorMessage
         } else {
             null
         }
@@ -311,12 +319,44 @@ class CqustSyncManager(
             eamsResult = eamsBundle.eamsResult,
             practicalItems = practicalItems,
             practicalError = practicalError,
+            practicalFetched = practicalResult.success,
             practicalYearTerm = practicalResult.yearTerm,
             practicalDefaultTerm = practicalResult.defaultYearTerm,
             practicalCurrentWeek = practicalResult.currentWeek,
             examResult = eamsBundle.examResult,
             gradeResult = eamsBundle.gradeResult
         )
+    }
+
+    // 从本地库重建实践课条目（实践系统抓取失败时保留已有实践排课）
+    private suspend fun loadExistingPracticalItems(
+        tableId: String,
+        semesterId: String
+    ): List<RawPracticalItem> {
+        val practicalEvents = scheduleRepository.getAllEventsForSemester(tableId, semesterId)
+            .filter { it.courseType == COURSE_TYPE_PRACTICAL }
+        if (practicalEvents.isEmpty()) return emptyList()
+
+        return practicalEvents.groupBy { event ->
+            listOf(
+                event.courseId, event.projectName, event.day, event.startSection, event.endSection,
+                event.location, event.teacher, event.studentCount
+            )
+        }.map { (_, group) ->
+            val first = group.first()
+            RawPracticalItem(
+                courseCode = first.courseCode,
+                name = first.courseName,
+                projectName = first.projectName,
+                day = first.day,
+                startSection = first.startSection,
+                endSection = first.endSection,
+                weeks = group.map { it.week }.distinct().sorted(),
+                location = first.location,
+                teacher = first.teacher,
+                studentCount = first.studentCount
+            )
+        }
     }
 
     // 构建课程成绩实体并绑定唯一课程主键
