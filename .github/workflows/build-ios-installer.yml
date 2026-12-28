@@ -11,6 +11,11 @@ on:
         description: '更新日志'
         required: false
         type: string
+      force_update:
+        description: '强制更新'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -76,6 +81,7 @@ jobs:
           if-no-files-found: error
 
       - name: Prepare release body
+        id: release_meta
         shell: pwsh
         env:
           INPUT_NOTES: ${{ inputs.release_notes }}
@@ -83,6 +89,8 @@ jobs:
           $notes = "$env:INPUT_NOTES".Trim()
           $assetName = "${{ steps.asset.outputs.asset_name }}"
           $assetHash = "${{ steps.asset.outputs.asset_sha256 }}"
+          $assetSize = (Get-Item -Path $assetName).Length
+          "asset_size=$assetSize" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           $body = if ([string]::IsNullOrEmpty($notes)) {
             "- 文件：``$assetName```n- SHA-256：``$assetHash``"
           } else {
@@ -99,3 +107,41 @@ jobs:
           name: 重科课表 iOS 安装器 v${{ steps.asset.outputs.version }}
           body: ${{ env.RELEASE_BODY }}
           files: ${{ steps.asset.outputs.asset_name }}
+
+      - name: Update website/public/installer-latest.json
+        shell: pwsh
+        env:
+          INPUT_NOTES: ${{ inputs.release_notes }}
+          INPUT_FORCE: ${{ inputs.force_update }}
+          TAG_NAME: ${{ steps.asset.outputs.tag_name }}
+          VERSION: ${{ steps.asset.outputs.version }}
+          ASSET_NAME: ${{ steps.asset.outputs.asset_name }}
+          ASSET_SHA256: ${{ steps.asset.outputs.asset_sha256 }}
+          ASSET_SIZE: ${{ steps.release_meta.outputs.asset_size }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          New-Item -ItemType Directory -Force -Path "website/public" | Out-Null
+          $jsonObj = [ordered]@{
+            version      = "$env:VERSION"
+            tag_name     = "$env:TAG_NAME"
+            file_name    = "$env:ASSET_NAME"
+            size         = [int64]$env:ASSET_SIZE
+            sha256       = "$env:ASSET_SHA256"
+            download_url = "https://github.com/yuexps/cqust-schedule-miuix/releases/download/$env:TAG_NAME/$env:ASSET_NAME"
+            force        = ($env:INPUT_FORCE -eq "true")
+            notes        = "$env:INPUT_NOTES".Trim()
+          }
+          $jsonText = $jsonObj | ConvertTo-Json -Depth 4
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) "website/public/installer-latest.json"), "$jsonText`n", (New-Object System.Text.UTF8Encoding($false)))
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add website/public/installer-latest.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "installer-latest.json unchanged, skipping push."
+            exit 0
+          }
+          git commit -m "chore(website): update installer-latest.json for $env:TAG_NAME"
+          git pull --rebase origin $env:TARGET_BRANCH
+          git push origin "HEAD:$env:TARGET_BRANCH"
