@@ -80,6 +80,7 @@ import top.msfxp.schedule.util.plusWeeks
 import top.msfxp.schedule.util.previousOrSameMonday
 import top.msfxp.schedule.util.todayLocalDate
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
@@ -198,7 +199,7 @@ fun WeeklyScheduleScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .padding(top = 76.dp)
+                        .padding(top = 60.dp)
                 ) {
                     HorizontalPager(
                         state = pagerState,
@@ -252,7 +253,7 @@ fun WeeklyScheduleScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = innerPadding.calculateTopPadding())
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
                     .align(Alignment.TopCenter),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -309,46 +310,46 @@ fun WeeklyScheduleScreen(
                 // 操作按钮区
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // 同步导入按钮
-                    AppIconButton(
-                        backdrop = backdrop,
-                        onClick = {
-                            if (uiState.isSyncing) return@AppIconButton
+                    val syncOnClick = {
+                        if (!uiState.isSyncing) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             viewModel.onImportOrSyncClicked(onNeedLogin = onNavigateToLogin)
                         }
-                    ) {
-                        if (uiState.isSyncing) {
-                            InfiniteProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = MiuixTheme.colorScheme.primary
-                            )
-                        } else {
-                            Icon(
-                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Download),
-                                contentDescription = stringResource(
-                                    if (uiState.isLoggedIn) Res.string.schedule_action_sync else Res.string.schedule_action_import
-                                ),
-                                modifier = Modifier.size(24.dp)
-                            )
+                    }
+                    if (uiState.hasCustomWallpaper) {
+                        AppIconButton(backdrop = backdrop, onClick = syncOnClick) {
+                            SyncActionIcon(isSyncing = uiState.isSyncing, isLoggedIn = uiState.isLoggedIn)
+                        }
+                    } else {
+                        IconButton(onClick = syncOnClick) {
+                            SyncActionIcon(isSyncing = uiState.isSyncing, isLoggedIn = uiState.isLoggedIn)
                         }
                     }
 
                     // 设置按钮
-                    AppIconButton(
-                        backdrop = backdrop,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onNavigateToSettings()
+                    val settingsOnClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onNavigateToSettings()
+                    }
+                    if (uiState.hasCustomWallpaper) {
+                        AppIconButton(backdrop = backdrop, onClick = settingsOnClick) {
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
+                                contentDescription = stringResource(Res.string.schedule_action_settings),
+                                modifier = Modifier.size(24.dp)
+                            )
                         }
-                    ) {
-                        Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
-                            contentDescription = stringResource(Res.string.schedule_action_settings),
-                            modifier = Modifier.size(24.dp)
-                        )
+                    } else {
+                        IconButton(onClick = settingsOnClick) {
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
+                                contentDescription = stringResource(Res.string.schedule_action_settings),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -533,6 +534,27 @@ private fun ScheduleWallpaperBackground(
             modifier = Modifier
                 .fillMaxSize()
                 .background(maskColor.copy(alpha = wallpaperMaskDim * wallpaperAlpha))
+        )
+    }
+}
+
+@Composable
+private fun SyncActionIcon(
+    isSyncing: Boolean,
+    isLoggedIn: Boolean,
+) {
+    if (isSyncing) {
+        InfiniteProgressIndicator(
+            modifier = Modifier.size(20.dp),
+            color = MiuixTheme.colorScheme.primary
+        )
+    } else {
+        Icon(
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Download),
+            contentDescription = stringResource(
+                if (isLoggedIn) Res.string.schedule_action_sync else Res.string.schedule_action_import
+            ),
+            modifier = Modifier.size(24.dp)
         )
     }
 }

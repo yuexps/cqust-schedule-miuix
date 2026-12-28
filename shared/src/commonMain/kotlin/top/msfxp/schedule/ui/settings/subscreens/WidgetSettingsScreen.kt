@@ -1,7 +1,6 @@
 package top.msfxp.schedule.ui.settings.subscreens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -387,14 +385,9 @@ private fun WidgetPreviewShell(
 ) {
     Box(
         modifier = modifier
-            .squircleClip(22.dp)
+            .squircleClip(20.dp)
             .background(MiuixTheme.colorScheme.surfaceContainer)
-            .border(
-                width = 1.dp,
-                color = MiuixTheme.colorScheme.outline.copy(alpha = 0.22f),
-                shape = RoundedCornerShape(22.dp)
-            )
-            .padding(14.dp)
+            .padding(horizontal = 11.dp, vertical = 10.dp)
     ) {
         content()
     }
@@ -410,23 +403,24 @@ private fun TodayTomorrowPreviewWidget() {
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = stringResource(Res.string.widget_preview_label_today),
-                    style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Bold),
-                    color = MiuixTheme.colorScheme.primary
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
                 PreviewWidgetRow(
                     title = stringResource(Res.string.personalization_preview_course_1_title),
                     time = stringResource(Res.string.widget_preview_sample_time_1),
                     room = stringResource(Res.string.personalization_preview_course_1_room),
                     accent = DefaultCourseColors[0].light,
-                    isActive = true
+                    isActive = true,
+                    showStatusBadge = false
                 )
                 PreviewWidgetRow(
                     title = stringResource(Res.string.personalization_preview_course_2_title),
@@ -443,12 +437,12 @@ private fun TodayTomorrowPreviewWidget() {
             )
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = stringResource(Res.string.widget_preview_label_tomorrow),
-                    style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Bold),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.65f)
                 )
                 PreviewWidgetRow(
                     title = stringResource(Res.string.personalization_preview_course_3_title),
@@ -471,7 +465,7 @@ private fun TodayWidePreviewWidget() {
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -479,29 +473,34 @@ private fun TodayWidePreviewWidget() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(Res.string.widget_preview_sample_brand),
-                    style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Bold),
-                    color = MiuixTheme.colorScheme.primary
+                    text = stringResource(Res.string.widget_preview_label_today),
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
                 Text(
                     text = stringResource(Res.string.widget_preview_sample_date),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.65f)
                 )
             }
-            PreviewWidgetRow(
-                title = stringResource(Res.string.personalization_preview_course_1_title),
-                time = stringResource(Res.string.widget_preview_sample_time_1),
-                room = stringResource(Res.string.personalization_preview_course_1_room),
-                accent = DefaultCourseColors[0].light,
-                isActive = true
-            )
-            PreviewWidgetRow(
-                title = stringResource(Res.string.personalization_preview_course_2_title),
-                time = stringResource(Res.string.widget_preview_sample_time_2),
-                room = stringResource(Res.string.personalization_preview_course_2_room),
-                accent = DefaultCourseColors[2].light
-            )
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+            ) {
+                PreviewWideTimelineRow(
+                    title = stringResource(Res.string.personalization_preview_course_1_title),
+                    timeRange = stringResource(Res.string.widget_preview_sample_time_1),
+                    room = stringResource(Res.string.personalization_preview_course_1_room),
+                    accent = DefaultCourseColors[0].light,
+                    isActive = true
+                )
+                PreviewWideTimelineRow(
+                    title = stringResource(Res.string.personalization_preview_course_2_title),
+                    timeRange = stringResource(Res.string.widget_preview_sample_time_2),
+                    room = stringResource(Res.string.personalization_preview_course_2_room),
+                    accent = DefaultCourseColors[2].light
+                )
+            }
         }
     }
 }
@@ -513,29 +512,35 @@ private fun CompactPreviewWidget() {
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(Res.string.widget_preview_sample_brand),
-                    style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Bold),
+                    text = stringResource(Res.string.widget_preview_label_today),
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
                 Text(
                     text = stringResource(Res.string.widget_preview_sample_date),
-                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 10.sp),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 10.5.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.65f)
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+            ) {
                 PreviewWidgetRow(
                     title = stringResource(Res.string.personalization_preview_course_1_title),
                     time = stringResource(Res.string.widget_preview_sample_time_1),
                     room = stringResource(Res.string.personalization_preview_course_1_room),
-                    accent = DefaultCourseColors[0].light
+                    accent = DefaultCourseColors[0].light,
+                    isActive = true,
+                    showStatusBadge = false
                 )
                 PreviewWidgetRow(
                     title = stringResource(Res.string.personalization_preview_course_2_title),
@@ -544,7 +549,6 @@ private fun CompactPreviewWidget() {
                     accent = DefaultCourseColors[2].light
                 )
             }
-            Spacer(modifier = Modifier.height(2.dp))
         }
     }
 }
@@ -600,35 +604,131 @@ private fun LargePreviewWidget() {
 }
 
 @Composable
+private fun PreviewWideTimelineRow(
+    title: String,
+    timeRange: String,
+    room: String,
+    accent: Color,
+    isActive: Boolean = false
+) {
+    val parts = remember(timeRange) { timeRange.split("-", "–").map { it.trim() } }
+    val startTime = parts.getOrNull(0).orEmpty()
+    val endTime = parts.getOrNull(1).orEmpty()
+    val bgColor = if (isActive) {
+        MiuixTheme.colorScheme.primary.copy(alpha = 0.10f)
+    } else {
+        Color.Transparent
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(
+            modifier = Modifier.width(38.dp),
+            horizontalAlignment = Alignment.End
+        ) {
+            Text(
+                text = startTime,
+                style = MiuixTheme.textStyles.footnote2.copy(
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MiuixTheme.colorScheme.onSurface
+            )
+            if (endTime.isNotEmpty()) {
+                Text(
+                    text = endTime,
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 9.5.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.65f)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .squircleClip(12.dp)
+                .background(bgColor)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(28.dp)
+                    .clip(CircleShape)
+                    .background(accent)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MiuixTheme.textStyles.footnote1.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    ),
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = room,
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 10.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (isActive) {
+                Text(
+                    text = stringResource(Res.string.widget_preview_sample_now),
+                    style = MiuixTheme.textStyles.footnote2.copy(
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MiuixTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun PreviewWidgetRow(
     title: String,
     time: String,
     room: String,
     accent: Color,
-    isActive: Boolean = false
+    isActive: Boolean = false,
+    showStatusBadge: Boolean = true
 ) {
     val bgColor = if (isActive) {
-        accent.copy(alpha = 0.14f)
+        MiuixTheme.colorScheme.primary.copy(alpha = 0.10f)
     } else {
-        MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        Color.Transparent
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .squircleClip(10.dp)
+            .squircleClip(12.dp)
             .background(bgColor)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Box(
             modifier = Modifier
-                .width(3.5.dp)
-                .height(34.dp)
+                .width(3.dp)
+                .height(30.dp)
                 .clip(CircleShape)
                 .background(accent)
         )
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.5.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -638,29 +738,36 @@ private fun PreviewWidgetRow(
                     text = title,
                     style = MiuixTheme.textStyles.footnote1.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp
                     ),
                     color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (isActive) {
+                if (isActive && showStatusBadge) {
                     Text(
                         text = stringResource(Res.string.widget_preview_sample_now),
                         style = MiuixTheme.textStyles.footnote2.copy(
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = accent,
+                        color = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 4.dp)
                     )
                 }
             }
             Text(
-                text = "$time · $room",
-                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 10.sp),
+                text = time,
+                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 9.5.sp),
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = room,
+                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 9.5.sp),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.65f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

@@ -2,7 +2,7 @@ package top.msfxp.schedule.ui.settings.subscreens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import top.yukonga.miuix.kmp.squircle.squircleBorder
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -180,7 +179,7 @@ fun PersonalizationScreen(
                                         contentDescription = null,
                                         modifier = Modifier
                                             .size(56.dp)
-                                            .clip(RoundedCornerShape(10.dp)),
+                                            .squircleClip(10.dp),
                                         contentScale = ContentScale.Crop
                                     )
                                 } else {
@@ -188,11 +187,11 @@ fun PersonalizationScreen(
                                         courseColors = uiState.courseColors,
                                         modifier = Modifier
                                             .size(56.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .border(
+                                            .squircleClip(10.dp)
+                                            .squircleBorder(
                                                 width = 1.dp,
                                                 color = MiuixTheme.colorScheme.outline.copy(alpha = 0.16f),
-                                                shape = RoundedCornerShape(10.dp)
+                                                cornerRadius = 10.dp
                                             )
                                     )
                                 }
@@ -235,7 +234,7 @@ fun PersonalizationScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
+                            .squircleClip(16.dp)
                     ) {
                         Column(
                             modifier = Modifier
@@ -256,12 +255,12 @@ fun PersonalizationScreen(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .height(46.dp)
-                                                .clip(RoundedCornerShape(12.dp))
+                                                .squircleClip(12.dp)
                                                 .background(itemColor)
-                                                .border(
+                                                .squircleBorder(
                                                     width = 1.dp,
                                                     color = Color.White.copy(alpha = 0.35f),
-                                                    shape = RoundedCornerShape(12.dp)
+                                                    cornerRadius = 12.dp
                                                 )
                                                 .clickable { editingSlotIndex = idx },
                                             contentAlignment = Alignment.Center

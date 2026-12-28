@@ -2,7 +2,8 @@ package top.msfxp.schedule.ui.settings.subscreens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,7 +89,7 @@ import top.msfxp.schedule.ui.settings.PersonalizationViewModel
 import top.msfxp.schedule.ui.theme.AppBottomSheet
 import top.msfxp.schedule.ui.theme.AppDialog
 import top.msfxp.schedule.ui.theme.AppGlassCard
-import top.msfxp.schedule.ui.theme.AppIconButton
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.msfxp.schedule.util.plusWeeks
 import top.msfxp.schedule.util.previousOrSameMonday
 import top.msfxp.schedule.util.todayLocalDate
@@ -304,7 +304,7 @@ fun ScheduleThemeEditorScreen(
             title = stringResource(Res.string.personalization_tool_wallpaper),
             insideMargin = DpSize(16.dp, 0.dp),
             startAction = {
-                AppIconButton(onClick = { activeSheet = null }) {
+                IconButton(onClick = { activeSheet = null }) {
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                         contentDescription = stringResource(Res.string.common_cancel),
@@ -313,7 +313,7 @@ fun ScheduleThemeEditorScreen(
                 }
             },
             endAction = {
-                AppIconButton(
+                IconButton(
                     onClick = {
                         if (customWallpapers.size >= MAX_CUSTOM_WALLPAPERS) {
                             scope.launch { snackbarHostState.showSnackbar(limitToastText) }
@@ -419,7 +419,7 @@ fun ScheduleThemeEditorScreen(
             title = stringResource(Res.string.personalization_tool_style),
             insideMargin = DpSize(16.dp, 0.dp),
             startAction = {
-                AppIconButton(onClick = { activeSheet = null }) {
+                IconButton(onClick = { activeSheet = null }) {
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                         contentDescription = stringResource(Res.string.common_cancel),
@@ -544,12 +544,12 @@ private fun CustomWallpaperTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.75f)
-                .clip(RoundedCornerShape(14.dp))
+                .squircleClip(14.dp)
                 .clickable(onClick = onClick)
-                .border(
+                .squircleBorder(
                     width = if (isSelected) 2.dp else 0.dp,
                     color = borderColor,
-                    shape = RoundedCornerShape(14.dp)
+                    cornerRadius = 14.dp
                 )
         ) {
             Image(
@@ -604,12 +604,12 @@ private fun DefaultWallpaperTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.75f)
-                .clip(RoundedCornerShape(14.dp))
+                .squircleClip(14.dp)
                 .clickable(onClick = onClick)
-                .border(
+                .squircleBorder(
                     width = if (isSelected) 2.dp else 1.dp,
                     color = borderColor,
-                    shape = RoundedCornerShape(14.dp)
+                    cornerRadius = 14.dp
                 )
         ) {
             DefaultScheduleThumbnail(
@@ -645,12 +645,12 @@ private fun PresetWallpaperTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.75f)
-                .clip(RoundedCornerShape(14.dp))
+                .squircleClip(14.dp)
                 .clickable(onClick = onClick)
-                .border(
+                .squircleBorder(
                     width = if (isSelected) 2.dp else 0.dp,
                     color = borderColor,
-                    shape = RoundedCornerShape(14.dp)
+                    cornerRadius = 14.dp
                 )
         ) {
             Image(

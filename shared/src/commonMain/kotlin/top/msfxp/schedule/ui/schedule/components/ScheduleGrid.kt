@@ -563,11 +563,10 @@ private fun ScheduleUnarrangedCourseSection(
     cardAlpha: Float,
     onUnarrangedCourseClick: (CourseEventWithMeta) -> Unit
 ) {
-    Spacer(modifier = Modifier.height(12.dp))
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 8.dp)
     ) {
         Text(
             text = stringResource(Res.string.schedule_grid_unarranged_title),
@@ -597,6 +596,7 @@ private fun ScheduleUnarrangedCourseSection(
                     modifier = Modifier
                         .width(135.dp)
                         .height(56.dp)
+                        .squircleClip(CardCornerRadius)
                         .clickable { onUnarrangedCourseClick(ev) },
                     cornerRadius = CardCornerRadius,
                     insideMargin = PaddingValues(horizontal = 9.dp, vertical = 6.dp),

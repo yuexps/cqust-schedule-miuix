@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -85,17 +84,27 @@ import top.msfxp.schedule.shared.resources.day_wednesday
 import top.msfxp.schedule.ui.theme.AppBottomSheet
 import top.msfxp.schedule.ui.theme.AppGlassCard
 import top.msfxp.schedule.ui.theme.AppGlassTextField
-import top.msfxp.schedule.ui.theme.AppIconButton
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.msfxp.schedule.util.CourseLocationFormatter
 import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 // 课程调整底部抽屉（移动、调换、删除）
 @Composable
@@ -259,7 +268,7 @@ fun CourseAdjustmentSubSheet(
         title = stringResource(Res.string.course_edit_adjust_title),
         insideMargin = DpSize(0.dp, 0.dp),
         startAction = {
-            AppIconButton(
+            IconButton(
                 onClick = onBack,
                 modifier = Modifier.padding(start = 16.dp)
             ) {
@@ -270,7 +279,7 @@ fun CourseAdjustmentSubSheet(
             }
         },
         endAction = {
-            AppIconButton(
+            IconButton(
                 enabled = isConfirmEnabled,
                 modifier = Modifier.padding(end = 16.dp),
                 onClick = {
@@ -298,7 +307,7 @@ fun CourseAdjustmentSubSheet(
                             onMoveCourse(adj)
                         }
                         CourseAdjustmentMode.SWAP -> {
-                            val conflict = targetConflictCourse ?: return@AppIconButton
+                            val conflict = targetConflictCourse ?: return@IconButton
                             val adjA = CourseAdjustment(
                                 id = existingAdjustment?.id ?: 0,
                                 tableId = tableId,
@@ -455,7 +464,7 @@ fun CourseAdjustmentSubSheet(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .squircleClip(10.dp)
                                 .background(
                                     if (isSelected) MiuixTheme.colorScheme.primary
                                     else MiuixTheme.colorScheme.surfaceVariant
@@ -483,7 +492,7 @@ fun CourseAdjustmentSubSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .squircleClip(12.dp)
                             .background(MiuixTheme.colorScheme.error.copy(alpha = 0.1f))
                             .padding(14.dp)
                     ) {
@@ -515,7 +524,7 @@ fun CourseAdjustmentSubSheet(
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .squircleClip(8.dp)
                                         .background(
                                             if (isSelected) MiuixTheme.colorScheme.primary
                                             else MiuixTheme.colorScheme.surfaceVariant
@@ -556,7 +565,7 @@ fun CourseAdjustmentSubSheet(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(38.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .squircleClip(10.dp)
                                         .background(
                                             if (isSelected) MiuixTheme.colorScheme.primary
                                             else MiuixTheme.colorScheme.surfaceVariant
@@ -596,7 +605,7 @@ fun CourseAdjustmentSubSheet(
                                 Box(
                                     modifier = Modifier
                                         .height(36.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .squircleClip(8.dp)
                                         .background(
                                             if (isSelected) MiuixTheme.colorScheme.primary
                                             else MiuixTheme.colorScheme.surfaceVariant
@@ -654,7 +663,7 @@ fun CourseAdjustmentSubSheet(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .squircleClip(10.dp)
                                         .background(MiuixTheme.colorScheme.error.copy(alpha = 0.12f))
                                         .padding(12.dp)
                                 ) {
@@ -670,7 +679,7 @@ fun CourseAdjustmentSubSheet(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .squircleClip(10.dp)
                                         .background(Color(0xFF10B981).copy(alpha = 0.12f))
                                         .padding(12.dp)
                                 ) {
@@ -703,7 +712,7 @@ fun CourseAdjustmentSubSheet(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
+                                            .squircleClip(10.dp)
                                             .background(MiuixTheme.colorScheme.error.copy(alpha = 0.12f))
                                             .padding(12.dp)
                                     ) {
@@ -721,7 +730,7 @@ fun CourseAdjustmentSubSheet(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
+                                            .squircleClip(10.dp)
                                             .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
                                             .padding(12.dp)
                                     ) {
@@ -745,7 +754,7 @@ fun CourseAdjustmentSubSheet(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .squircleClip(10.dp)
                                         .background(Color(0xFFF59E0B).copy(alpha = 0.12f))
                                         .padding(12.dp)
                                 ) {
@@ -790,7 +799,7 @@ private fun ExamConflictNotice(text: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .squircleClip(10.dp)
             .background(MiuixTheme.colorScheme.error.copy(alpha = 0.12f))
             .padding(12.dp)
     ) {

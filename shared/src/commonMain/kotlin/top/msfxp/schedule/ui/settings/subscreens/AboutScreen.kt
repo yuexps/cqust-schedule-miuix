@@ -2,7 +2,8 @@ package top.msfxp.schedule.ui.settings.subscreens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -214,12 +214,12 @@ fun AboutScreen(
                     Box(
                         modifier = Modifier
                             .size(72.dp)
-                            .clip(RoundedCornerShape(17.dp))
+                            .squircleClip(17.dp)
                             .background(androidx.compose.ui.graphics.Color.White)
-                            .border(
+                            .squircleBorder(
                                 width = 0.5.dp,
                                 color = MiuixTheme.colorScheme.outline.copy(alpha = 0.15f),
-                                shape = RoundedCornerShape(17.dp)
+                                cornerRadius = 17.dp
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -240,7 +240,7 @@ fun AboutScreen(
 
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .squircleClip(8.dp)
                             .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
                             .padding(horizontal = 10.dp, vertical = 3.dp)
                     ) {
@@ -260,7 +260,7 @@ fun AboutScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .squircleClip(16.dp)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         // 开源仓库
@@ -347,7 +347,7 @@ fun AboutScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .squircleClip(16.dp)
                 ) {
                     val disclaimerRaw = stringResource(Res.string.login_disclaimer)
                     val disclaimerLines = remember(disclaimerRaw) {
@@ -404,7 +404,7 @@ fun AboutScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 240.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .squircleClip(12.dp)
                                 .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
                                 .padding(12.dp)
                                 .verticalScroll(rememberScrollState())

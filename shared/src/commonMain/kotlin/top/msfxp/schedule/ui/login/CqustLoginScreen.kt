@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -80,23 +79,41 @@ import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.Show
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 // 教务登录界面
 @Composable
@@ -200,7 +217,7 @@ fun CqustLoginScreen(
                     Box(
                         modifier = Modifier
                             .size(76.dp)
-                            .clip(RoundedCornerShape(24.dp))
+                            .squircleClip(24.dp)
                             .background(
                                 if (isSystemInDarkTheme()) Color(0xFF2563EB).copy(alpha = 0.22f)
                                 else Color(0xFFEAF1FF)
@@ -414,7 +431,7 @@ private fun CaptchaDialog(
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .squircleClip(10.dp)
                         .clickable(enabled = !uiState.isRefreshingCaptcha, onClick = onRefresh),
                     contentAlignment = Alignment.CenterStart
                 ) {
@@ -426,7 +443,7 @@ private fun CaptchaDialog(
                             contentScale = ContentScale.FillHeight,
                             modifier = Modifier
                                 .fillMaxHeight()
-                                .clip(RoundedCornerShape(8.dp))
+                                .squircleClip(8.dp)
                         )
                     }
                 }
@@ -435,7 +452,7 @@ private fun CaptchaDialog(
                     style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
                     color = MiuixTheme.colorScheme.primary,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .squircleClip(10.dp)
                         .clickable(enabled = !uiState.isRefreshingCaptcha, onClick = onRefresh)
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 )

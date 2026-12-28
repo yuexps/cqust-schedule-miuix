@@ -1,7 +1,8 @@
 package top.msfxp.schedule.ui.schedule.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,7 +32,7 @@ import top.msfxp.schedule.shared.resources.common_back
 import top.msfxp.schedule.shared.resources.course_pick_color_summary
 import top.msfxp.schedule.shared.resources.course_pick_color_title
 import top.msfxp.schedule.ui.theme.AppBottomSheet
-import top.msfxp.schedule.ui.theme.AppIconButton
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -56,7 +56,7 @@ fun CoursePaletteSubSheet(
         show = true,
         title = stringResource(Res.string.course_pick_color_title),
         startAction = {
-            AppIconButton(
+            IconButton(
                 onClick = onBack,
                 modifier = Modifier.padding(start = 16.dp)
             ) {
@@ -101,12 +101,12 @@ fun CoursePaletteSubSheet(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .squircleClip(12.dp)
                                     .background(colorItem.light)
-                                    .border(
+                                    .squircleBorder(
                                         width = if (isSelected) 2.5.dp else 1.dp,
                                         color = if (isSelected) Color.White else Color.White.copy(alpha = 0.35f),
-                                        shape = RoundedCornerShape(12.dp)
+                                        cornerRadius = 12.dp
                                     )
                                     .clickable {
                                         selectedIdx = slotIdx

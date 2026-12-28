@@ -1,7 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "types": ["jest", "node", "w3c-web-usb"]
-  },
-  "include": ["src"]
-}

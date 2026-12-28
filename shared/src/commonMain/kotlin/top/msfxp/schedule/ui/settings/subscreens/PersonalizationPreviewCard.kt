@@ -2,7 +2,7 @@ package top.msfxp.schedule.ui.settings.subscreens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import top.yukonga.miuix.kmp.squircle.squircleBorder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -111,10 +111,10 @@ internal fun PersonalizationPreviewCard(
         Box(
             modifier = modifier
                 .squircleClip(28.dp)
-                .border(
+                .squircleBorder(
                     width = 1.dp,
                     color = Color.White.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(28.dp)
+                    cornerRadius = 28.dp
                 )
         ) {
             // 背景采样层：真实壁纸 + 实时遮罩

@@ -4,6 +4,41 @@ import WidgetKit
 private let appGroupId = "group.top.msfxp.schedule.ios"
 private let snapshotFileName = "widget-snapshot.json"
 
+// 从包内 embedded.mobileprovision 提取当前实际生效的 App Group 列表
+private func readProvisionedAppGroups() -> [String] {
+    guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+          let data = try? Data(contentsOf: url),
+          let start = data.range(of: Data("<?xml".utf8)),
+          let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex) else {
+        return []
+    }
+    let plistData = data[start.lowerBound..<end.upperBound]
+    guard let plist = try? PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String: Any],
+          let entitlements = plist["Entitlements"] as? [String: Any],
+          let groups = entitlements["com.apple.security.application-groups"] as? [String] else {
+        return []
+    }
+    return groups.filter { !$0.isEmpty && !$0.contains("*") }
+}
+
+private func resolveAppGroupContainerURL() -> URL? {
+    let manager = FileManager.default
+    for groupId in readProvisionedAppGroups() {
+        if let url = manager.containerURL(forSecurityApplicationGroupIdentifier: groupId) {
+            return url
+        }
+    }
+    if let url = manager.containerURL(forSecurityApplicationGroupIdentifier: appGroupId) {
+        return url
+    }
+    guard let bundleId = Bundle.main.bundleIdentifier,
+          let lastDot = bundleId.lastIndex(of: ".") else {
+        return nil
+    }
+    let mainBundleId = String(bundleId[..<lastDot])
+    return manager.containerURL(forSecurityApplicationGroupIdentifier: "group.\(mainBundleId)")
+}
+
 // MARK: - Snapshot Contract (matches Kotlin IosWidgetSnapshot)
 
 struct WidgetSnapshotItem: Codable, Hashable {
@@ -72,8 +107,7 @@ struct CourseWidgetProvider: TimelineProvider {
     }
 
     private func loadEntry(for date: Date) -> CourseWidgetEntry? {
-        guard let url = FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: appGroupId)?
+        guard let url = resolveAppGroupContainerURL()?
             .appendingPathComponent(snapshotFileName),
               let data = try? Data(contentsOf: url),
               let payload = try? JSONDecoder().decode(WidgetSnapshotPayload.self, from: data) else {

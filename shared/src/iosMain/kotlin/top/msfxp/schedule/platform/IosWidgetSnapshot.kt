@@ -17,13 +17,18 @@ import kotlinx.datetime.LocalTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSISOLatin1StringEncoding
+import platform.Foundation.NSPropertyListImmutable
+import platform.Foundation.NSPropertyListSerialization
 import platform.Foundation.NSString
 import platform.Foundation.NSURL
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
 import platform.Foundation.dataUsingEncoding
+import platform.Foundation.dataWithContentsOfURL
 import platform.Foundation.writeToURL
 import top.msfxp.schedule.data.model.CourseColor
 import top.msfxp.schedule.data.model.ExamRecord
@@ -322,10 +327,53 @@ class IosWidgetSnapshotExporter(
             .sortedWith(compareBy({ parseMinutes(it.startTime) }, { if (it.isExam) 0 else 1 }))
     }
 
+    // 从包内 embedded.mobileprovision 提取当前实际生效的 App Group 列表
+    @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+    private fun readProvisionedAppGroups(): List<String> {
+        val url = NSBundle.mainBundle.URLForResource("embedded", withExtension = "mobileprovision")
+            ?: return emptyList()
+        val rawData = NSData.dataWithContentsOfURL(url) ?: return emptyList()
+        val rawText = NSString.create(data = rawData, encoding = NSISOLatin1StringEncoding)
+            ?.toString()
+            ?: return emptyList()
+        val start = rawText.indexOf("<?xml")
+        val endTag = "</plist>"
+        val end = rawText.indexOf(endTag, startIndex = start.coerceAtLeast(0))
+        if (start < 0 || end < 0) return emptyList()
+        val xmlText = rawText.substring(start, end + endTag.length)
+        val xmlData = NSString.create(string = xmlText).dataUsingEncoding(NSUTF8StringEncoding)
+            ?: return emptyList()
+        val plist = NSPropertyListSerialization.propertyListWithData(
+            data = xmlData,
+            options = NSPropertyListImmutable,
+            format = null,
+            error = null
+        ) as? Map<*, *> ?: return emptyList()
+        val entitlements = plist["Entitlements"] as? Map<*, *> ?: return emptyList()
+        val groups = entitlements["com.apple.security.application-groups"] as? List<*>
+            ?: return emptyList()
+        return groups.mapNotNull { it as? String }
+            .filter { it.isNotBlank() && !it.contains('*') }
+    }
+
+    @OptIn(ExperimentalForeignApi::class)
+    private fun resolveAppGroupContainerUrl(): NSURL? {
+        val manager = NSFileManager.defaultManager
+        for (groupId in readProvisionedAppGroups()) {
+            manager.containerURLForSecurityApplicationGroupIdentifier(groupId)
+                ?.let { return it }
+        }
+        manager.containerURLForSecurityApplicationGroupIdentifier(IOS_WIDGET_APP_GROUP)
+            ?.let { return it }
+        val bundleId = NSBundle.mainBundle.bundleIdentifier?.takeIf { it.isNotBlank() }
+            ?: return null
+        val fallbackGroup = "group.$bundleId"
+        return manager.containerURLForSecurityApplicationGroupIdentifier(fallbackGroup)
+    }
+
     @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
     private fun writeSnapshotAtomically(content: String): Boolean {
-        val containerUrl: NSURL = NSFileManager.defaultManager
-            .containerURLForSecurityApplicationGroupIdentifier(IOS_WIDGET_APP_GROUP)
+        val containerUrl: NSURL = resolveAppGroupContainerUrl()
             ?: run {
                 AppLogger.d(TAG, "App Group container unavailable, skip snapshot write.")
                 return false

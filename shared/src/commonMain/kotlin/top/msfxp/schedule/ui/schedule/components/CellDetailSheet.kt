@@ -59,7 +59,7 @@ import top.msfxp.schedule.shared.resources.exam_detail_title_format
 import top.msfxp.schedule.shared.resources.map_no_location_toast
 import top.msfxp.schedule.shared.resources.map_no_supported_app_toast
 import top.msfxp.schedule.ui.theme.AppBottomSheet
-import top.msfxp.schedule.ui.theme.AppIconButton
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -192,20 +192,24 @@ fun CellDetailSheet(
         show = isSheetVisible,
         title = sheetTitle,
         insideMargin = DpSize(0.dp, 0.dp),
-        startAction = {
-            AppIconButton(
-                onClick = onDismissRequest,
-                modifier = Modifier.padding(start = 16.dp)
-            ) {
-                Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
-                    contentDescription = stringResource(Res.string.common_cancel)
-                )
+        startAction = if (currentEvent != null) {
+            {
+                IconButton(
+                    onClick = onDismissRequest,
+                    modifier = Modifier.padding(start = 16.dp)
+                ) {
+                    Icon(
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                        contentDescription = stringResource(Res.string.common_cancel)
+                    )
+                }
             }
+        } else {
+            null
         },
         endAction = if (currentEvent != null) {
             {
-                AppIconButton(
+                IconButton(
                     onClick = { showEditSheet = true },
                     modifier = Modifier.padding(end = 16.dp)
                 ) {

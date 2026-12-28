@@ -53,7 +53,6 @@ import top.msfxp.schedule.ui.theme.AppBottomSheet
 import top.msfxp.schedule.ui.theme.AppDialog
 import top.msfxp.schedule.ui.theme.AppDialogButton
 import top.msfxp.schedule.ui.theme.AppGlassCard
-import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.util.CourseLocationFormatter
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -92,7 +91,7 @@ fun CourseAdjustmentRecordsSubSheet(
         show = true,
         title = stringResource(Res.string.adjustments_screen_title),
         startAction = {
-            AppIconButton(onClick = onBack) {
+            IconButton(onClick = onBack) {
                 Icon(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                     contentDescription = stringResource(Res.string.common_back),
@@ -102,7 +101,7 @@ fun CourseAdjustmentRecordsSubSheet(
         },
         endAction = {
             if (adjustments.isNotEmpty()) {
-                AppIconButton(onClick = { showClearDialog = true }) {
+                IconButton(onClick = { showClearDialog = true }) {
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.Clear),
                         contentDescription = stringResource(Res.string.adjustments_action_clear_all)

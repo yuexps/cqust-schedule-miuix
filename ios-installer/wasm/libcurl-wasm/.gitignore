@@ -1,6 +1,0 @@
-/client/build
-/client/out
-/dist
-/client/fragments/tmp
-/server/.venv
-/server/websockify

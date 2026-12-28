@@ -112,23 +112,41 @@ import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.util.isoDayOfWeekNumber
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.InputField
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.SearchBar
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.VerticalScrollBar
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 // 课程总览界面
 @OptIn(ExperimentalLayoutApi::class, ExperimentalScrollBarApi::class)
@@ -282,8 +300,10 @@ fun CourseOverviewScreen(
                         Text(
                             text = stringResource(Res.string.common_cancel),
                             modifier = Modifier
-                                .padding(end = 12.dp)
-                                .clickable { exitSearch() },
+                                .padding(end = 6.dp)
+                                .squircleClip(8.dp)
+                                .clickable { exitSearch() }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = MiuixTheme.colorScheme.primary
@@ -345,7 +365,7 @@ private fun LazyListScope.courseOverviewItems(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .squircleClip(16.dp)
                     .animateItem()
             ) {
                 Column(
@@ -462,7 +482,7 @@ private fun LazyListScope.courseOverviewItems(
                             Box(
                                 modifier = Modifier
                                     .widthIn(max = 110.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .squircleClip(8.dp)
                                     .background(MiuixTheme.colorScheme.surfaceVariant)
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
@@ -620,7 +640,7 @@ private fun CourseSlotListBlock(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .squircleClip(12.dp)
             .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -696,7 +716,7 @@ private fun CourseSlotListBlock(
                 // 周次标签
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .squircleClip(10.dp)
                         .background(courseThemeColor)
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
@@ -785,7 +805,7 @@ private fun ExamInfoBlock(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .squircleClip(12.dp)
             .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -812,7 +832,7 @@ private fun ExamInfoBlock(
                 exam.week?.let { week ->
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .squircleClip(10.dp)
                             .background(courseThemeColor)
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
@@ -855,7 +875,7 @@ private fun UnmatchedExamCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .squircleClip(16.dp)
     ) {
         Column(
             modifier = Modifier
@@ -936,7 +956,7 @@ private fun OverviewSummaryCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .squircleClip(16.dp)
     ) {
         Row(
             modifier = Modifier
@@ -1110,7 +1130,7 @@ private fun CourseGradeSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .squircleClip(12.dp)
                 .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1188,7 +1208,7 @@ private fun GpaPillBadge(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .squircleClip(10.dp)
             .background(containerColor)
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
@@ -1209,7 +1229,7 @@ private fun UnmatchedGradeCard(grades: List<CourseGradeRecord>) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .squircleClip(16.dp)
     ) {
         Column(
             modifier = Modifier
@@ -1230,7 +1250,7 @@ private fun UnmatchedGradeCard(grades: List<CourseGradeRecord>) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .squircleClip(12.dp)
                         .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,

@@ -292,7 +292,7 @@ private fun UserProfileCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .squircleClip(16.dp)
             .clickable {
                 if (!settings.isLoggedIn || settings.studentId.isBlank()) {
                     onNavigateToLogin()
@@ -414,7 +414,7 @@ private fun OverviewAndSemesterCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .squircleClip(16.dp)
     ) {
         Row(
             modifier = Modifier
@@ -426,7 +426,7 @@ private fun OverviewAndSemesterCard(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .squircleClip(12.dp)
                     .clickable { onNavigateToOverview() }
                     .padding(vertical = 6.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -465,7 +465,7 @@ private fun OverviewAndSemesterCard(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .squircleClip(12.dp)
                     .clickable(onClick = onSemesterClick)
                     .padding(vertical = 6.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -516,7 +516,7 @@ private fun GeneralSettingsSection(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .squircleClip(16.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             ArrowPreference(
@@ -564,7 +564,7 @@ private fun AutomationSettingsSection(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .squircleClip(16.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (capabilities.supportsPreClassReminder) {
@@ -609,7 +609,7 @@ private fun AboutSection(onAboutClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .squircleClip(16.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             ArrowPreference(
@@ -784,7 +784,7 @@ private fun StartDatePickerDialog(
         title = stringResource(Res.string.settings_dialog_set_start_date),
         onDismissRequest = onDismiss,
         startAction = {
-            AppIconButton(onClick = onDismiss) {
+            IconButton(onClick = onDismiss) {
                 Icon(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                     contentDescription = stringResource(Res.string.common_cancel)
@@ -792,7 +792,7 @@ private fun StartDatePickerDialog(
             }
         },
         endAction = {
-            AppIconButton(
+            IconButton(
                 onClick = {
                     if (calculatedMonday != null) {
                         onConfirm(calculatedMonday)
@@ -819,8 +819,6 @@ private fun StartDatePickerDialog(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .squircleClip(16.dp)
-                    .background(appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)))
                     .padding(vertical = 10.dp, horizontal = 8.dp)
             ) {
                 Row(

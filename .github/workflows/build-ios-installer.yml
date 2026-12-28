@@ -1,0 +1,101 @@
+name: Build iOS Installer (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '安装器版本号'
+        required: false
+        type: string
+      release_notes:
+        description: '更新日志'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            ios-installer/desktop/src-tauri/target/
+          key: ${{ runner.os }}-cargo-installer-${{ hashFiles('ios-installer/desktop/src-tauri/Cargo.lock', 'ios-installer/desktop/src-tauri/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-installer-
+
+      - name: Build release binary
+        shell: pwsh
+        working-directory: ios-installer/desktop/src-tauri
+        run: cargo build --release
+
+      - name: Prepare release asset
+        id: asset
+        shell: pwsh
+        run: |
+          $inputVer = "${{ inputs.version }}".Trim()
+          if ([string]::IsNullOrEmpty($inputVer)) {
+            $cargo = Get-Content "ios-installer/desktop/src-tauri/Cargo.toml" -Raw
+            if ($cargo -match 'version\s*=\s*"([^"]+)"') {
+              $inputVer = $matches[1]
+            } else {
+              $inputVer = "0.1.0"
+            }
+          }
+          $ver = $inputVer.TrimStart('v')
+          $tag = "installer-v$ver"
+          $src = "ios-installer/desktop/src-tauri/target/release/cqust-schedule-ios-installer.exe"
+          $out = "cqust-schedule-ios-installer-v$ver-windows-x64.exe"
+          Copy-Item -Path $src -Destination $out -Force
+          $hash = (Get-FileHash -Path $out -Algorithm SHA256).Hash.ToLower()
+          "asset_name=$out" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "asset_sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag_name=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cqust-schedule-ios-installer-windows-x64
+          path: ${{ steps.asset.outputs.asset_name }}
+          if-no-files-found: error
+
+      - name: Prepare release body
+        shell: pwsh
+        env:
+          INPUT_NOTES: ${{ inputs.release_notes }}
+        run: |
+          $notes = "$env:INPUT_NOTES".Trim()
+          $assetName = "${{ steps.asset.outputs.asset_name }}"
+          $assetHash = "${{ steps.asset.outputs.asset_sha256 }}"
+          $body = if ([string]::IsNullOrEmpty($notes)) {
+            "- 文件：``$assetName```n- SHA-256：``$assetHash``"
+          } else {
+            "### 更新日志`n$notes`n`n- 文件：``$assetName```n- SHA-256：``$assetHash``"
+          }
+          "RELEASE_BODY<<GITHUB_ENV_EOF" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $body | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "GITHUB_ENV_EOF" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.asset.outputs.tag_name }}
+          name: 重科课表 iOS 安装器 v${{ steps.asset.outputs.version }}
+          body: ${{ env.RELEASE_BODY }}
+          files: ${{ steps.asset.outputs.asset_name }}

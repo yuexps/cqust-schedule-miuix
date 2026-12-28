@@ -1,7 +1,27 @@
 <script setup>
+import { ref, onMounted } from 'vue'
 import { MiuixCard, MiuixArrowPreference, MiuixDivider, MiuixButton, MiuixSmallTitle } from 'miuix-vue'
 
 const emit = defineEmits(['back'])
+
+const INSTALLER_FALLBACK_URL = 'https://github.com/yuexps/cqust-schedule-miuix/releases'
+const installerUrl = ref(INSTALLER_FALLBACK_URL)
+const installerSummary = ref('自动下载并签名安装 · GitHub Releases')
+
+onMounted(async () => {
+  try {
+    const res = await fetch('https://cqust.msfxp.top/installer-latest.json')
+    if (!res.ok) return
+    const data = await res.json()
+    if (data?.download_url) installerUrl.value = data.download_url
+    if (data?.version) {
+      const ver = String(data.version).replace(/^v/i, '')
+      installerSummary.value = `自动下载并签名安装 · v${ver}`
+    }
+  } catch {
+    // 静态回退到 GitHub Releases
+  }
+})
 
 const steps = [
   {
@@ -55,6 +75,9 @@ function openExternal(url) {
 
       <MiuixSmallTitle class="ios-section-label">工具获取（官方渠道与群文件）</MiuixSmallTitle>
       <MiuixCard class="ios-guide-card">
+        <MiuixArrowPreference title="课表 iOS 安装器 (Windows)" :summary="installerSummary"
+          @click="openExternal(installerUrl)" />
+        <MiuixDivider />
         <MiuixArrowPreference title="Sideloadly 官网" summary="Windows / macOS 常用自签工具 · sideloadly.io"
           @click="openExternal('https://sideloadly.io/')" />
         <MiuixDivider />
@@ -93,7 +116,7 @@ function openExternal(url) {
           <MiuixDivider />
           <div class="ios-faq-item">
             <div class="ios-faq-q">「纯净版」和「含桌面小组件版」有什么区别？</div>
-            <div class="ios-faq-a">纯净版不含 Widget 扩展，免费 Apple ID 自签兼容性最好；含小组件版内置今日/今明课程小组件，但需签名工具同时签发并保留 App Group 权限才能与主应用共享课表数据。</div>
+            <div class="ios-faq-a">纯净版不含小组件，免费 Apple ID 自签兼容性最好；含小组件版内置今日/今明课程小组件，需签名工具保留小组件扩展并支持 App Group 才能正常显示课表。</div>
           </div>
           <MiuixDivider />
           <div class="ios-faq-item">

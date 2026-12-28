@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>重科课表 — iOS 安装器</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <!-- 左侧应用与状态栏 -->
+      <aside class="sidebar">
+        <div class="app-hero">
+          <img src="./favicon.svg" alt="重科课表" class="app-icon" />
+          <h1 class="app-name">重科课表</h1>
+          <p id="versionText" class="app-subtitle mono">检测最新版本…</p>
+        </div>
+
+        <div class="meta-block">
+          <div class="meta-row">
+            <span class="meta-label">安装包</span>
+            <span id="sizeText" class="meta-value">检测中…</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">校验值</span>
+            <span id="shaText" class="meta-value mono">—</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">本地缓存</span>
+            <span class="meta-cache-wrap">
+              <span id="cacheStatus" class="meta-value">未缓存</span>
+              <button id="clearCacheBtn" type="button" class="link-btn danger hidden">清除</button>
+            </span>
+          </div>
+        </div>
+
+        <div class="source-block">
+          <span class="meta-label">包类型</span>
+          <div class="segmented" data-active="0" role="group" aria-label="包类型">
+            <button type="button" class="variant-btn active" data-variant="pure">纯净版</button>
+            <button type="button" class="variant-btn" data-variant="widget">小组件版</button>
+          </div>
+        </div>
+
+        <div class="source-block">
+          <span class="meta-label">下载源</span>
+          <div class="segmented" data-active="0" role="group" aria-label="下载源">
+            <button type="button" class="seg-btn active" data-source="gitee">Gitee</button>
+            <button type="button" class="seg-btn" data-source="github">GitHub</button>
+          </div>
+        </div>
+
+        <div class="source-block">
+          <span class="meta-label">签名方式</span>
+          <div class="segmented" data-active="0" role="group" aria-label="签名方式">
+            <button type="button" class="auth-tab-btn active" data-auth-mode="apple">Apple ID</button>
+            <button type="button" class="auth-tab-btn" data-auth-mode="p12">P12 证书</button>
+          </div>
+        </div>
+
+        <div class="sidebar-footer">
+          <div class="status-pill">
+            <span id="dotDevice" class="dot"></span>
+            <span id="labelDevice">未连接 iPhone</span>
+          </div>
+          <div class="status-pill">
+            <span id="dotAccount" class="dot"></span>
+            <span id="labelAccount">未登录 Apple ID</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右侧主操作区 -->
+      <main class="workspace">
+        <div class="section-label">安装流程</div>
+
+        <div class="panel">
+          <!-- 1. 连接设备 -->
+          <div class="step-row">
+            <div class="step-left">
+              <span id="badge1" class="step-num active">1</span>
+              <div class="step-text">
+                <h2>连接 iPhone</h2>
+                <p id="deviceDesc">数据线连接电脑后，在手机上点击「信任此电脑」</p>
+              </div>
+            </div>
+            <button id="connectBtn" type="button" class="btn btn-accent">连接设备</button>
+          </div>
+          <div id="deviceError" class="inline-error hidden">
+            <span id="deviceErrorText"></span>
+            <button id="downloadItunesBtn" type="button" class="btn btn-danger-sm hidden">安装 iTunes</button>
+          </div>
+          <div id="devicePickerRow" class="inline-select-row hidden">
+            <select id="deviceSelect" class="inline-select" aria-label="选择目标设备"></select>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- 2. 签名凭证 -->
+          <div class="step-row">
+            <div class="step-left">
+              <span id="badge2" class="step-num">2</span>
+              <div class="step-text">
+                <h2 id="authStepTitle">登录 Apple ID</h2>
+                <p id="accountDesc">免费 Apple ID 即可，凭证仅本地直连 Apple</p>
+              </div>
+            </div>
+            <button id="loginBtn" type="button" class="btn btn-ghost">登录账号</button>
+          </div>
+          <div id="teamPickerRow" class="inline-select-row hidden">
+            <select id="teamSelect" class="inline-select" aria-label="选择开发者团队"></select>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- 3. 签名安装包 -->
+          <div class="step-row">
+            <div class="step-left">
+              <span id="badge3" class="step-num">3</span>
+              <div class="step-text">
+                <h2>签名安装包</h2>
+                <p id="signDesc">点击后自动下载并签名</p>
+              </div>
+            </div>
+            <button id="signBtn" type="button" class="btn btn-ghost" disabled>开始签名</button>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- 4. 安装到设备 -->
+          <div class="step-row">
+            <div class="step-left">
+              <span id="badge4" class="step-num">4</span>
+              <div class="step-text">
+                <h2>安装到设备</h2>
+                <p id="installDesc">完成第 3 步签名后可直接安装</p>
+              </div>
+            </div>
+            <button id="installBtn" type="button" class="btn btn-ghost" disabled>安装到设备</button>
+          </div>
+        </div>
+
+        <div class="tips-card">
+          <div id="tipTrust" class="tip-item"><strong>信任证书</strong>：设置 → 通用 → VPN 与设备管理 → 信任你的 Apple ID 证书</div>
+          <div class="tip-item"><strong>开发者模式</strong>：iOS 16+ 设置 → 隐私与安全性 → 开发者模式</div>
+          <div id="tipRenew" class="tip-item"><strong>7 天续签</strong>：到期后覆盖安装，课表数据不丢失</div>
+        </div>
+      </main>
+    </div>
+
+    <!-- 签名凭证弹窗 -->
+    <div id="loginModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="loginTitle">登录 Apple ID</h3>
+          <button id="loginCloseBtn" type="button" class="icon-close" aria-label="关闭">×</button>
+        </div>
+        <div id="appleAuthPanel">
+          <div class="form-group">
+            <label for="appleIdInput">Apple ID</label>
+            <input id="appleIdInput" type="email" placeholder="you@icloud.com" autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label for="passwordInput">密码</label>
+            <input id="passwordInput" type="password" placeholder="Apple ID 密码" autocomplete="current-password" />
+          </div>
+          <div class="remember-block">
+            <label class="checkbox-row">
+              <input id="rememberPasswordInput" type="checkbox" />
+              <span>记住密码</span>
+            </label>
+          </div>
+        </div>
+        <div id="p12AuthPanel" class="hidden">
+          <div class="form-group">
+            <label>P12 证书</label>
+            <label class="file-picker" for="p12FileInput">
+              <span id="p12FileName" class="file-picker-text">选择 .p12 文件</span>
+              <span class="file-picker-tag">浏览</span>
+            </label>
+            <input id="p12FileInput" type="file" accept=".p12,.pfx" class="hidden" />
+          </div>
+          <div class="form-group">
+            <label for="p12PasswordInput">证书密码</label>
+            <input id="p12PasswordInput" type="password" placeholder="P12 证书密码" autocomplete="off" />
+          </div>
+          <div class="form-group">
+            <label>描述文件</label>
+            <label class="file-picker" for="profileFileInput">
+              <span id="profileFileName" class="file-picker-text">选择 .mobileprovision 文件</span>
+              <span class="file-picker-tag">浏览</span>
+            </label>
+            <input id="profileFileInput" type="file" accept=".mobileprovision" class="hidden" />
+          </div>
+        </div>
+        <div id="loginError" class="inline-error hidden"></div>
+        <div class="modal-actions">
+          <button id="loginCancelBtn" type="button" class="btn btn-ghost">取消</button>
+          <button id="loginSubmitBtn" type="button" class="btn btn-accent">登录</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 双重认证弹窗 -->
+    <div id="twoFactorModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="twoFactorTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="twoFactorTitle">双重认证</h3>
+          <button id="twoFactorCloseBtn" type="button" class="icon-close" aria-label="关闭">×</button>
+        </div>
+        <p id="twoFactorHint" class="form-hint">请输入受信任 Apple 设备上收到的 6 位验证码</p>
+        <div id="twoFactorPhones" class="phone-list hidden"></div>
+        <div class="form-group">
+          <input id="twoFactorInput" type="text" inputmode="numeric" maxlength="8" class="code-input" placeholder="123456" />
+        </div>
+        <div id="twoFactorError" class="inline-error hidden"></div>
+        <div class="two-factor-links">
+          <button id="twoFactorSmsBtn" type="button" class="link-btn hidden">改用短信验证码</button>
+          <button id="twoFactorResendBtn" type="button" class="link-btn">重新发送</button>
+        </div>
+        <div class="modal-actions">
+          <button id="twoFactorCancelBtn" type="button" class="btn btn-ghost">取消</button>
+          <button id="twoFactorSubmitBtn" type="button" class="btn btn-accent">验证</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 证书满 3 张选择吊销弹窗 -->
+    <div id="maxCertsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="maxCertsTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="maxCertsTitle">证书数量已达上限</h3>
+          <button id="maxCertsCloseBtn" type="button" class="icon-close" aria-label="关闭">×</button>
+        </div>
+        <p class="form-hint">请选择至少 1 张需要吊销的旧证书，吊销后将继续为你签发新证书</p>
+        <div id="maxCertsList" class="phone-list"></div>
+        <div id="maxCertsError" class="inline-error hidden"></div>
+        <div class="modal-actions">
+          <button id="maxCertsCancelBtn" type="button" class="btn btn-ghost">取消</button>
+          <button id="maxCertsSubmitBtn" type="button" class="btn btn-accent">吊销并继续</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 安装器更新弹窗 -->
+    <div id="updateModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="updateTitle">安装器有新版本</h3>
+          <button id="updateCloseBtn" type="button" class="icon-close" aria-label="关闭">×</button>
+        </div>
+        <p id="updateVersionDesc" class="form-hint"></p>
+        <p id="updateNotes" class="form-hint hidden"></p>
+        <div class="modal-actions">
+          <button id="updateLaterBtn" type="button" class="btn btn-ghost">稍后再说</button>
+          <button id="updateNowBtn" type="button" class="btn btn-accent">立即更新</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 进度与结果弹窗 -->
+    <div id="progressModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="progressTitle">
+      <div class="modal-card">
+        <h3 id="progressTitle">处理中…</h3>
+        <p id="progressStatus" class="form-hint">准备就绪</p>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+        <div id="progressActions" class="modal-actions hidden">
+          <button id="progressCloseBtn" type="button" class="btn btn-accent">完成</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '要同步的 GitHub Release Tag（留空使用最新 Release）'
+        description: '要同步的 GitHub Release Tag'
         type: string
         required: false
         default: ''

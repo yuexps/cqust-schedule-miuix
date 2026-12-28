@@ -25,7 +25,7 @@
 
 ## 下载与官网
 
-- **项目官网**：<https://cqust.msfxp.top/>（含在线预览、多架构/双版本下载与 iOS 自签教程）
+- **项目官网**：<https://cqust.msfxp.top/>
 - **发布渠道**：[GitHub Releases](https://github.com/yuexps/cqust-schedule-miuix/releases/latest) · [Gitee 镜像](https://gitee.com/yuexps/cqust-schedule-miuix/releases/latest)
 
 ## 许可协议

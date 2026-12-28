@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,17 +31,26 @@ import top.msfxp.schedule.shared.resources.common_confirm
 import top.msfxp.schedule.shared.resources.personalization_color_dialog_title
 import top.msfxp.schedule.shared.resources.personalization_color_reset_slot
 import top.msfxp.schedule.ui.theme.AppBottomSheet
-import top.msfxp.schedule.ui.theme.AppIconButton
 import top.yukonga.miuix.kmp.basic.ColorPalette
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.Clear
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.squircle.squircleClip
 
 // 课程颜色编辑抽屉
 @Composable
@@ -61,7 +69,7 @@ fun ColorPickerDialog(
         title = stringResource(Res.string.personalization_color_dialog_title, slotIndex + 1),
         onDismissRequest = onDismissRequest,
         startAction = {
-            AppIconButton(onClick = onDismissRequest) {
+            IconButton(onClick = onDismissRequest) {
                 Icon(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                     contentDescription = stringResource(Res.string.common_cancel)
@@ -69,7 +77,7 @@ fun ColorPickerDialog(
             }
         },
         endAction = {
-            AppIconButton(
+            IconButton(
                 onClick = {
                     onConfirm(workingColor)
                     onDismissRequest()
@@ -93,7 +101,7 @@ fun ColorPickerDialog(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .squircleClip(12.dp)
                     .background(MiuixTheme.colorScheme.surfaceVariant)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
