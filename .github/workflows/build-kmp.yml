@@ -378,10 +378,10 @@ jobs:
             PREV_TAG=$(git describe --tags --abbrev=0 --match "v*" --exclude="${TAG_NAME}" 2>/dev/null || true)
             if [ -n "$PREV_TAG" ]; then
               echo "Extracting changelog since previous tag: $PREV_TAG"
-              RELEASE_NOTES=$(git log "${PREV_TAG}..HEAD" --pretty=format:"- %s" --no-merges | grep -vE "\[skip ci\]|chore\(website\): update latest\.json" || true)
+              RELEASE_NOTES=$(git log "${PREV_TAG}..HEAD" --pretty=format:"- %s" --no-merges | grep -vE "\[skip ci\]|chore\(website\): update (latest|installer-latest)\.json" || true)
             else
               echo "No previous tag found, extracting recent commits"
-              RELEASE_NOTES=$(git log -n 10 --pretty=format:"- %s" --no-merges | grep -vE "\[skip ci\]|chore\(website\): update latest\.json" || true)
+              RELEASE_NOTES=$(git log -n 10 --pretty=format:"- %s" --no-merges | grep -vE "\[skip ci\]|chore\(website\): update (latest|installer-latest)\.json" || true)
             fi
             if [ -z "$RELEASE_NOTES" ]; then
               RELEASE_NOTES="常规体验优化与问题修复"
