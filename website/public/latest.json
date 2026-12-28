@@ -1,36 +1,36 @@
 {
-  "tag_name": "v1.1.9",
-  "name": "v1.1.9",
-  "body": "- fix: 修复教务 SSO 并发冲突与实践失败导致同步异常 (v1.1.9)\n- feat(website): 显示两位小数文件大小并支持复制 sha256 校验值\n- refactor(website): 重构下载页并升级为六图真机截图预览",
+  "tag_name": "v1.2.0",
+  "name": "v1.2.0",
+  "body": "- feat: 新增 Windows iOS 安装器桌面端，完善小组件重签与 UI 体验 (v1.2.0)\n- feat(ios-installer): 新增基于 SideImpactor 的 iOS 网页专用安装器",
   "html_url": "https://cqust.msfxp.top/#/download",
   "assets": [
     {
-      "name": "cqust-schedule-v1.1.9-arm64-v8a.apk",
+      "name": "cqust-schedule-v1.2.0-arm64-v8a.apk",
       "size": 4079341,
-      "sha256": "ff1fdd1406b6039b432da4f1b73c99d89a0c85b74a4300a32d4bf0f9817ae2b2",
-      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.9/cqust-schedule-v1.1.9-arm64-v8a.apk",
-      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.9/cqust-schedule-v1.1.9-arm64-v8a.apk"
+      "sha256": "674c955ff8141c3508177674189f3eb8014ceba6a06c74b95d53a06be8678c11",
+      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-arm64-v8a.apk",
+      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-arm64-v8a.apk"
     },
     {
-      "name": "cqust-schedule-v1.1.9-ios-arm64-unsigned.ipa",
-      "size": 15498493,
-      "sha256": "810809189e780bf03432df72586b186b547426d0aee47ff9b4fc244c14ac6bbc",
-      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.9/cqust-schedule-v1.1.9-ios-arm64-unsigned.ipa",
-      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.9/cqust-schedule-v1.1.9-ios-arm64-unsigned.ipa"
+      "name": "cqust-schedule-v1.2.0-ios-arm64-unsigned.ipa",
+      "size": 15510251,
+      "sha256": "81bf38701306b7303c27ee3a321fca992ed605d8be9f1b7736742187150ba9df",
+      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-ios-arm64-unsigned.ipa",
+      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-ios-arm64-unsigned.ipa"
     },
     {
-      "name": "cqust-schedule-v1.1.9-ios-arm64-widget-unsigned.ipa",
-      "size": 15569401,
-      "sha256": "b374aa630c5a79f54bc4f7c13697fed7b0f5b4c77b74032e1047f43df7c29ac6",
-      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.9/cqust-schedule-v1.1.9-ios-arm64-widget-unsigned.ipa",
-      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.9/cqust-schedule-v1.1.9-ios-arm64-widget-unsigned.ipa"
+      "name": "cqust-schedule-v1.2.0-ios-arm64-widget-unsigned.ipa",
+      "size": 15586906,
+      "sha256": "f6d99a6a08b1ff5eadab3c9a40538ad87ddde080e56a632f7d9d481bc41070f8",
+      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-ios-arm64-widget-unsigned.ipa",
+      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-ios-arm64-widget-unsigned.ipa"
     },
     {
-      "name": "cqust-schedule-v1.1.9-x86_64.apk",
+      "name": "cqust-schedule-v1.2.0-x86_64.apk",
       "size": 4058852,
-      "sha256": "40892e1d502ff7561e2c6d6a78bd1cf8909a0a61da541c1a6f26d6439b73dd64",
-      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.9/cqust-schedule-v1.1.9-x86_64.apk",
-      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.1.9/cqust-schedule-v1.1.9-x86_64.apk"
+      "sha256": "b5ecd4f7cc80e4e5d3b9a0fe17f77310d2a588ac0a643314c0768beb22baeab7",
+      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-x86_64.apk",
+      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-x86_64.apk"
     }
   ]
 }
