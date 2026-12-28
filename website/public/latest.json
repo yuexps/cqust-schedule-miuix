@@ -1,7 +1,7 @@
 {
   "tag_name": "v1.2.0",
   "name": "v1.2.0",
-  "body": "- feat: 新增 Windows iOS 安装器桌面端，完善小组件重签与 UI 体验 (v1.2.0)\n- feat(ios-installer): 新增基于 SideImpactor 的 iOS 网页专用安装器",
+  "body": "- 新增 Windows 版 iOS 安装器桌面端：支持 Apple ID 与 P12 证书两种签名方式，纯净版 / 小组件版独立缓存秒切换，启动自动检测已连接设备\n- 官网下载页新增课表 iOS 安装器入口\n- iOS 主 App 与小组件支持 3 级 App Group 动态解析，兼容各类重签工具\n- 界面优化：统一底部弹层为无边框图标按钮，优化顶栏与待安排课程间距、考试详情、日期滚轮底框、按压裁剪与小组件预览图\n- 圆角与描边统一为 miuix-squircle 风格\n- 版本号 1.1.9 (19) → 1.2.0 (20)",
   "html_url": "https://cqust.msfxp.top/#/download",
   "assets": [
     {
