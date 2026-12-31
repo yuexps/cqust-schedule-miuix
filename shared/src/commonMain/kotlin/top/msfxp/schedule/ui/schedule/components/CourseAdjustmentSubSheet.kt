@@ -84,6 +84,7 @@ import top.msfxp.schedule.shared.resources.day_wednesday
 import top.msfxp.schedule.ui.theme.AppBottomSheet
 import top.msfxp.schedule.ui.theme.AppGlassCard
 import top.msfxp.schedule.ui.theme.AppGlassTextField
+import top.msfxp.schedule.ui.theme.appGlassCardColor
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.msfxp.schedule.util.CourseLocationFormatter
@@ -95,7 +96,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -273,7 +274,7 @@ fun CourseAdjustmentSubSheet(
                 modifier = Modifier.padding(start = 16.dp)
             ) {
                 Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close),
                     contentDescription = stringResource(Res.string.common_cancel)
                 )
             }
@@ -467,7 +468,7 @@ fun CourseAdjustmentSubSheet(
                                 .squircleClip(10.dp)
                                 .background(
                                     if (isSelected) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.surfaceVariant
+                                    else appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant)
                                 )
                                 .clickable { mode = m },
                             contentAlignment = Alignment.Center
@@ -527,7 +528,7 @@ fun CourseAdjustmentSubSheet(
                                         .squircleClip(8.dp)
                                         .background(
                                             if (isSelected) MiuixTheme.colorScheme.primary
-                                            else MiuixTheme.colorScheme.surfaceVariant
+                                            else appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant)
                                         )
                                         .clickable { targetWeek = w },
                                     contentAlignment = Alignment.Center
@@ -568,7 +569,7 @@ fun CourseAdjustmentSubSheet(
                                         .squircleClip(10.dp)
                                         .background(
                                             if (isSelected) MiuixTheme.colorScheme.primary
-                                            else MiuixTheme.colorScheme.surfaceVariant
+                                            else appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant)
                                         )
                                         .clickable { targetDay = d },
                                     contentAlignment = Alignment.Center
@@ -608,7 +609,7 @@ fun CourseAdjustmentSubSheet(
                                         .squircleClip(8.dp)
                                         .background(
                                             if (isSelected) MiuixTheme.colorScheme.primary
-                                            else MiuixTheme.colorScheme.surfaceVariant
+                                            else appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant)
                                         )
                                         .clickable {
                                             targetStartSection = preset.start

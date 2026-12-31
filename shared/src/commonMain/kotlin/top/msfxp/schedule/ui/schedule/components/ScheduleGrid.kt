@@ -77,6 +77,7 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
 import top.yukonga.miuix.kmp.material.edgeStroke
+import top.yukonga.miuix.kmp.squircle.rememberSquircleShape
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -84,6 +85,7 @@ private val DefaultSectionHeight: Dp = 58.dp
 private val DefaultUnarrangedTopPadding: Dp = 4.dp
 private val TimeColumnWidth: Dp = 39.dp
 private val CardCornerRadius: Dp = 7.dp
+private const val CardBlurRadiusDp: Float = 10f
 
 // 课表核心栅格视图
 @Composable
@@ -260,7 +262,6 @@ private fun ScheduleGridHeader(
 ) {
     val materialTier = currentMaterialTier()
     val highlightShape = remember { RoundedCornerShape(10.dp) }
-    val blurRadiusPx = with(LocalDensity.current) { 10.dp.toPx() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -296,7 +297,7 @@ private fun ScheduleGridHeader(
                         .textureBlur(
                             backdrop = wallpaperBackdrop,
                             shape = highlightShape,
-                            blurRadius = blurRadiusPx
+                            blurRadius = CardBlurRadiusDp
                         )
                         .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.42f))
                         .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
@@ -353,7 +354,6 @@ private fun ScheduleTimeColumn(
 ) {
     val materialTier = currentMaterialTier()
     val highlightShape = remember { RoundedCornerShape(CardCornerRadius) }
-    val blurRadiusPx = with(LocalDensity.current) { 10.dp.toPx() }
     Column(
         modifier = Modifier.width(TimeColumnWidth),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -374,7 +374,7 @@ private fun ScheduleTimeColumn(
                             .textureBlur(
                                 backdrop = wallpaperBackdrop,
                                 shape = highlightShape,
-                                blurRadius = blurRadiusPx
+                                blurRadius = CardBlurRadiusDp
                             )
                             .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.42f))
                             .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
@@ -466,8 +466,7 @@ private fun ScheduleCellCard(
         cardAlpha
     }
     val cardColor = courseColors.getCourseColor(colorIndex).light.copy(alpha = effectiveAlpha)
-    val cardShape = remember { RoundedCornerShape(CardCornerRadius) }
-    val blurRadiusPx = with(LocalDensity.current) { 10.dp.toPx() }
+    val cardShape = rememberSquircleShape(RoundedCornerShape(CardCornerRadius))
     val titleMaxLines = when {
         tagText.isNotBlank() -> 2
         cell.endSection - cell.startSection >= 1 -> 3
@@ -485,11 +484,10 @@ private fun ScheduleCellCard(
                         .textureBlur(
                             backdrop = wallpaperBackdrop,
                             shape = cardShape,
-                            blurRadius = blurRadiusPx
+                            blurRadius = CardBlurRadiusDp
                         )
                         .background(cardColor, cardShape)
                         .edgeStroke(shape = cardShape, stroke = GlassEdgeStrokes.SmallLight)
-                        .squircleClip(CardCornerRadius)
                 } else {
                     Modifier
                         .squircleClip(CardCornerRadius)

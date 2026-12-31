@@ -30,6 +30,13 @@ class ScheduleApplication : Application() {
         }
         AppLogger.attachFileStore(AndroidLogFileStore(this))
 
+        // 记录未捕获崩溃到持久化诊断日志后交回系统默认处理器
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            AppLogger.e("UncaughtException", "Fatal crash on thread ${thread.name}", throwable)
+            previousHandler?.uncaughtException(thread, throwable)
+        }
+
         startKoin {
             if (BuildConfig.DEBUG) {
                 androidLogger()

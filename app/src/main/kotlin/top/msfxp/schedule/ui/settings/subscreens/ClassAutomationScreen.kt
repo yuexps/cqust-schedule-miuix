@@ -38,14 +38,15 @@ import org.koin.androidx.compose.koinViewModel
 import top.msfxp.schedule.R
 import top.msfxp.schedule.data.model.AutoControlMode
 import top.msfxp.schedule.ui.settings.SettingsViewModel
+import top.msfxp.schedule.ui.theme.AppDropdownPreference
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.util.PermissionHelper
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -54,7 +55,6 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -124,7 +124,7 @@ fun ClassAutomationScreen(
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
-        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(state = snackbarHostState) },
         topBar = {
             AppSmallTopAppBar(
                 title = stringResource(R.string.automation_title),
@@ -184,7 +184,7 @@ fun ClassAutomationScreen(
                         )
 
                         if (settings.autoDndEnabled) {
-                            OverlayDropdownPreference(
+                            AppDropdownPreference(
                                 title = stringResource(R.string.automation_mode_title),
                                 items = automationModes.map { it.second },
                                 selectedIndex = selectedModeIndex,

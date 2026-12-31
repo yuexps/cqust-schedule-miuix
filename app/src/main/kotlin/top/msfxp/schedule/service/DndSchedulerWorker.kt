@@ -30,6 +30,7 @@ import top.msfxp.schedule.data.repository.ExamRepository
 import top.msfxp.schedule.data.repository.ScheduleRepository
 import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.domain.EffectiveScheduleResolver
+import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.atTimeEpochMillis
 import top.msfxp.schedule.util.isoDayOfWeekNumber
 import top.msfxp.schedule.util.plusDays
@@ -129,7 +130,8 @@ class DndSchedulerWorker(
             Result.success()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppLogger.e("DndSchedulerWorker", "Sync alarms failed, retrying", e)
             Result.retry()
         }
     }
@@ -337,7 +339,8 @@ class DndSchedulerWorker(
         if (timeStr.isNullOrBlank()) return defaultTime
         return try {
             LocalTime.parse(timeStr)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppLogger.w("DndSchedulerWorker", "Parse slot time failed, fallback to default", e)
             defaultTime
         }
     }
@@ -347,7 +350,8 @@ class DndSchedulerWorker(
         if (alarmManager.canScheduleExactAlarms()) {
             try {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, operation)
-            } catch (_: SecurityException) {
+            } catch (e: SecurityException) {
+                AppLogger.w("DndSchedulerWorker", "Exact alarm denied, fallback to inexact alarm", e)
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, operation)
             }
         } else {

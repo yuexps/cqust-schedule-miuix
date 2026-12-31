@@ -86,6 +86,7 @@ import top.msfxp.schedule.ui.theme.AppDialog
 import top.msfxp.schedule.ui.theme.AppDialogButton
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.ui.theme.appGlassCardColor
 import top.msfxp.schedule.util.daysInMonth
@@ -98,7 +99,6 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -106,7 +106,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Import
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -152,7 +152,7 @@ fun SettingsScreen(
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
-        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(state = snackbarHostState) },
         topBar = {
             AppSmallTopAppBar(
                 title = stringResource(Res.string.settings_title),
@@ -786,7 +786,7 @@ private fun StartDatePickerDialog(
         startAction = {
             IconButton(onClick = onDismiss) {
                 Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close),
                     contentDescription = stringResource(Res.string.common_cancel)
                 )
             }

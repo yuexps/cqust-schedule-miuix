@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import top.msfxp.schedule.service.DndSchedulerWorker
+import top.msfxp.schedule.util.AppLogger
 
 // 课程表 2x2 桌面微件提供者
 class ScheduleWidgetProvider : BaseScheduleWidgetProvider()
@@ -28,7 +29,8 @@ abstract class BaseScheduleWidgetProvider : AppWidgetProvider() {
                 DndSchedulerWorker.triggerImmediately(context)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                AppLogger.e("WidgetProvider", "onUpdate failed", e)
             } finally {
                 pendingResult.finish()
             }

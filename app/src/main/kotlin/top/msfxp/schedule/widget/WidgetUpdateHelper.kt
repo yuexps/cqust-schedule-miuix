@@ -28,6 +28,7 @@ import top.msfxp.schedule.data.model.TodayCourseItem
 import top.msfxp.schedule.data.model.effectiveStartDate
 import top.msfxp.schedule.data.model.getCourseColor
 import top.msfxp.schedule.data.model.parseCoursePaletteJson
+import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.data.model.resolveExamColorIndex
 import top.msfxp.schedule.data.repository.ExamRepository
 import top.msfxp.schedule.data.repository.ScheduleRepository
@@ -79,7 +80,8 @@ suspend fun updateAllAppWidgets(context: Context) = withContext(Dispatchers.IO) 
                 .filter { it.isScheduled && it.examDate == today.toString() }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppLogger.w("WidgetUpdateHelper", "Load today exams failed", e)
             emptyList()
         }
 
@@ -93,7 +95,8 @@ suspend fun updateAllAppWidgets(context: Context) = withContext(Dispatchers.IO) 
             WidgetDependencyContainer.settingsRepository.getAppSettingsOnce()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppLogger.w("WidgetUpdateHelper", "Load app settings failed", e)
             null
         }
         val palette = parseCoursePaletteJson(settings?.customCourseColorsJson)
@@ -107,7 +110,8 @@ suspend fun updateAllAppWidgets(context: Context) = withContext(Dispatchers.IO) 
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppLogger.w("WidgetUpdateHelper", "Load course color index map failed", e)
             emptyMap()
         }
         val todayAgenda = buildAgendaItems(context, todayCourses, todayExams, palette, courseColorIndexMap)
@@ -137,7 +141,8 @@ suspend fun updateAllAppWidgets(context: Context) = withContext(Dispatchers.IO) 
                     .filter { it.isScheduled && it.examDate == tomorrow.toString() }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                AppLogger.w("WidgetUpdateHelper", "Load tomorrow exams failed", e)
                 emptyList()
             }
             val tomorrowAgenda = buildAgendaItems(
@@ -161,8 +166,8 @@ suspend fun updateAllAppWidgets(context: Context) = withContext(Dispatchers.IO) 
         }
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) {
-        // 静默兜底保证桌面不抛异常
+    } catch (e: Exception) {
+        AppLogger.e("WidgetUpdateHelper", "updateAllAppWidgets failed", e)
     }
 }
 

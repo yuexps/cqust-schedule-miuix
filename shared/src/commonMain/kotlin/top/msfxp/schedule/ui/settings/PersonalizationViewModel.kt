@@ -23,6 +23,7 @@ import top.msfxp.schedule.data.model.serializeCoursePalette
 import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.platform.CustomWallpaperEntry
 import top.msfxp.schedule.platform.PlatformWallpaperStorage
+import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.shared.resources.Res
 import top.msfxp.schedule.shared.resources.personalization_wallpaper_clear_success
 import top.msfxp.schedule.shared.resources.personalization_wallpaper_set_fail
@@ -124,16 +125,18 @@ class PersonalizationViewModel(
     fun saveCroppedWallpaper(bytes: ByteArray?) {
         viewModelScope.launch(ioDispatcher) {
             val success = bytes != null && bytes.isNotEmpty() && settingsRepository.saveWallpaperBytes(bytes)
-            _message.value = if (success) {
-                PersonalizationMessage.WallpaperSetSuccess
+            if (success) {
+                _message.value = PersonalizationMessage.WallpaperSetSuccess
             } else {
-                PersonalizationMessage.WallpaperSetFail
+                AppLogger.w("PersonalizationVM", "Save wallpaper bytes failed (empty=${bytes == null || bytes.isEmpty()})")
+                _message.value = PersonalizationMessage.WallpaperSetFail
             }
         }
     }
 
     // 报告选图或解码失败
     fun notifyWallpaperSetFailed() {
+        AppLogger.w("PersonalizationVM", "Wallpaper selection or decode failed")
         _message.value = PersonalizationMessage.WallpaperSetFail
     }
 

@@ -52,43 +52,27 @@ import top.msfxp.schedule.shared.resources.common_back
 import top.msfxp.schedule.shared.resources.common_cancel
 import top.msfxp.schedule.ui.theme.AppDialog
 import top.msfxp.schedule.ui.theme.AppDialogButton
+import top.msfxp.schedule.ui.theme.AppDropdownPreference
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.basic.SnackbarHost
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.Info
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.squircle.squircleClip
 
 private val CalendarRemindOptions = listOf(5, 10, 15, 20, 30, 45, 60)
 
@@ -132,7 +116,7 @@ fun CalendarSyncContent(
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
-        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(state = snackbarHostState) },
         topBar = {
             AppSmallTopAppBar(
                 title = stringResource(Res.string.calendar_sync_title),
@@ -178,7 +162,7 @@ fun CalendarSyncContent(
                             onCheckedChange = onAutoSyncChange
                         )
 
-                        OverlayDropdownPreference(
+                        AppDropdownPreference(
                             title = stringResource(Res.string.calendar_sync_item_remind),
                             items = remindMinutesLabels,
                             selectedIndex = selectedMinutesIndex,

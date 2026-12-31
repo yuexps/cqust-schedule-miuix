@@ -3,6 +3,7 @@ package top.msfxp.schedule.ui.theme
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.OutputTransformation
@@ -24,6 +25,8 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassCard
@@ -31,6 +34,7 @@ import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassDialogDefaults
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
@@ -41,6 +45,7 @@ import top.yukonga.miuix.kmp.layout.SheetMotion
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 用户在个性化设置中选择的界面材质档位（玻璃 / 纯色）
@@ -80,6 +85,7 @@ fun AppSmallTopAppBar(
                 title = title,
                 modifier = modifier,
                 expandable = false,
+                progressiveBlur = true,
                 backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
                 isContentScrolled = isContentScrolled,
@@ -92,6 +98,7 @@ fun AppSmallTopAppBar(
                 title = title,
                 modifier = modifier,
                 expandable = false,
+                progressiveBlur = true,
                 backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = navigationIcon,
@@ -121,9 +128,9 @@ fun AppIconButton(
     backdrop: Backdrop? = LocalBackdrop.current,
     content: @Composable () -> Unit,
 ) {
-    if (currentMaterialTier() == AppMaterialTier.GLASS) {
+    if (currentMaterialTier() == AppMaterialTier.GLASS && enabled) {
         GlassIconButton(
-            onClick = { if (enabled) onClick() },
+            onClick = onClick,
             modifier = modifier,
             backdrop = backdrop,
             content = content,
@@ -181,6 +188,7 @@ fun AppBottomSheet(
     onDismissFinished: (() -> Unit)? = null,
     allowDismiss: Boolean = true,
     enableNestedScroll: Boolean = true,
+    renderInRootScaffold: Boolean = true,
     insideMargin: DpSize = DpSize(16.dp, 0.dp),
     backdrop: Backdrop? = LocalBackdrop.current,
     content: @Composable () -> Unit,
@@ -194,6 +202,7 @@ fun AppBottomSheet(
         endAction = endAction,
         allowDismiss = allowDismiss,
         enableNestedScroll = enableNestedScroll,
+        renderInRootScaffold = renderInRootScaffold,
         insideMargin = insideMargin,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
@@ -306,4 +315,52 @@ fun AppGlassTextField(
             trailingIcon = trailingIcon,
         )
     }
+}
+
+// 统一下拉偏好设置项：玻璃档位使用 GlassDropdownPreference，纯色档位回退 OverlayDropdownPreference
+@Composable
+fun AppDropdownPreference(
+    title: String,
+    items: List<String>,
+    selectedIndex: Int,
+    onSelectedIndexChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    enabled: Boolean = true,
+    backdrop: Backdrop? = LocalBackdrop.current,
+) {
+    if (currentMaterialTier() == AppMaterialTier.GLASS) {
+        GlassDropdownPreference(
+            title = title,
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelectedIndexChange = onSelectedIndexChange,
+            modifier = modifier,
+            summary = summary,
+            enabled = enabled,
+            backdrop = backdrop,
+        )
+    } else {
+        OverlayDropdownPreference(
+            title = title,
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelectedIndexChange = onSelectedIndexChange,
+            modifier = modifier,
+            summary = summary,
+            enabled = enabled,
+        )
+    }
+}
+
+// 统一底部提示宿主：补充底部安全留白，避免无底栏页面提示贴近手势条
+@Composable
+fun AppSnackbarHost(
+    state: SnackbarHostState,
+    modifier: Modifier = Modifier,
+) {
+    SnackbarHost(
+        state = state,
+        modifier = modifier.padding(bottom = 16.dp),
+    )
 }

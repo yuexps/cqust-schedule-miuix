@@ -147,7 +147,7 @@ private fun ExamDetailHeader(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(MiuixTheme.colorScheme.surfaceVariant)
+                        .background(appGlassCardColor(MiuixTheme.colorScheme.surfaceVariant))
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
                     Text(

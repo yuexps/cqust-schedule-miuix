@@ -7,7 +7,7 @@ kotlin = "2.5.0"
 ksp = "2.3.16"
 
 # Miuix (HyperOS Compose UI)
-miuix = "0.9.5-rc06"
+miuix = "0.9.5-rc08"
 composeMultiplatform = "1.13.0"
 jetbrainsLifecycle = "2.11.0"
 

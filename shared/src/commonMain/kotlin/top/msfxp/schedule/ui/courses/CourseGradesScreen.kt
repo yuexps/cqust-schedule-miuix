@@ -81,36 +81,38 @@ fun CourseGradesScreen(
                 )
             }
         ) { innerPadding ->
-            if (uiState.isLoading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(backdrop)
-                        .background(surfaceColor)
-                        .padding(innerPadding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    InfiniteProgressIndicator()
-                }
-            } else {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(
-                        state = listState,
-                        overscrollEffect = null,
-                        contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = innerPadding.calculateTopPadding() + 12.dp,
-                            bottom = innerPadding.calculateBottomPadding() + 16.dp
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .background(surfaceColor)
+            ) {
+                if (uiState.isLoading) {
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .layerBackdrop(backdrop)
-                            .background(surfaceColor)
-                            .scrollEndHaptic()
-                            .overScrollVertical()
+                            .padding(innerPadding),
+                        contentAlignment = Alignment.Center
                     ) {
+                        InfiniteProgressIndicator()
+                    }
+                } else {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            state = listState,
+                            overscrollEffect = null,
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = innerPadding.calculateTopPadding() + 12.dp,
+                                bottom = innerPadding.calculateBottomPadding() + 16.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .scrollEndHaptic()
+                                .overScrollVertical()
+                        ) {
                         if (gradedCourses.isEmpty() && uiState.unmatchedGrades.isEmpty()) {
                             item(key = "empty") {
                                 Box(
@@ -175,6 +177,7 @@ fun CourseGradesScreen(
                         trackPadding = innerPadding,
                         modifier = Modifier.align(Alignment.CenterEnd)
                     )
+                }
                 }
             }
         }

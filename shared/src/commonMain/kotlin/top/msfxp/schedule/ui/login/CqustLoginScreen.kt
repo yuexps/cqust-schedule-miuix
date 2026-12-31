@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.OutputTransformation
@@ -77,41 +79,26 @@ import top.msfxp.schedule.ui.theme.AppDialogButton
 import top.msfxp.schedule.ui.theme.AppGlassTextField
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.basic.SnackbarHost
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.Hide
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.icon.symbol.Show
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -167,7 +154,7 @@ fun CqustLoginScreen(
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
-        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(state = snackbarHostState) },
         topBar = {
             AppSmallTopAppBar(
                 title = stringResource(Res.string.login_title),
@@ -192,23 +179,27 @@ fun CqustLoginScreen(
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
                 .background(surfaceColor)
-                .padding(innerPadding)
         ) {
-            val totalHeight = maxHeight
-            val topSpacing = (totalHeight * 0.04f).coerceIn(12.dp, 32.dp)
+            val contentMinHeight = (maxHeight - innerPadding.calculateTopPadding() - innerPadding.calculateBottomPadding())
+                .coerceAtLeast(0.dp)
+            val topSpacing = (contentMinHeight * 0.04f).coerceIn(12.dp, 32.dp)
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
+                    .imePadding()
+                    .padding(innerPadding)
                     .padding(horizontal = 24.dp)
-                    .heightIn(min = totalHeight),
+                    .heightIn(min = contentMinHeight),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 // 登录表单内容
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 420.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Spacer(modifier = Modifier.height(topSpacing))
@@ -219,15 +210,16 @@ fun CqustLoginScreen(
                             .size(76.dp)
                             .squircleClip(24.dp)
                             .background(
-                                if (isSystemInDarkTheme()) Color(0xFF2563EB).copy(alpha = 0.22f)
-                                else Color(0xFFEAF1FF)
+                                MiuixTheme.colorScheme.primary.copy(
+                                    alpha = if (isSystemInDarkTheme()) 0.20f else 0.12f
+                                )
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_graduation_cap),
                             contentDescription = null,
-                            tint = Color(0xFF2563EB),
+                            tint = MiuixTheme.colorScheme.primary,
                             modifier = Modifier.size(38.dp)
                         )
                     }
@@ -288,7 +280,7 @@ fun CqustLoginScreen(
                         trailingIcon = {
                             IconButton(
                                 onClick = { passwordVisible = !passwordVisible },
-                                modifier = Modifier.padding(end = 8.dp)
+                                modifier = Modifier.padding(end = 2.dp)
                             ) {
                                 Icon(
                                     painter = rememberSymbolPainter(if (passwordVisible) MiuixIcons.Symbol.Show else MiuixIcons.Symbol.Hide),
@@ -317,6 +309,7 @@ fun CqustLoginScreen(
                     // 登录同步按钮
                     Button(
                         enabled = !uiState.isLoading && uiState.studentId.isNotBlank() && uiState.passwordRaw.isNotBlank(),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
                         onClick = {
                             focusManager.clearFocus()
                             viewModel.performLogin(onLoginSuccess)

@@ -8,7 +8,7 @@ Contents: [top bar & status bar](#top-bar-and-status-bar-composition) · [gestur
 ## Top Bar and Status-Bar Composition
 
 Implements [Standard top app bar](rules/page-shell.md#standard-top-app-bar) and [Insets & status-bar background](rules/page-shell.md#insets-and-content-padding).
-Minimal runnable skeleton using pure Miuix `0.9.5-rc06` APIs (no custom wrappers required):
+Minimal runnable skeleton using pure Miuix `0.9.5-rc08` APIs (no custom wrappers required):
 
 ```kotlin
 val scrollBehavior = MiuixScrollBehavior()
@@ -34,6 +34,7 @@ Scaffold(
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         contentPadding = paddingValues,
     ) {
+        item { Spacer(Modifier.height(4.dp)) } // 4.dp top spacer (Skill 选择)
         item { SmallTitle(text = "General") }
         item {
             Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {

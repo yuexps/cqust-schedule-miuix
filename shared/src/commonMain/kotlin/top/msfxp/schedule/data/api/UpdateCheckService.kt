@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import top.msfxp.schedule.platform.PlatformConfig
 import top.msfxp.schedule.platform.createPlatformHttpClient
+import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.currentEpochMillis
 
 // Release 资源文件模型
@@ -79,6 +80,7 @@ object UpdateCheckService {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppLogger.w("UpdateCheck", "Website manifest check failed, fallback to Gitee", e)
             Result.failure(e)
         }
         if (manifestResult.isSuccess) {
@@ -97,6 +99,7 @@ object UpdateCheckService {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppLogger.w("UpdateCheck", "Gitee release check failed, fallback to GitHub", e)
             Result.failure(e)
         }
 
@@ -114,6 +117,7 @@ object UpdateCheckService {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppLogger.e("UpdateCheck", "GitHub release check failed", e)
             Result.failure(e)
         }
     }

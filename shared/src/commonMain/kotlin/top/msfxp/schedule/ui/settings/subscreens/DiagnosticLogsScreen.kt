@@ -139,33 +139,35 @@ fun DiagnosticLogsScreen(
             )
         }
     ) { innerPadding ->
-        if (logs.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .layerBackdrop(backdrop)
-                    .background(surfaceColor)
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(Res.string.logs_empty),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            }
-        } else {
-            Box(modifier = Modifier.fillMaxSize()) {
-                SelectionContainer {
-                    LazyColumn(
-                        state = listState,
-                        overscrollEffect = null,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .layerBackdrop(backdrop)
-                            .background(surfaceColor)
-                            .scrollEndHaptic()
-                            .overScrollVertical(),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .background(surfaceColor)
+        ) {
+            if (logs.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(Res.string.logs_empty),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                }
+            } else {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    SelectionContainer {
+                        LazyColumn(
+                            state = listState,
+                            overscrollEffect = null,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .scrollEndHaptic()
+                                .overScrollVertical(),
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
@@ -206,6 +208,7 @@ fun DiagnosticLogsScreen(
                     trackPadding = innerPadding,
                     modifier = Modifier.align(Alignment.CenterEnd)
                 )
+            }
             }
         }
     }

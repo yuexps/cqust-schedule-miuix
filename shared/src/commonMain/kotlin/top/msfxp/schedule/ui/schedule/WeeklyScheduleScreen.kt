@@ -68,12 +68,15 @@ import top.msfxp.schedule.shared.resources.schedule_subtitle_browsing_week
 import top.msfxp.schedule.shared.resources.schedule_subtitle_current_week
 import top.msfxp.schedule.shared.resources.schedule_subtitle_vacation
 import top.msfxp.schedule.shared.resources.schedule_title_week_format
+import top.msfxp.schedule.ui.schedule.components.CellDetailEditMenuOverlay
 import top.msfxp.schedule.ui.schedule.components.CellDetailSheet
 import top.msfxp.schedule.ui.schedule.components.ScheduleGrid
 import top.msfxp.schedule.ui.schedule.components.WeekSelectorSheet
+import top.msfxp.schedule.ui.schedule.components.rememberCellDetailEditMenuState
 import top.msfxp.schedule.ui.theme.AppDialog
 import top.msfxp.schedule.ui.theme.AppDialogButton
 import top.msfxp.schedule.ui.theme.AppIconButton
+import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.ui.theme.currentMaterialTier
 import top.msfxp.schedule.util.plusWeeks
@@ -84,7 +87,6 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -164,13 +166,24 @@ fun WeeklyScheduleScreen(
         val surfaceColor = MiuixTheme.colorScheme.surface
         val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
         val wallpaperBackdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+        val sceneBackdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+        val editMenuState = rememberCellDetailEditMenuState()
         val materialTier = currentMaterialTier()
         val enableCardWallpaperBlur = uiState.hasCustomWallpaper && materialTier != AppMaterialTier.SOLID
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
-        snackbarHost = { SnackbarHost(state = snackbarHostState) },
-        modifier = Modifier.fillMaxSize()
+        snackbarHost = { AppSnackbarHost(state = snackbarHostState) },
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (materialTier == AppMaterialTier.GLASS && selectedCell != null) {
+                    Modifier.layerBackdrop(sceneBackdrop)
+                } else {
+                    Modifier
+                }
+            )
     ) { innerPadding ->
         Box(
             modifier = Modifier.fillMaxSize()
@@ -432,6 +445,7 @@ fun WeeklyScheduleScreen(
             getExamAtSlot = { w, d, s, e ->
                 viewModel.getExamAtSlot(w, d, s, e)
             },
+            editMenuState = editMenuState,
             onDismissRequest = { selectedCell = null }
         )
 
@@ -503,6 +517,11 @@ fun WeeklyScheduleScreen(
                 }
             }
         }
+    }
+    CellDetailEditMenuOverlay(
+        state = editMenuState,
+        backdrop = sceneBackdrop
+    )
     }
     }
     }

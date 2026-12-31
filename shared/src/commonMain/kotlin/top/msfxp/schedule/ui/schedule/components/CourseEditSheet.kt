@@ -61,9 +61,17 @@ fun CourseEditFlow(
     onDeleteAdjustment: (Long) -> Unit,
     onClearAllAdjustments: () -> Unit,
     onColorSelected: (Int) -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
+    initialPage: CourseEditPage = CourseEditPage.MENU,
 ) {
-    var currentPage by remember { mutableStateOf(CourseEditPage.MENU) }
+    var currentPage by remember(initialPage) { mutableStateOf(initialPage) }
+    val handleSubPageBack: () -> Unit = {
+        if (initialPage == CourseEditPage.MENU) {
+            currentPage = CourseEditPage.MENU
+        } else {
+            onDismissRequest()
+        }
+    }
     // 待安排课程（无星期或无节次）无法落位到网格，不提供调课入口
     val canAdjust = event.day in 1..7 && event.startSection != 0
 
@@ -82,7 +90,7 @@ fun CourseEditFlow(
                 event = event,
                 courseColors = courseColors,
                 onColorSelected = onColorSelected,
-                onBack = { currentPage = CourseEditPage.MENU },
+                onBack = handleSubPageBack,
                 onDismissRequest = onDismissRequest
             )
         }
@@ -99,7 +107,7 @@ fun CourseEditFlow(
                 onSwapCourses = onSwapCourses,
                 onMarkDeleted = onMarkDeleted,
                 onDeleteAdjustment = onDeleteAdjustment,
-                onBack = { currentPage = CourseEditPage.MENU },
+                onBack = handleSubPageBack,
                 onDismissRequest = onDismissRequest
             )
         }
@@ -109,7 +117,7 @@ fun CourseEditFlow(
                 courseColors = courseColors,
                 onDeleteAdjustment = onDeleteAdjustment,
                 onClearAllAdjustments = onClearAllAdjustments,
-                onBack = { currentPage = CourseEditPage.MENU },
+                onBack = handleSubPageBack,
                 onDismissRequest = onDismissRequest
             )
         }

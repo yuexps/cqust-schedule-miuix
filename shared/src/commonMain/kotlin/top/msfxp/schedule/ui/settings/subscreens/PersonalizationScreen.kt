@@ -53,6 +53,7 @@ import top.msfxp.schedule.shared.resources.personalization_wallpaper_default_sta
 import top.msfxp.schedule.ui.settings.PersonalizationViewModel
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -60,7 +61,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -102,7 +102,7 @@ fun PersonalizationScreen(
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
         Scaffold(
-            snackbarHost = { SnackbarHost(state = snackbarHostState) },
+            snackbarHost = { AppSnackbarHost(state = snackbarHostState) },
             topBar = {
                 AppSmallTopAppBar(
                     title = stringResource(Res.string.personalization_title),

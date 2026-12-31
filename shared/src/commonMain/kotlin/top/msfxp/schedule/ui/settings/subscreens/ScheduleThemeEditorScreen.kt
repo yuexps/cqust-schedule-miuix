@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -98,22 +99,25 @@ import top.msfxp.schedule.ui.schedule.WeeklyScheduleViewModel
 import top.msfxp.schedule.ui.settings.PersonalizationViewModel
 import top.msfxp.schedule.ui.theme.AppBottomSheet
 import top.msfxp.schedule.ui.theme.AppDialog
+import top.msfxp.schedule.ui.theme.AppDropdownPreference
 import top.msfxp.schedule.ui.theme.AppGlassCard
+import top.msfxp.schedule.ui.theme.AppSnackbarHost
+import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.msfxp.schedule.util.plusWeeks
 import top.msfxp.schedule.util.previousOrSameMonday
 import top.msfxp.schedule.util.todayLocalDate
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Image
 import top.yukonga.miuix.kmp.icon.symbol.Settings
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -197,13 +201,21 @@ fun ScheduleThemeEditorScreen(
         }
     }
 
+    val editorBackdrop = rememberLayerBackdrop(backgroundColor = EditorBackgroundColor)
+
+    CompositionLocalProvider(LocalBackdrop provides editorBackdrop) {
     Scaffold(
         containerColor = EditorBackgroundColor,
-        snackbarHost = { SnackbarHost(state = snackbarHostState) }
+        snackbarHost = { AppSnackbarHost(state = snackbarHostState) }
     ) {
         val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(editorBackdrop)
+                .background(EditorBackgroundColor)
+        ) {
             val screenWidth = maxWidth
             val screenHeight = maxHeight
             val screenAspectRatio = if (screenHeight.value > 0f) {
@@ -349,7 +361,7 @@ fun ScheduleThemeEditorScreen(
             startAction = {
                 IconButton(onClick = { activeSheet = null }) {
                     Icon(
-                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Close),
                         contentDescription = stringResource(Res.string.common_cancel),
                         modifier = Modifier.size(20.dp)
                     )
@@ -464,7 +476,7 @@ fun ScheduleThemeEditorScreen(
             startAction = {
                 IconButton(onClick = { activeSheet = null }) {
                     Icon(
-                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Close),
                         contentDescription = stringResource(Res.string.common_cancel),
                         modifier = Modifier.size(20.dp)
                     )
@@ -486,7 +498,7 @@ fun ScheduleThemeEditorScreen(
                 )
                 val selectedDensityIndex = densityOptions.indexOf(draftGridDensity).coerceAtLeast(0)
                 AppGlassCard(modifier = Modifier.fillMaxWidth()) {
-                    OverlayDropdownPreference(
+                    AppDropdownPreference(
                         title = stringResource(Res.string.personalization_grid_density_title),
                         items = densityLabels,
                         selectedIndex = selectedDensityIndex,
@@ -549,6 +561,7 @@ fun ScheduleThemeEditorScreen(
                 )
             }
         }
+    }
     }
 
     // 壁纸区域框选全屏弹窗
@@ -629,7 +642,7 @@ private fun CustomWallpaperTile(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close),
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(13.dp)

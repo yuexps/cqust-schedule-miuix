@@ -35,7 +35,7 @@ AppTheme
 
 ## Shell Scaffold Skeleton
 
-Exact Miuix imports verified at `v0.9.5-rc06` (`Route` is `@Serializable sealed interface Route : NavKey` with `Shell` and `Detail(val id: String)`; `Destination` is an app enum carrying `label: String` and cached `icon: ImageVector`).
+Exact Miuix imports verified at `v0.9.5-rc08` (`Route` is `@Serializable sealed interface Route : NavKey` with `Shell` and `Detail(val id: String)`; `Destination` is an app enum carrying `label: String` and cached `icon: ImageVector`).
 
 ```kotlin
 import androidx.compose.foundation.background
@@ -225,8 +225,8 @@ fun rememberShellSelection(pagerState: PagerState): ShellSelectionCoordinator {
 
 - **Why this matters**: `GlassSegmentedTabRow` settles its indicator toward `selectedIndex` on release, while `currentPage` lags early and `targetPage` oscillates during drags.
   The intent lock stops backward indicator snap (`0 -> 1 -> 0`) and swipe oscillation.
-  (Skill 选择: for strict ~300 ms `EaseInOut` on 2-page tabs instead of `AppContent.kt:1137`'s `springAnimateToPage`, use `animateScrollToPage(target, tween(300, easing = FastOutSlowInEasing))`.)
-- Bind tabs to the shared coordinator (`padding(horizontal = 12.dp).padding(bottom = 12.dp)`).
+  (Skill 选择: for strict ~300 ms `EaseInOut` on 2-page tabs instead of `AppContent.kt` `springAnimateToPage`, use `animateScrollToPage(target, tween(300, easing = FastOutSlowInEasing))`.)
+- Bind tabs / `bottomContent` to the shared coordinator (`padding(horizontal = 12.dp)` plus `bottom = 8.dp` only if the child has no extra bottom margin).
   Watch parameter asymmetry (`selectedTabIndex`/`onTabSelected` on ordinary vs `selectedIndex`/`onSelect` on Glass).
 - On tab removal/reordering, reconcile by stable page identity, cancel active requests, and update index before rendering.
 

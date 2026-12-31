@@ -2,6 +2,7 @@ package top.msfxp.schedule.ui.schedule.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -9,12 +10,14 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,10 +25,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import top.msfxp.schedule.data.model.AppMaterialTier
 import top.msfxp.schedule.data.model.CourseAdjustment
 import top.msfxp.schedule.data.model.CourseAdjustmentWithMeta
 import top.msfxp.schedule.data.model.CourseColor
@@ -39,6 +45,9 @@ import top.msfxp.schedule.platform.PlatformExternalActions
 import top.msfxp.schedule.shared.resources.Res
 import top.msfxp.schedule.shared.resources.cell_detail_title_format
 import top.msfxp.schedule.shared.resources.common_cancel
+import top.msfxp.schedule.shared.resources.course_edit_menu_adjust
+import top.msfxp.schedule.shared.resources.course_edit_menu_color
+import top.msfxp.schedule.shared.resources.course_edit_menu_records
 import top.msfxp.schedule.shared.resources.course_edit_menu_title
 import top.msfxp.schedule.shared.resources.course_pending_location
 import top.msfxp.schedule.shared.resources.course_section_format
@@ -59,13 +68,68 @@ import top.msfxp.schedule.shared.resources.exam_detail_title_format
 import top.msfxp.schedule.shared.resources.map_no_location_toast
 import top.msfxp.schedule.shared.resources.map_no_supported_app_toast
 import top.msfxp.schedule.ui.theme.AppBottomSheet
-import top.yukonga.miuix.kmp.basic.IconButton
+import top.msfxp.schedule.ui.theme.currentMaterialTier
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Clock
+import top.yukonga.miuix.kmp.icon.symbol.Close
+import top.yukonga.miuix.kmp.icon.symbol.ColorPicker
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import kotlin.math.absoluteValue
+
+// 跨抽屉与根 BoxScope 共享的编辑玻璃菜单状态
+@Stable
+class CellDetailEditMenuState(
+    val anchor: GlassPopupAnchor
+) {
+    var show by mutableStateOf(false)
+    var entry by mutableStateOf<DropdownEntry?>(null)
+    var anchorIcon by mutableStateOf<ImageVector?>(null)
+}
+
+@Composable
+fun rememberCellDetailEditMenuState(): CellDetailEditMenuState {
+    val anchor = rememberGlassPopupAnchor()
+    return remember(anchor) { CellDetailEditMenuState(anchor) }
+}
+
+// 渲染在根 BoxScope 中的课程编辑玻璃变形菜单（采样包含原生抽屉的完整场景）
+@Composable
+fun BoxScope.CellDetailEditMenuOverlay(
+    state: CellDetailEditMenuState,
+    backdrop: Backdrop?
+) {
+    val entry = state.entry
+    val icon = state.anchorIcon
+    if (currentMaterialTier() == AppMaterialTier.GLASS && entry != null && icon != null) {
+        GlassIconDropdownMenu(
+            show = state.show,
+            onDismissRequest = { state.show = false },
+            anchor = state.anchor,
+            anchorContent = {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp)
+                )
+            },
+            entry = entry,
+            backdrop = backdrop,
+            collapseOnSelection = true
+        )
+    }
+}
 
 // 详情页条目（考试 > 实践 > 课程）
 internal sealed interface CellDetailPage {
@@ -92,6 +156,7 @@ fun CellDetailSheet(
     onClearAllAdjustments: () -> Unit = {},
     onGetAdjustmentForEvent: (suspend (String, String, Int, Int, Int) -> CourseAdjustment?)? = null,
     getCourseAtSlot: ((week: Int, day: Int, startSection: Int, endSection: Int, excludeCourseId: String, excludeStartSection: Int) -> CourseEventWithMeta?)? = null,
+    editMenuState: CellDetailEditMenuState? = null,
     onDismissRequest: () -> Unit
 ) {
     // 退场动画期间保留上一次非空单元数据，避免内容突然空白
@@ -111,6 +176,9 @@ fun CellDetailSheet(
 
     var selectedNavPosition by remember { mutableStateOf<String?>(null) }
     var showEditSheet by remember { mutableStateOf(false) }
+    var editInitialPage by remember { mutableStateOf(CourseEditPage.MENU) }
+    var pendingEditPage by remember { mutableStateOf<CourseEditPage?>(null) }
+    val useGlassMenu = currentMaterialTier() == AppMaterialTier.GLASS && editMenuState != null
     val pagerState = rememberPagerState(pageCount = { pages.size.coerceAtLeast(1) })
     val scrollState = rememberScrollState()
     val currentPage = pages.getOrNull(pagerState.currentPage)
@@ -119,9 +187,20 @@ fun CellDetailSheet(
 
     LaunchedEffect(cell) {
         if (cell != null) {
+            editMenuState?.show = false
+            pendingEditPage = null
             pagerState.scrollToPage(0)
             scrollState.scrollTo(0)
         }
+    }
+
+    // 等待编辑菜单收起动画结束后再弹出子抽屉，避免动画追尾重叠
+    LaunchedEffect(pendingEditPage) {
+        val targetPage = pendingEditPage ?: return@LaunchedEffect
+        delay(180)
+        editInitialPage = targetPage
+        showEditSheet = true
+        pendingEditPage = null
     }
 
     LaunchedEffect(currentEvent, currentWeekNumber, showEditSheet) {
@@ -188,18 +267,71 @@ fun CellDetailSheet(
         }
     }
 
+    val editIconVector = remember { MiuixIcons.Symbol.Edit.toImageVector() }
+    val colorIconVector = remember { MiuixIcons.Symbol.ColorPicker.toImageVector() }
+    val recordsIconVector = remember { MiuixIcons.Symbol.Clock.toImageVector() }
+    val menuColorTitle = stringResource(Res.string.course_edit_menu_color)
+    val menuAdjustTitle = stringResource(Res.string.course_edit_menu_adjust)
+    val menuRecordsTitle = stringResource(Res.string.course_edit_menu_records)
+    val canAdjustCurrent = currentEvent != null && currentEvent.day in 1..7 && currentEvent.startSection != 0
+    val editMenuEntry = remember(
+        canAdjustCurrent,
+        menuColorTitle,
+        menuAdjustTitle,
+        menuRecordsTitle,
+    ) {
+        DropdownEntry(
+            items = buildList {
+                add(
+                    DropdownItem(
+                        text = menuColorTitle,
+                        icon = { Icon(colorIconVector, contentDescription = null, modifier = it) },
+                        onClick = { pendingEditPage = CourseEditPage.PALETTE }
+                    )
+                )
+                if (canAdjustCurrent) {
+                    add(
+                        DropdownItem(
+                            text = menuAdjustTitle,
+                            icon = { Icon(editIconVector, contentDescription = null, modifier = it) },
+                            onClick = { pendingEditPage = CourseEditPage.ADJUSTMENT }
+                        )
+                    )
+                }
+                add(
+                    DropdownItem(
+                        text = menuRecordsTitle,
+                        icon = { Icon(recordsIconVector, contentDescription = null, modifier = it) },
+                        onClick = { pendingEditPage = CourseEditPage.RECORDS }
+                    )
+                )
+            }
+        )
+    }
+
+    LaunchedEffect(editMenuState, editMenuEntry, editIconVector) {
+        if (editMenuState != null) {
+            editMenuState.entry = editMenuEntry
+            editMenuState.anchorIcon = editIconVector
+        }
+    }
+
     AppBottomSheet(
         show = isSheetVisible,
         title = sheetTitle,
         insideMargin = DpSize(0.dp, 0.dp),
+        renderInRootScaffold = !useGlassMenu,
         startAction = if (currentEvent != null) {
             {
                 IconButton(
-                    onClick = onDismissRequest,
+                    onClick = {
+                        editMenuState?.show = false
+                        onDismissRequest()
+                    },
                     modifier = Modifier.padding(start = 16.dp)
                 ) {
                     Icon(
-                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Close),
                         contentDescription = stringResource(Res.string.common_cancel)
                     )
                 }
@@ -210,20 +342,51 @@ fun CellDetailSheet(
         endAction = if (currentEvent != null) {
             {
                 IconButton(
-                    onClick = { showEditSheet = true },
-                    modifier = Modifier.padding(end = 16.dp)
+                    onClick = {
+                        if (useGlassMenu) {
+                            editMenuState.show = !editMenuState.show
+                        } else {
+                            editInitialPage = CourseEditPage.MENU
+                            showEditSheet = true
+                        }
+                    },
+                    modifier = Modifier
+                        .padding(end = 16.dp)
+                        .then(
+                            if (useGlassMenu) {
+                                Modifier.glassPopupAnchor(
+                                    anchor = editMenuState.anchor,
+                                    cornerRadius = 20.dp
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
                 ) {
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
-                        contentDescription = stringResource(Res.string.course_edit_menu_title)
+                        contentDescription = stringResource(Res.string.course_edit_menu_title),
+                        modifier = if (useGlassMenu) {
+                            Modifier.glassPopupAnchorContent(editMenuState.anchor)
+                        } else {
+                            Modifier
+                        }
                     )
                 }
             }
         } else {
             null
         },
-        onDismissRequest = onDismissRequest,
-        onDismissFinished = { cachedCell = null }
+        onDismissRequest = {
+            editMenuState?.show = false
+            pendingEditPage = null
+            onDismissRequest()
+        },
+        onDismissFinished = {
+            editMenuState?.show = false
+            pendingEditPage = null
+            cachedCell = null
+        }
     ) {
         if (pages.isNotEmpty()) {
             // 启用垂直滚动以便向下拖拽内容区时通过 NestedScroll 触发抽屉自动收回
@@ -231,7 +394,7 @@ fun CellDetailSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(scrollState)
-                    .padding(bottom = 32.dp)
+                    .padding(top = 6.dp, bottom = 32.dp)
             ) {
                 HorizontalPager(
                     state = pagerState,
@@ -330,7 +493,8 @@ fun CellDetailSheet(
             onColorSelected = { newIdx ->
                 onColorIndexSelected(currentEvent.courseId, newIdx)
             },
-            onDismissRequest = { showEditSheet = false }
+            onDismissRequest = { showEditSheet = false },
+            initialPage = editInitialPage
         )
     }
 }
