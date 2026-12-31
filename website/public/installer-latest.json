@@ -2,8 +2,8 @@
   "version": "0.1.0",
   "tag_name": "installer-v0.1.0",
   "file_name": "cqust-schedule-ios-installer-v0.1.0-windows-x64.exe",
-  "size": 8628736,
-  "sha256": "d718cb98927fbc55b0b62e5f07a5ca25392349765780975c82d4fb909e15f5da",
+  "size": 8629760,
+  "sha256": "4395fe15e5b56bfa266f7078fa0fc70d4e685e89dde2d55176aff0e6f9546d40",
   "download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/installer-v0.1.0/cqust-schedule-ios-installer-v0.1.0-windows-x64.exe",
   "force": false,
   "notes": ""
