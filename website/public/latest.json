@@ -1,36 +1,36 @@
 {
-  "tag_name": "v1.2.0",
-  "name": "v1.2.0",
-  "body": "- 新增 Windows 版 iOS 安装器桌面端：支持 Apple ID 与 P12 证书两种签名方式，纯净版 / 小组件版独立缓存秒切换，启动自动检测已连接设备\n- 官网下载页新增课表 iOS 安装器入口\n- iOS 主 App 与小组件支持 3 级 App Group 动态解析，兼容各类重签工具\n- 界面优化：统一底部弹层为无边框图标按钮，优化顶栏与待安排课程间距、考试详情、日期滚轮底框、按压裁剪与小组件预览图\n- 圆角与描边统一为 miuix-squircle 风格\n- 版本号 1.1.9 (19) → 1.2.0 (20)",
+  "tag_name": "v1.2.1",
+  "name": "v1.2.1",
+  "body": "- feat: 重构调课逻辑、加固更新链路并优化性能与 Miuix 体验 (v1.2.1)\n- feat: 升级 Miuix 至 0.9.5-rc08 并全面完善玻璃效果与诊断日志\n- feat: 新增课程成绩三级页面与课表密度三档调节，优化外观编辑器预览比例\n- ci: 更新日志过滤排除 installer-latest.json 自动提交\n- ci: 安装器构建流自动更新 installer-latest.json",
   "html_url": "https://cqust.msfxp.top/#/download",
   "assets": [
     {
-      "name": "cqust-schedule-v1.2.0-arm64-v8a.apk",
-      "size": 4079341,
-      "sha256": "674c955ff8141c3508177674189f3eb8014ceba6a06c74b95d53a06be8678c11",
-      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-arm64-v8a.apk",
-      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-arm64-v8a.apk"
+      "name": "cqust-schedule-v1.2.1-arm64-v8a.apk",
+      "size": 4161144,
+      "sha256": "0149f9706bcc231db5499937817f53ed9355c3f079f5fd9d4d7c4824a5bd050d",
+      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.1/cqust-schedule-v1.2.1-arm64-v8a.apk",
+      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.1/cqust-schedule-v1.2.1-arm64-v8a.apk"
     },
     {
-      "name": "cqust-schedule-v1.2.0-ios-arm64-unsigned.ipa",
-      "size": 15510251,
-      "sha256": "81bf38701306b7303c27ee3a321fca992ed605d8be9f1b7736742187150ba9df",
-      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-ios-arm64-unsigned.ipa",
-      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-ios-arm64-unsigned.ipa"
+      "name": "cqust-schedule-v1.2.1-ios-arm64-unsigned.ipa",
+      "size": 15827828,
+      "sha256": "922ab5e3b9912908ce49fa434ae7847eeedf4f14c2fa5dd66e6bfb467eff8f35",
+      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.1/cqust-schedule-v1.2.1-ios-arm64-unsigned.ipa",
+      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.1/cqust-schedule-v1.2.1-ios-arm64-unsigned.ipa"
     },
     {
-      "name": "cqust-schedule-v1.2.0-ios-arm64-widget-unsigned.ipa",
-      "size": 15586906,
-      "sha256": "f6d99a6a08b1ff5eadab3c9a40538ad87ddde080e56a632f7d9d481bc41070f8",
-      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-ios-arm64-widget-unsigned.ipa",
-      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-ios-arm64-widget-unsigned.ipa"
+      "name": "cqust-schedule-v1.2.1-ios-arm64-widget-unsigned.ipa",
+      "size": 15904481,
+      "sha256": "2b5b87bdfee1f89bc5a0666a76386cf5d216bb1a958ffec676e838382e8f030c",
+      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.1/cqust-schedule-v1.2.1-ios-arm64-widget-unsigned.ipa",
+      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.1/cqust-schedule-v1.2.1-ios-arm64-widget-unsigned.ipa"
     },
     {
-      "name": "cqust-schedule-v1.2.0-x86_64.apk",
-      "size": 4058852,
-      "sha256": "b5ecd4f7cc80e4e5d3b9a0fe17f77310d2a588ac0a643314c0768beb22baeab7",
-      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-x86_64.apk",
-      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.0/cqust-schedule-v1.2.0-x86_64.apk"
+      "name": "cqust-schedule-v1.2.1-x86_64.apk",
+      "size": 4140655,
+      "sha256": "59d8cc58c179cde34ebbbfca5c34ce574254400773b17c69e8b6b021ec2e3044",
+      "github_download_url": "https://github.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.1/cqust-schedule-v1.2.1-x86_64.apk",
+      "gitee_download_url": "https://gitee.com/yuexps/cqust-schedule-miuix/releases/download/v1.2.1/cqust-schedule-v1.2.1-x86_64.apk"
     }
   ]
 }
