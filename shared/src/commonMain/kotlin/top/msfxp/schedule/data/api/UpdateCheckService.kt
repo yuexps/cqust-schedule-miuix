@@ -25,8 +25,27 @@ data class AppAsset(
     @SerialName("gitee_download_url")
     val giteeDownloadUrl: String = "",
     @SerialName("size")
-    val size: Long = 0L
-)
+    val size: Long = 0L,
+    @SerialName("sha256")
+    val sha256: String = "",
+    @SerialName("digest")
+    val digest: String = "",
+    @SerialName("download_urls")
+    val downloadUrls: List<String> = emptyList()
+) {
+    // 统一提取 sha256 字段或 GitHub digest 字段中的哈希值
+    val resolvedSha256: String
+        get() {
+            val direct = sha256.trim()
+            if (direct.isNotEmpty()) return direct
+            val rawDigest = digest.trim()
+            return if (rawDigest.startsWith("sha256:", ignoreCase = true)) {
+                rawDigest.substring(7).trim()
+            } else {
+                ""
+            }
+        }
+}
 
 // Release 数据模型
 @Serializable
@@ -40,19 +59,30 @@ data class AppRelease(
     @SerialName("html_url")
     val htmlUrl: String = "",
     @SerialName("assets")
-    val assets: List<AppAsset> = emptyList()
+    val assets: List<AppAsset> = emptyList(),
+    @SerialName("min_supported_version")
+    val minSupportedVersion: String = "",
+    @SerialName("force_update_reason")
+    val forceUpdateReason: String = ""
 )
 
 typealias GithubAsset = AppAsset
 typealias GithubRelease = AppRelease
 
-// 应用更新检查服务 (优先官网 latest.json，降级 Gitee，再降级 GitHub)
+// 应用更新检查服务：按官网、Gitee、GitHub 依次降级
 object UpdateCheckService {
     private const val WEBSITE_MANIFEST_URL = "https://cqust.msfxp.top/latest.json"
     private const val GITEE_API_BASE = "https://gitee.com/api/v5/repos"
     private const val GITHUB_API_BASE = "https://api.github.com/repos"
     private const val DEFAULT_OWNER = "yuexps"
     private const val DEFAULT_REPO = "cqust-schedule-miuix"
+
+    private val HTML_COMMENT_REGEX = Regex("<!--[\\s\\S]*?-->")
+    private val MIN_SUPPORTED_COMMENT_REGEX =
+        Regex("<!--\\s*min_supported_version\\s*:\\s*([^\\r\\n>]+?)\\s*-->", RegexOption.IGNORE_CASE)
+    private val FORCE_REASON_COMMENT_REGEX =
+        Regex("<!--\\s*force_update_reason\\s*:\\s*([^\\r\\n>]+?)\\s*-->", RegexOption.IGNORE_CASE)
+    private val EXTRA_BLANK_LINES_REGEX = Regex("\\n{3,}")
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -68,7 +98,7 @@ object UpdateCheckService {
         )
     }
 
-    // 检查是否有新版本 Release (优先官网 latest.json，依次降级 Gitee 与 GitHub)
+    // 检查新版本 Release：按官网、Gitee、GitHub 依次降级
     suspend fun fetchLatestRelease(
         owner: String = DEFAULT_OWNER,
         repo: String = DEFAULT_REPO,
@@ -133,7 +163,10 @@ object UpdateCheckService {
             HttpStatusCode.OK -> {
                 val bodyText = response.bodyAsText()
                 val release = json.decodeFromString<AppRelease>(bodyText)
-                release.copy(body = stripPackageGuideSection(release.body))
+                if (release.tagName.isBlank()) {
+                    throw IllegalStateException("Empty tag_name")
+                }
+                applyBodyMetadataAndClean(release)
             }
             HttpStatusCode.NotFound -> throw IllegalStateException("HTTP 404 Not Found")
             HttpStatusCode.Forbidden -> throw IllegalStateException("HTTP 403 Forbidden")
@@ -141,20 +174,44 @@ object UpdateCheckService {
         }
     }
 
-    // 提取更新日志正文：剥离末尾的安装包说明表格与开头的“### 更新日志”标题
+    // 从正文 HTML 注释补全强更元信息，顶层字段非空时优先保留
+    internal fun applyBodyMetadataAndClean(release: AppRelease): AppRelease {
+        val rawBody = release.body.orEmpty()
+        val commentMinVersion = MIN_SUPPORTED_COMMENT_REGEX.find(rawBody)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        val commentReason = FORCE_REASON_COMMENT_REGEX.find(rawBody)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        return release.copy(
+            body = stripPackageGuideSection(release.body),
+            minSupportedVersion = release.minSupportedVersion.ifBlank { commentMinVersion },
+            forceUpdateReason = release.forceUpdateReason.ifBlank { commentReason }
+        )
+    }
+
+    // 提取更新日志正文：剥离安装包说明表格、HTML 注释与开头的“### 更新日志”标题
     internal fun stripPackageGuideSection(body: String?): String? {
         val raw = body ?: return null
         val markerIndex = raw.indexOf("### 安装包说明")
         val withoutGuide = if (markerIndex >= 0) raw.substring(0, markerIndex) else raw
-        val withoutHeader = withoutGuide.trimStart().removePrefix("### 更新日志")
-        return withoutHeader.trim()
+        val withoutComments = withoutGuide.replace(HTML_COMMENT_REGEX, "")
+        val withoutHeader = withoutComments.trimStart().removePrefix("### 更新日志")
+        return withoutHeader.replace("\r\n", "\n").replace(EXTRA_BLANK_LINES_REGEX, "\n\n").trim()
     }
 
-    // 按优先级解析单个资源的下载地址 (Gitee -> GitHub -> 原生 browser_download_url)
+    // 按 download_urls、Gitee、GitHub、原生链接优先级返回去重后的候选下载地址
+    fun resolveDownloadUrls(asset: AppAsset): List<String> {
+        return buildList {
+            addAll(asset.downloadUrls)
+            add(asset.giteeDownloadUrl)
+            add(asset.githubDownloadUrl)
+            add(asset.browserDownloadUrl)
+        }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+    }
+
+    // 返回首个可用的资源下载地址
     fun resolveDownloadUrl(asset: AppAsset): String {
-        return listOf(asset.giteeDownloadUrl, asset.githubDownloadUrl, asset.browserDownloadUrl)
-            .firstOrNull { it.isNotBlank() }
-            .orEmpty()
+        return resolveDownloadUrls(asset).firstOrNull().orEmpty()
     }
 
     // 严格按设备支持 ABI 匹配对应 APK 资源，未命中返回 null
@@ -180,10 +237,33 @@ object UpdateCheckService {
         return resolveApkAsset(release, preferredAbis)?.let(::resolveDownloadUrl) ?: release.htmlUrl
     }
 
-    // 版本号比较逻辑
+    // 判定当前客户端是否必须强制更新，防止误配门槛锁死最新版
+    fun isForceUpdateRequired(
+        release: AppRelease,
+        localVersionName: String
+    ): Boolean {
+        val minVersion = release.minSupportedVersion.trim()
+        if (minVersion.isEmpty()) return false
+        return isNewerVersion(release.tagName, localVersionName) &&
+            isNewerVersion(minVersion, localVersionName)
+    }
+
+    // 序列化完整 Release 信息供本地更新缓存使用
+    fun encodeReleaseCache(release: AppRelease): String {
+        return runCatching { json.encodeToString(AppRelease.serializer(), release) }.getOrDefault("")
+    }
+
+    // 从本地更新缓存反序列化完整 Release 信息
+    fun decodeReleaseCache(raw: String): AppRelease? {
+        if (raw.isBlank()) return null
+        return runCatching { json.decodeFromString(AppRelease.serializer(), raw) }.getOrNull()
+    }
+
+    // 版本号比较逻辑，任一侧非法时返回 false
     fun isNewerVersion(remoteTag: String, localVersionName: String): Boolean {
         val remoteNums = extractVersionNumbers(remoteTag)
         val localNums = extractVersionNumbers(localVersionName)
+        if (remoteNums.isEmpty() || localNums.isEmpty()) return false
         val maxLen = maxOf(remoteNums.size, localNums.size)
 
         for (i in 0 until maxLen) {
@@ -192,6 +272,12 @@ object UpdateCheckService {
             if (r > l) return true
             if (r < l) return false
         }
+
+        val remotePre = extractPreReleaseTag(remoteTag)
+        val localPre = extractPreReleaseTag(localVersionName)
+        if (remotePre.isEmpty() && localPre.isNotEmpty()) return true
+        if (remotePre.isNotEmpty() && localPre.isEmpty()) return false
+        if (remotePre.isNotEmpty() && localPre.isNotEmpty()) return remotePre > localPre
         return false
     }
 
@@ -201,7 +287,14 @@ object UpdateCheckService {
         return clean.split(".").mapNotNull { it.trim().toIntOrNull() }
     }
 
-    // 满足冷却时间条件时后台静默检查更新 (默认冷却 24 小时)
+    // 提取预发布后缀标签
+    private fun extractPreReleaseTag(raw: String): String {
+        val withoutBuild = raw.trim().trimStart('v', 'V').substringBefore('+')
+        val dashIdx = withoutBuild.indexOf('-')
+        return if (dashIdx >= 0) withoutBuild.substring(dashIdx + 1).trim().lowercase() else ""
+    }
+
+    // 满足冷却条件时后台静默检查更新，cooldownHours <= 0 时跳过冷却；仅成功后刷新时间戳
     suspend fun silentCheckUpdateIfNeeded(
         settingsRepository: top.msfxp.schedule.data.repository.SettingsRepository,
         localVersionName: String,
@@ -210,14 +303,15 @@ object UpdateCheckService {
         val settings = settingsRepository.getAppSettingsOnce()
         val now = currentEpochMillis()
         val lastCheck = settings.lastUpdateCheckTime
-        if ((now - lastCheck) < (cooldownHours * 3600L * 1000L)) {
+        if (cooldownHours > 0L && (now - lastCheck) < (cooldownHours * 3600L * 1000L)) {
             return null
         }
 
-        settingsRepository.updateLastUpdateCheckTime(now)
-
         val result = fetchLatestRelease()
+        if (result.isFailure) return null
         val release = result.getOrNull() ?: return null
+
+        settingsRepository.updateLastUpdateCheckTime(now)
 
         if (isNewerVersion(release.tagName, localVersionName)) {
             val cachedUrl = if (PlatformConfig.capabilities.supportsInAppApkUpdate) {
@@ -228,7 +322,8 @@ object UpdateCheckService {
             settingsRepository.saveLatestReleaseInfo(
                 tag = release.tagName,
                 downloadUrl = cachedUrl,
-                body = release.body.orEmpty()
+                body = release.body.orEmpty(),
+                releaseJson = encodeReleaseCache(release)
             )
             return release
         } else {

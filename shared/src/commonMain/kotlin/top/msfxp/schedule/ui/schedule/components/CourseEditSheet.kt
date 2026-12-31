@@ -46,25 +46,31 @@ enum class CourseAdjustmentMode {
 // 课程编辑与调整完整流程控制器
 @Composable
 fun CourseEditFlow(
+    show: Boolean = true,
     event: CourseEventWithMeta,
     currentWeek: Int,
     totalWeeks: Int = 20,
     currentSemesterId: String = "",
     courseColors: List<CourseColor>,
+    canAdjust: Boolean = event.isAdjustable,
+    sourceSlotCourseCount: Int = 1,
     existingAdjustment: CourseAdjustment?,
     adjustmentsList: List<CourseAdjustmentWithMeta> = emptyList(),
-    getCourseAtSlot: (week: Int, day: Int, startSection: Int, endSection: Int) -> CourseEventWithMeta?,
+    getCoursesAtSlot: (week: Int, day: Int, startSection: Int, endSection: Int) -> List<CourseEventWithMeta>,
     getExamAtSlot: (week: Int, day: Int, startSection: Int, endSection: Int) -> ExamRecord? = { _, _, _, _ -> null },
+    onLoadAdjustmentForEvent: suspend (CourseEventWithMeta, Int) -> CourseAdjustment? = { _, _ -> null },
     onMoveCourse: (CourseAdjustment) -> Unit,
     onSwapCourses: (CourseAdjustment, CourseAdjustment) -> Unit,
     onMarkDeleted: (CourseAdjustment) -> Unit,
-    onDeleteAdjustment: (Long) -> Unit,
+    onDeleteAdjustment: (Long, () -> Unit) -> Unit,
     onClearAllAdjustments: () -> Unit,
     onColorSelected: (Int) -> Unit,
     onDismissRequest: () -> Unit,
+    onRestoreCurrentSuccess: () -> Unit = onDismissRequest,
+    onDismissFinished: (() -> Unit)? = null,
     initialPage: CourseEditPage = CourseEditPage.MENU,
 ) {
-    var currentPage by remember(initialPage) { mutableStateOf(initialPage) }
+    var currentPage by remember(initialPage, show) { mutableStateOf(initialPage) }
     val handleSubPageBack: () -> Unit = {
         if (initialPage == CourseEditPage.MENU) {
             currentPage = CourseEditPage.MENU
@@ -72,71 +78,77 @@ fun CourseEditFlow(
             onDismissRequest()
         }
     }
-    // 待安排课程（无星期或无节次）无法落位到网格，不提供调课入口
-    val canAdjust = event.day in 1..7 && event.startSection != 0
 
-    when (currentPage) {
-        CourseEditPage.MENU -> {
-            CourseEditMenuSheet(
-                canAdjust = canAdjust,
-                onNavigateToPalette = { currentPage = CourseEditPage.PALETTE },
-                onNavigateToAdjustment = { currentPage = CourseEditPage.ADJUSTMENT },
-                onNavigateToRecords = { currentPage = CourseEditPage.RECORDS },
-                onDismissRequest = onDismissRequest
-            )
-        }
-        CourseEditPage.PALETTE -> {
-            CoursePaletteSubSheet(
-                event = event,
-                courseColors = courseColors,
-                onColorSelected = onColorSelected,
-                onBack = handleSubPageBack,
-                onDismissRequest = onDismissRequest
-            )
-        }
-        CourseEditPage.ADJUSTMENT -> {
-            CourseAdjustmentSubSheet(
-                event = event,
-                currentWeek = currentWeek,
-                totalWeeks = totalWeeks,
-                currentSemesterId = currentSemesterId,
-                existingAdjustment = existingAdjustment,
-                getCourseAtSlot = getCourseAtSlot,
-                getExamAtSlot = getExamAtSlot,
-                onMoveCourse = onMoveCourse,
-                onSwapCourses = onSwapCourses,
-                onMarkDeleted = onMarkDeleted,
-                onDeleteAdjustment = onDeleteAdjustment,
-                onBack = handleSubPageBack,
-                onDismissRequest = onDismissRequest
-            )
-        }
-        CourseEditPage.RECORDS -> {
-            CourseAdjustmentRecordsSubSheet(
-                adjustments = adjustmentsList,
-                courseColors = courseColors,
-                onDeleteAdjustment = onDeleteAdjustment,
-                onClearAllAdjustments = onClearAllAdjustments,
-                onBack = handleSubPageBack,
-                onDismissRequest = onDismissRequest
-            )
-        }
-    }
+    CourseEditMenuSheet(
+        show = show && currentPage == CourseEditPage.MENU,
+        canAdjust = canAdjust,
+        onNavigateToPalette = { currentPage = CourseEditPage.PALETTE },
+        onNavigateToAdjustment = { currentPage = CourseEditPage.ADJUSTMENT },
+        onNavigateToRecords = { currentPage = CourseEditPage.RECORDS },
+        onDismissRequest = onDismissRequest,
+        onDismissFinished = { if (!show) onDismissFinished?.invoke() }
+    )
+    CoursePaletteSubSheet(
+        show = show && currentPage == CourseEditPage.PALETTE,
+        event = event,
+        courseColors = courseColors,
+        onColorSelected = onColorSelected,
+        onBack = handleSubPageBack,
+        onDismissRequest = onDismissRequest,
+        onDismissFinished = { if (!show) onDismissFinished?.invoke() }
+    )
+    CourseAdjustmentSubSheet(
+        show = show && currentPage == CourseEditPage.ADJUSTMENT,
+        event = event,
+        currentWeek = currentWeek,
+        totalWeeks = totalWeeks,
+        currentSemesterId = currentSemesterId,
+        sourceSlotCourseCount = sourceSlotCourseCount,
+        existingAdjustment = existingAdjustment,
+        getCoursesAtSlot = getCoursesAtSlot,
+        getExamAtSlot = getExamAtSlot,
+        onLoadAdjustmentForEvent = onLoadAdjustmentForEvent,
+        onMoveCourse = onMoveCourse,
+        onSwapCourses = onSwapCourses,
+        onMarkDeleted = onMarkDeleted,
+        onDeleteAdjustment = { adjId, onSuccess ->
+            onDeleteAdjustment(adjId) {
+                onSuccess()
+                onRestoreCurrentSuccess()
+            }
+        },
+        onBack = handleSubPageBack,
+        onDismissRequest = onDismissRequest,
+        onDismissFinished = { if (!show) onDismissFinished?.invoke() }
+    )
+    CourseAdjustmentRecordsSubSheet(
+        show = show && currentPage == CourseEditPage.RECORDS,
+        adjustments = adjustmentsList,
+        courseColors = courseColors,
+        onDeleteAdjustment = { adjId -> onDeleteAdjustment(adjId) {} },
+        onClearAllAdjustments = onClearAllAdjustments,
+        onBack = handleSubPageBack,
+        onDismissRequest = onDismissRequest,
+        onDismissFinished = { if (!show) onDismissFinished?.invoke() }
+    )
 }
 
 // 二级页面：功能菜单
 @Composable
 private fun CourseEditMenuSheet(
+    show: Boolean,
     canAdjust: Boolean,
     onNavigateToPalette: () -> Unit,
     onNavigateToAdjustment: () -> Unit,
     onNavigateToRecords: () -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
+    onDismissFinished: (() -> Unit)? = null
 ) {
     AppBottomSheet(
-        show = true,
+        show = show,
         title = stringResource(Res.string.course_edit_menu_title),
-        onDismissRequest = onDismissRequest
+        onDismissRequest = onDismissRequest,
+        onDismissFinished = onDismissFinished
     ) {
         Column(
             modifier = Modifier

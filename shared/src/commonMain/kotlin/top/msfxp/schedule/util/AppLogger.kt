@@ -1,8 +1,11 @@
 package top.msfxp.schedule.util
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -25,9 +28,8 @@ data class AppLogEntry(
     val message: String,
     val rawLine: String? = null
 ) {
-    // 格式化为标准单行诊断日志（yyyy-MM-dd HH:mm:ss.SSS [LEVEL] [Tag] message）
-    fun format(): String {
-        if (!rawLine.isNullOrEmpty()) return rawLine
+    private val formattedText: String by lazy(LazyThreadSafetyMode.NONE) {
+        if (!rawLine.isNullOrEmpty()) return@lazy rawLine
         val dt = Instant.fromEpochMilliseconds(timestampMillis)
             .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         val ms = ((timestampMillis % 1000L) + 1000L) % 1000L
@@ -46,11 +48,14 @@ data class AppLogEntry(
             append('.')
             append(ms.toString().padStart(3, '0'))
         }
-        return "$time [${level.label}] [$tag] $message"
+        "$time [${level.label}] [$tag] $message"
     }
+
+    // 格式化为标准单行诊断日志
+    fun format(): String = formattedText
 }
 
-// 平台日志文件存储与分享接口（实现内禁止再调用 AppLogger 避免递归）
+// 平台日志文件存储接口：实现内禁止调用 AppLogger 以防递归
 interface AppLogFileStore {
     fun appendLine(line: String)
     fun readRecentLines(limit: Int): List<String>
@@ -58,16 +63,19 @@ interface AppLogFileStore {
     fun shareLogFile(title: String): Boolean
 }
 
-// 跨平台统一内存与持久化诊断日志管理器（不记录学号、密码、Cookie、Token 等敏感信息）
+// 跨平台诊断日志管理器：禁止记录学号、密码、Cookie、Token 等敏感信息
 object AppLogger {
     const val MAX_LOG_FILE_BYTES: Long = 3L * 1024L * 1024L
     const val TRIM_TARGET_BYTES: Long = 2L * 1024L * 1024L
     const val LOG_FILE_NAME: String = "app_diagnostic.log"
     private const val MAX_ENTRIES = 500
+    private val LOG_LINE_REGEX =
+        Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \[(DEBUG|INFO |WARN |ERROR)\] \[([^\]]+)\] (.*)$""")
+    private val ioScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val _entries = MutableStateFlow<List<AppLogEntry>>(emptyList())
     val entries: StateFlow<List<AppLogEntry>> = _entries.asStateFlow()
 
-    // 平台控制台输出委托（Android 绑定 Logcat，iOS 绑定 println）
+    // 平台控制台输出委托
     @Volatile
     var platformPrinter: ((LogLevel, String, String, Throwable?) -> Unit)? = null
 
@@ -75,14 +83,17 @@ object AppLogger {
     @Volatile
     var fileStore: AppLogFileStore? = null
 
-    // 绑定并从持久化日志文件预加载最近条目到内存
+    // 绑定并异步预加载历史日志，禁止主线程同步阻塞冷启动
     fun attachFileStore(store: AppLogFileStore) {
         fileStore = store
-        val restored = store.readRecentLines(MAX_ENTRIES).mapNotNull { parseEntryLine(it) }
-        if (restored.isNotEmpty()) {
-            val current = _entries.value
-            val merged = (restored + current).takeLast(MAX_ENTRIES)
-            _entries.value = merged
+        ioScope.launch {
+            val restored = store.readRecentLines(MAX_ENTRIES).mapNotNull { parseEntryLine(it) }
+            if (restored.isEmpty()) return@launch
+            while (true) {
+                val current = _entries.value
+                val merged = (restored + current).takeLast(MAX_ENTRIES)
+                if (_entries.compareAndSet(current, merged)) break
+            }
         }
     }
 
@@ -132,10 +143,7 @@ object AppLogger {
     private fun parseEntryLine(line: String): AppLogEntry? {
         val trimmed = line.trimEnd()
         if (trimmed.isEmpty()) return null
-        val match =
-            Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \[(DEBUG|INFO |WARN |ERROR)\] \[([^\]]+)\] (.*)$""").find(
-                trimmed
-            ) ?: return AppLogEntry(
+        val match = LOG_LINE_REGEX.find(trimmed) ?: return AppLogEntry(
                 timestampMillis = currentEpochMillis(),
                 level = LogLevel.INFO,
                 tag = "History",

@@ -54,7 +54,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// 顶部三栏指标卡（有成绩时聚焦成绩与 GPA，参考设置页入口风格仅让“已出成绩”列可点击）
+// 顶部三栏指标卡，有成绩时仅“已出成绩”列可点击
 @Composable
 internal fun OverviewSummaryCard(
     theoryCount: Int,
@@ -65,9 +65,8 @@ internal fun OverviewSummaryCard(
 ) {
     val emptyValue = stringResource(Res.string.grade_empty_value)
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .squircleClip(16.dp)
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp
     ) {
         Row(
             modifier = Modifier
@@ -122,7 +121,7 @@ internal fun OverviewSummaryCard(
     }
 }
 
-// 指标卡单列（大号数字 + 副标题）
+// 指标卡单列：大号数字与副标题
 @Composable
 private fun SummaryMetricColumn(
     value: String,
@@ -181,7 +180,7 @@ private fun SummaryMetricDivider() {
     )
 }
 
-// 课程卡片头部（左侧色条 + 课程名 + 标签 + 右侧教师徽章）
+// 课程卡片头部：色条、课程名、标签与教师徽章
 @Composable
 internal fun CourseCardHeader(
     item: CourseGroupItem,
@@ -292,7 +291,7 @@ private fun CourseMetaBadge(
     }
 }
 
-// 格式化展示成绩（纯数字成绩追加“分”单位，等级制成绩保留原文）
+// 格式化展示成绩，纯数字追加“分”单位
 @Composable
 internal fun formatDisplayGradeScore(grade: CourseGradeRecord): String {
     val raw = grade.displayScore
@@ -304,7 +303,7 @@ internal fun formatDisplayGradeScore(grade: CourseGradeRecord): String {
     }
 }
 
-// 收集单科成绩分项列表（仅包含真实的平时 / 期末 / 补考分项）
+// 收集单科真实的平时、期末与补考分项
 @Composable
 internal fun collectGradeBreakdownItems(grade: CourseGradeRecord): List<Pair<String, String>> {
     val items = mutableListOf<Pair<String, String>>()
@@ -320,7 +319,7 @@ internal fun collectGradeBreakdownItems(grade: CourseGradeRecord): List<Pair<Str
     return items
 }
 
-// 课程卡内成绩区块（总成绩与分项同排紧凑展示）
+// 课程卡内紧凑成绩区块
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CourseGradeSection(
@@ -469,9 +468,8 @@ internal fun GpaPillBadge(
 @Composable
 internal fun UnmatchedGradeCard(grades: List<CourseGradeRecord>) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .squircleClip(16.dp)
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp
     ) {
         Column(
             modifier = Modifier

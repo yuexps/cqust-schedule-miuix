@@ -16,10 +16,10 @@ data class ScheduleBuildResult(
     val practicalCourseCount: Int
 )
 
-// 课表时空矩阵构建器（按基础课程代码归并课程主表，理论与实践事件统一下沉至 CourseEvent）
+// 课表时空矩阵构建器：按基础课程代码归并主表并下沉事件
 object ScheduleMatrixBuilder {
 
-    // 构建课程元数据与时空事件列表（优先保留已有课程配色）
+    // 构建课程元数据与时空事件列表，优先保留已有配色
     fun build(
         tableId: String,
         semesterId: String,

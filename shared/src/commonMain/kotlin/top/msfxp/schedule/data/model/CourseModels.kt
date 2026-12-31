@@ -1,5 +1,6 @@
 package top.msfxp.schedule.data.model
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.room.Embedded
 import androidx.room.Entity
@@ -30,7 +31,7 @@ data class CourseTable(
     val createdAt: Long
 )
 
-// 课程信息实体（按课表与学期隔离）
+// 按课表与学期隔离的课程信息实体
 @Entity(
     tableName = "courses",
     foreignKeys = [
@@ -60,7 +61,7 @@ data class Course(
     val remark: String = ""
 )
 
-// 提取基础课程代码（去除教学班号后缀，如 3JX1242A.05 -> 3JX1242A）
+// 提取基础课程代码，去除教学班号后缀
 fun extractBaseCourseCode(courseCode: String): String =
     courseCode.substringBefore('.').trim()
 
@@ -78,7 +79,7 @@ fun requireBaseCourseCode(courseCode: String, context: String): String {
 fun buildCourseId(tableId: String, semesterId: String, baseCode: String): String =
     "${tableId}_${semesterId}_${baseCode}"
 
-// 课程事件实体（承载常规理论与实践项目排课）
+// 承载常规理论与实践项目排课的课程事件实体
 @Entity(
     tableName = "course_events",
     foreignKeys = [
@@ -121,6 +122,7 @@ data class CourseEvent(
 }
 
 // 节次作息时间模型
+@Immutable
 data class TimeSlot(
     val sectionNumber: Int,
     val startTime: String,
@@ -142,7 +144,7 @@ val DefaultTimeSlots = listOf(
     TimeSlot(11, "20:50", "21:35")
 )
 
-// 非标准作息节次（-1 中午1节、-2 中午2节，后续继续向下编号；作息为估计值）
+// 非标准作息节次：负数向下编号，-1/-2 对应中午 1/2 节
 val NonStandardTimeSlots = listOf(
     TimeSlot(-1, "12:10", "12:55"),
     TimeSlot(-2, "13:05", "13:50")
@@ -203,7 +205,16 @@ data class CourseAdjustment(
     val targetLocation: String = "",
     val isSuspended: Boolean = false,
     val createdAt: Long = currentEpochMillis()
-)
+) {
+    // 判断调课规则是否等价于原排课
+    fun isNoOp(): Boolean = !isSuspended &&
+        originalWeek == targetWeek &&
+        originalDay == targetDay &&
+        originalStartSection == targetStartSection &&
+        originalEndSection == targetEndSection &&
+        CourseLocationFormatter.formatDisplay(originalLocation).trim() ==
+        CourseLocationFormatter.formatDisplay(targetLocation).trim()
+}
 
 // 调课规则展示模型
 data class CourseAdjustmentWithMeta(
@@ -218,6 +229,7 @@ data class CourseAdjustmentWithMeta(
 }
 
 // 课程展示事件模型
+@Immutable
 data class CourseEventWithMeta(
     val id: Long,
     val courseId: String,
@@ -237,7 +249,8 @@ data class CourseEventWithMeta(
     val courseType: String,
     val colorIndex: Int,
     @androidx.room.Ignore val weeks: List<Int> = emptyList(),
-    @androidx.room.Ignore val isAdjusted: Boolean = false
+    @androidx.room.Ignore val isAdjusted: Boolean = false,
+    @androidx.room.Ignore val adjustmentId: Long? = null
 ) {
     // Room 投影专用构造函数
     @Suppress("unused")
@@ -278,10 +291,18 @@ data class CourseEventWithMeta(
         courseType = courseType,
         colorIndex = colorIndex,
         weeks = emptyList(),
-        isAdjusted = false
+        isAdjusted = false,
+        adjustmentId = null
     )
 
     val isPractical: Boolean get() = courseType == COURSE_TYPE_PRACTICAL
+
+    // 校验是否符合 2/4 节常规调课条件
+    val isAdjustable: Boolean
+        get() = day in 1..7 &&
+            startSection in 1..10 &&
+            endSection in startSection..10 &&
+            (endSection - startSection + 1) in setOf(2, 4)
 
     // 规范化展示地点
     val displayLocation: String get() = CourseLocationFormatter.formatDisplay(location)
@@ -389,6 +410,7 @@ data class CompressedCourseSlot(
 }
 
 // 课程栅格合并块模型
+@Immutable
 data class MergedCourseBlock(
     val day: Int,
     val startSection: Int,
@@ -419,7 +441,8 @@ fun List<CourseEventWithMeta>.toMergedBlocks(): List<MergedCourseBlock> {
         }
 }
 
-// 课表网格单元（同节次课程与考试聚合）
+// 同节次课程与考试聚合网格单元
+@Immutable
 data class ScheduleGridCell(
     val day: Int,
     val startSection: Int,
@@ -435,7 +458,7 @@ data class ScheduleGridCell(
     val hasMultiple: Boolean get() = totalCount > 1
 }
 
-// 合并课程块与考试块为同节次网格单元（节次区间重叠即合并）
+// 合并节次重叠的课程块与考试块为网格单元
 fun buildScheduleGridCells(
     courseBlocks: List<MergedCourseBlock>,
     examBlocks: List<ExamGridBlock>,
@@ -554,6 +577,7 @@ val Semester?.effectiveStartDate: LocalDate
     )
 
 // 课程配色模型
+@Immutable
 data class CourseColor(
     val light: Color,
     val dark: Color,
@@ -609,7 +633,7 @@ fun String.toColorOrNull(): Color? {
     }
 }
 
-// 默认课程配色调色板 (16色)
+// 默认 16 色课程调色板
 val DefaultCourseColors = listOf(
     CourseColor(Color(0xFFFF6584), Color(0xFFD94464)), // 珊瑚粉
     CourseColor(Color(0xFFFFA726), Color(0xFFD98204)), // 暖阳橙
@@ -686,7 +710,7 @@ object SemesterDateHelper {
         }
     }
 
-    // 计算指定日期在学期内的真实周次（开学前或结课后返回 null，用于闹钟/小组件假期判定）
+    // 计算学期内真实周次：开学前/结课后返回 null，供闹钟与小组件判假期
     fun calculateRawWeekNumber(
         startDate: LocalDate = calculateDefaultStartDate(),
         targetDate: LocalDate = todayLocalDate(),
@@ -700,7 +724,7 @@ object SemesterDateHelper {
         return if (week in 1..totalWeeks) week else null
     }
 
-    // 计算指定日期所属周次（UI 展示专用，超出范围时钳制在 1..totalWeeks）
+    // 计算 UI 展示周次：越界时钳制到 1..totalWeeks，勿用于假期判定
     fun calculateWeekNumber(
         startDate: LocalDate = calculateDefaultStartDate(),
         targetDate: LocalDate = todayLocalDate(),

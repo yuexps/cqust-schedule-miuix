@@ -162,7 +162,7 @@ class CqustSyncManager(
             return@withContext Result.failure(Exception("未能识别当前学期，已取消同步"))
         }
 
-        // 3. 构建时空原子矩阵（继承该学期已有课程配色）
+        // 3. 构建时空原子矩阵并继承已有课程配色
         val tableId = scheduleRepository.getOrCreateDefaultTableId()
         val practicalItems = if (fetchBundle.practicalFetched) {
             fetchBundle.practicalItems
@@ -212,6 +212,19 @@ class CqustSyncManager(
                         courses = buildResult.courses,
                         events = buildResult.events
                     )
+                    // 清理原排课已失效的调课记录
+                    val validOriginKeys = buildResult.events.map {
+                        "${it.courseId}|${it.eventType}|${it.week}|${it.day}|${it.startSection}"
+                    }.toSet()
+                    val staleIds = scheduleRepository.getAdjustmentsOnce(tableId, semesterId)
+                        .filter { adj ->
+                            "${adj.courseId}|${adj.eventType}|${adj.originalWeek}|${adj.originalDay}|${adj.originalStartSection}" !in validOriginKeys
+                        }
+                        .map { it.id }
+                    if (staleIds.isNotEmpty()) {
+                        scheduleRepository.deleteAdjustmentsByIds(staleIds)
+                        AppLogger.i("SyncManager", "Pruned ${staleIds.size} stale adjustments")
+                    }
                     if (semesterEntities.isNotEmpty()) {
                         scheduleRepository.replaceSemesters(semesterEntities, semesterId)
                     } else {
@@ -328,7 +341,7 @@ class CqustSyncManager(
         )
     }
 
-    // 从本地库重建实践课条目（实践系统抓取失败时保留已有实践排课）
+    // 实践抓取失败时从本地重建，保留已有实践排课
     private suspend fun loadExistingPracticalItems(
         tableId: String,
         semesterId: String
@@ -431,7 +444,7 @@ class CqustSyncManager(
         }
     }
 
-    // 构建学期实体列表（优先级：本地已有 startDate > 实践页教学周反推 > 默认估算）
+    // 构建学期列表：开学日按 本地已有 > 实践反推 > 默认估算 优先级
     private suspend fun buildSemesterEntities(
         eamsResult: EamsFetchResult,
         activeSemesterId: String,
@@ -511,7 +524,7 @@ class CqustSyncManager(
     }
 }
 
-// 本地密码加解密门面（委托给平台安全存储实现）
+// 本地密码加解密门面，委托平台安全存储实现
 object LocalCrypto {
     fun encrypt(rawText: String): String =
         top.msfxp.schedule.platform.PlatformCryptoProvider.credentialCrypto.encrypt(rawText)

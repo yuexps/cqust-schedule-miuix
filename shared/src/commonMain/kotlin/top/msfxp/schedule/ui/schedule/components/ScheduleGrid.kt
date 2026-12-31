@@ -53,6 +53,7 @@ import top.msfxp.schedule.data.model.TimeSlot
 import top.msfxp.schedule.data.model.getCourseColor
 import top.msfxp.schedule.shared.resources.Res
 import top.msfxp.schedule.shared.resources.common_month_suffix
+import top.msfxp.schedule.shared.resources.course_tag_adjusted
 import top.msfxp.schedule.shared.resources.day_fri_short
 import top.msfxp.schedule.shared.resources.day_mon_short
 import top.msfxp.schedule.shared.resources.day_sat_short
@@ -207,7 +208,7 @@ fun ScheduleGrid(
                             }
                         }
 
-                        // 渲染各天课表单元（课程、实践与考试聚合卡片）
+                        // 渲染各天课表聚合单元卡片
                         val cellsByDay = remember(cells) { cells.groupBy { it.day } }
                         Row(modifier = Modifier.fillMaxSize()) {
                             for (dayIndex in 1..totalDays) {
@@ -297,7 +298,8 @@ private fun ScheduleGridHeader(
                         .textureBlur(
                             backdrop = wallpaperBackdrop,
                             shape = highlightShape,
-                            blurRadius = CardBlurRadiusDp
+                            blurRadius = CardBlurRadiusDp,
+                            noiseCoefficient = 0f
                         )
                         .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.42f))
                         .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
@@ -425,7 +427,7 @@ private fun ScheduleTimeColumn(
     }
 }
 
-// 课表单元卡片（课程、实践与考试统一布局）
+// 统一布局的课表单元卡片
 @Composable
 private fun ScheduleCellCard(
     cell: ScheduleGridCell,
@@ -484,7 +486,8 @@ private fun ScheduleCellCard(
                         .textureBlur(
                             backdrop = wallpaperBackdrop,
                             shape = cardShape,
-                            blurRadius = CardBlurRadiusDp
+                            blurRadius = CardBlurRadiusDp,
+                            noiseCoefficient = 0f
                         )
                         .background(cardColor, cardShape)
                         .edgeStroke(shape = cardShape, stroke = GlassEdgeStrokes.SmallLight)
@@ -543,19 +546,41 @@ private fun ScheduleCellCard(
             }
         }
 
-        if (cell.hasMultiple) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Color.Black.copy(alpha = 0.28f))
-                    .padding(horizontal = 2.5.dp, vertical = 1.dp)
-                    .align(Alignment.TopEnd)
+        val isAdjustedBadgeVisible = exam == null && course?.isAdjusted == true
+        if (cell.hasMultiple || isAdjustedBadgeVisible) {
+            Row(
+                modifier = Modifier.align(Alignment.TopEnd),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "+${cell.totalCount}",
-                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
-                    color = Color.White
-                )
+                if (isAdjustedBadgeVisible) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color.Black.copy(alpha = 0.28f))
+                            .padding(horizontal = 2.5.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.course_tag_adjusted),
+                            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
+                            color = Color.White
+                        )
+                    }
+                }
+                if (cell.hasMultiple) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color.Black.copy(alpha = 0.28f))
+                            .padding(horizontal = 2.5.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = "+${cell.totalCount}",
+                            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
+                            color = Color.White
+                        )
+                    }
+                }
             }
         }
     }
@@ -596,14 +621,16 @@ private fun ScheduleUnarrangedCourseSection(
                 .fillMaxWidth()
                 .nestedScroll(stopParentScrollConnection)
         ) {
-            items(unarrangedCourses) { ev ->
+            items(
+                items = unarrangedCourses,
+                key = { "${it.courseId}_${it.courseType}_${it.id}" }
+            ) { ev ->
                 val cardBg = courseColors.getCourseColor(ev.colorIndex).light.copy(alpha = cardAlpha)
 
                 Card(
                     modifier = Modifier
                         .width(135.dp)
                         .height(56.dp)
-                        .squircleClip(CardCornerRadius)
                         .clickable { onUnarrangedCourseClick(ev) },
                     cornerRadius = CardCornerRadius,
                     insideMargin = PaddingValues(horizontal = 9.dp, vertical = 6.dp),

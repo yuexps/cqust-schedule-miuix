@@ -131,6 +131,11 @@
     <!-- 关于页面与检查更新 -->
     <string name="about_browser_open_failed">无法打开浏览器，请检查系统设置</string>
     <string name="about_download_started_toast">已启动系统下载，请在通知栏查看进度</string>
+    <string name="about_download_in_progress_toast">安装包正在下载中，请在通知栏查看进度</string>
+    <string name="about_download_fallback_toast">主下载源异常，已切换备用源重试</string>
+    <string name="about_download_failed_title">安装包下载失败</string>
+    <string name="about_download_failed_content">点击前往官网浏览器下载</string>
+    <string name="about_apk_verify_failed_content">安装包校验失败，请点击前往官网下载</string>
     <string name="about_download_notification_title">重科课表 %1$s</string>
     <string name="about_download_notification_desc">正在下载安装包…</string>
     <string name="channel_apk_update">应用更新</string>

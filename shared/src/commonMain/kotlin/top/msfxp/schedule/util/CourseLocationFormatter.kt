@@ -1,10 +1,16 @@
 package top.msfxp.schedule.util
 
+import kotlin.concurrent.Volatile
+
 // 课程地点解析与规范化工具
 object CourseLocationFormatter {
 
     const val CAMPUS_HUXI = "虎溪校区"
     const val CAMPUS_JINFENG = "金凤校区"
+    private const val MAX_DISPLAY_CACHE_SIZE = 256
+
+    @Volatile
+    private var displayCache: Map<String, String> = emptyMap()
 
     // 虎溪校区字母楼栋与标准楼名映射
     private val HUXI_BUILDING_NAME_BY_LETTER = mapOf(
@@ -58,7 +64,7 @@ object CourseLocationFormatter {
             }
     }
 
-    // 解析原始地点文本（支持虎溪校区与金凤校区）
+    // 解析虎溪与金凤校区原始地点文本
     fun parse(raw: String): ParsedLocation {
         val trimmed = raw.trim()
         if (trimmed.isBlank() || trimmed == "待定" || trimmed.contains("未安排")) {
@@ -110,7 +116,7 @@ object CourseLocationFormatter {
         return ParsedLocation(campus = campus, detail = remainder)
     }
 
-    // 规范化为“校区 楼栋 教室”文本（未识别校区时保留原始文本）
+    // 规范化为“校区 楼栋 教室”文本，未识别时保留原文
     fun format(raw: String): String {
         val trimmed = raw.trim()
         val parsed = parse(trimmed)
@@ -118,13 +124,22 @@ object CourseLocationFormatter {
         return parsed.displayText
     }
 
-    // 常规展示文本（虎溪校区与金凤校区省略校区前缀，其余保持原始内容）
+    // 获取常规展示地点文本，虎溪与金凤省略校区前缀并走有界缓存
     fun formatDisplay(raw: String): String {
+        displayCache[raw]?.let { return it }
         val formatted = format(raw)
-        return when {
+        val result = when {
             formatted.startsWith("$CAMPUS_HUXI ") -> formatted.removePrefix("$CAMPUS_HUXI ").trim()
             formatted.startsWith("$CAMPUS_JINFENG ") -> formatted.removePrefix("$CAMPUS_JINFENG ").trim()
             else -> formatted
         }
+        val current = displayCache
+        val next = if (current.size >= MAX_DISPLAY_CACHE_SIZE) {
+            mapOf(raw to result)
+        } else {
+            current + (raw to result)
+        }
+        displayCache = next
+        return result
     }
 }

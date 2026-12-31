@@ -17,7 +17,7 @@ enum class MapAppType(val appNameRes: StringResource) {
     TENCENT(Res.string.map_app_tencent)
 }
 
-// 地图应用展示条目（含可选应用图标）
+// 地图应用展示条目，含可选应用图标
 data class PlatformMapAppItem(
     val type: MapAppType,
     val icon: ImageBitmap? = null
@@ -50,7 +50,7 @@ object PlatformExternalActions : PlatformExternalHandler {
         return trimmed.isNotBlank() && trimmed != "待定" && !trimmed.contains("未安排")
     }
 
-    // 构造步行导航目的地（已识别校区解析标准楼栋，其余保持原始文本）
+    // 构造步行导航目的地，已识别校区解析标准楼栋
     fun buildWalkingDestination(position: String): String? {
         if (!canNavigate(position)) return null
         val trimmed = position.trim()

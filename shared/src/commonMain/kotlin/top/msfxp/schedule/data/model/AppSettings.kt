@@ -6,7 +6,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 
-// 应用界面材质档位（玻璃 / 纯色）
+// 应用界面材质档位：玻璃或纯色
 enum class AppMaterialTier(val value: String) {
     GLASS("glass"),
     SOLID("solid");
@@ -103,6 +103,7 @@ data class AppSettings(
     val latestVersionTag: String = "",
     val latestVersionDownloadUrl: String = "",
     val latestVersionBody: String = "",
+    val latestReleaseJson: String = "",
     val lastUpdateCheckTime: Long = 0L
 ) {
     companion object {
@@ -135,6 +136,7 @@ data class AppSettings(
         val KEY_LATEST_VERSION_TAG = stringPreferencesKey("latest_version_tag")
         val KEY_LATEST_VERSION_DOWNLOAD_URL = stringPreferencesKey("latest_version_download_url")
         val KEY_LATEST_VERSION_BODY = stringPreferencesKey("latest_version_body")
+        val KEY_LATEST_RELEASE_JSON = stringPreferencesKey("latest_release_json")
         val KEY_LAST_UPDATE_CHECK_TIME = longPreferencesKey("last_update_check_time")
 
         // 从 DataStore 首选项解析配置对象
@@ -166,6 +168,7 @@ data class AppSettings(
                 latestVersionTag = prefs[KEY_LATEST_VERSION_TAG] ?: "",
                 latestVersionDownloadUrl = prefs[KEY_LATEST_VERSION_DOWNLOAD_URL] ?: "",
                 latestVersionBody = prefs[KEY_LATEST_VERSION_BODY] ?: "",
+                latestReleaseJson = prefs[KEY_LATEST_RELEASE_JSON] ?: "",
                 lastUpdateCheckTime = prefs[KEY_LAST_UPDATE_CHECK_TIME] ?: 0L
             )
         }

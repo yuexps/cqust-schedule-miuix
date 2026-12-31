@@ -74,7 +74,7 @@ import platform.posix.memcpy
 import platform.posix.size_tVar
 import kotlin.random.Random
 
-// iOS 平台配置（按需裁剪免打扰、APK 更新、Android 权限管理与桌面小组件）
+// iOS 平台配置，裁剪 Android 专属功能与桌面小组件
 actual object PlatformConfig {
     actual val capabilities: PlatformCapabilities = PlatformCapabilities(
         supportsPreClassReminder = true,
@@ -243,7 +243,7 @@ private object IosPlatformAesCipher : PlatformAesCipher {
     }
 }
 
-// iOS 端 Keychain 凭证存储实现（密文字段保存固定占位标识，真实口令存于 Keychain）
+// iOS Keychain 凭证存储：密文字段存占位标识，真实口令存于 Keychain
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private object IosKeychainCredentialCrypto : PlatformCredentialCrypto {
     private const val SERVICE_NAME = "top.msfxp.schedule.credentials"
@@ -455,7 +455,7 @@ object IosPlatformExternalHandler : PlatformExternalHandler {
 // 当前展示中的 Toast 视图引用
 private var activeToastView: UILabel? = null
 
-// 定位当前 key window（Toast 浮层挂载目标）
+// 定位当前 key window 作为 Toast 挂载目标
 private fun resolveIosKeyWindow(): UIWindow? {
     val windows = UIApplication.sharedApplication.connectedScenes
         .filterIsInstance<UIWindowScene>()

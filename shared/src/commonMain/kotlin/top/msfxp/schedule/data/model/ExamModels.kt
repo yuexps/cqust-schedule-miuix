@@ -10,7 +10,7 @@ import top.msfxp.schedule.util.daysBetween
 import top.msfxp.schedule.util.isoDayOfWeekNumber
 import top.msfxp.schedule.util.previousOrSameMonday
 
-// 考试批次与形式常量（期末考试结构已明确，期中考试结构未知暂用通用名，后续可区分；期待PR）
+// 考试批次与形式常量
 const val EXAM_TYPE_DEFAULT = "考试安排"
 const val EXAM_MODE_WRITTEN = "标考"
 const val EXAM_MODE_NON_STANDARD = "非标"
@@ -133,7 +133,7 @@ data class ExamFetchResult(
     val isSessionExpired: Boolean = false
 )
 
-// 构造考试记录主键（按课程基础代码与考试批次区分）
+// 按课程基础代码与考试批次构造主键
 fun buildExamRecordId(tableId: String, semesterId: String, item: RawExamItem): String {
     val baseCode = requireBaseCourseCode(item.courseCode, "考试:${item.courseName}")
     val batchType = item.examType.ifBlank { EXAM_TYPE_DEFAULT }

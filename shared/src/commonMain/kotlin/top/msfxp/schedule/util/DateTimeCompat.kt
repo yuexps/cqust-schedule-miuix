@@ -19,7 +19,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
-// 获取当前时间戳（毫秒）
+// 获取当前毫秒时间戳
 @OptIn(ExperimentalTime::class)
 fun currentEpochMillis(): Long = Clock.System.now().toEpochMilliseconds()
 
@@ -33,11 +33,11 @@ fun todayLocalDate(timeZone: TimeZone = TimeZoneContext.System.currentTimeZone()
 fun nowLocalTime(timeZone: TimeZone = TimeZoneContext.System.currentTimeZone()): LocalTime =
     Clock.System.now().toLocalDateTime(timeZone).time
 
-// ISO 星期序号（周一=1 .. 周日=7）
+// ISO 星期序号，周一为 1 至周日为 7
 val LocalDate.isoDayOfWeekNumber: Int
     get() = dayOfWeek.isoDayNumber
 
-// 回溯到本周一（若当天是周一则返回自身）
+// 回溯到本周一
 fun LocalDate.previousOrSameMonday(): LocalDate {
     val offset = dayOfWeek.isoDayNumber - 1
     return if (offset == 0) this else this.minus(offset, DateTimeUnit.DAY)
@@ -57,7 +57,7 @@ fun daysInMonth(year: Int, month: Int): Int {
     return firstDay.daysUntil(nextMonth)
 }
 
-// 计算两个日期相差天数（this 到 other）
+// 计算从 this 到 other 的相差天数
 fun LocalDate.daysBetween(other: LocalDate): Int = this.daysUntil(other)
 
 // 格式化为 yyyy-MM-dd

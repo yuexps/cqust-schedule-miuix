@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -88,6 +89,7 @@ import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.msfxp.schedule.ui.theme.appGlassCardColor
 import top.msfxp.schedule.util.daysInMonth
 import top.msfxp.schedule.util.formatYmd
@@ -149,6 +151,7 @@ fun SettingsScreen(
     val surfaceColor = MiuixTheme.colorScheme.surface
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
     val listState = rememberLazyListState()
+    val isContentScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
@@ -156,7 +159,7 @@ fun SettingsScreen(
         topBar = {
             AppSmallTopAppBar(
                 title = stringResource(Res.string.settings_title),
-                isContentScrolled = listState.canScrollBackward,
+                isContentScrolled = isContentScrolled,
                 backdrop = backdrop,
                 navigationIcon = {
                     if (onBack != null) {
@@ -174,6 +177,7 @@ fun SettingsScreen(
     ) { innerPadding ->
         LazyColumn(
             state = listState,
+            overscrollEffect = null,
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
@@ -183,7 +187,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
+                .appLayerBackdrop(backdrop)
                 .background(surfaceColor)
                 .overScrollVertical()
                 .scrollEndHaptic()

@@ -3,7 +3,6 @@ package top.msfxp.schedule.service
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.catch
@@ -11,7 +10,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import top.msfxp.schedule.data.model.AutoControlMode
@@ -77,12 +75,10 @@ class CourseAlarmObserver(
     private val isStarted = AtomicBoolean(false)
 
     // 启动响应式监听管道
-    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    @OptIn(FlowPreview::class)
     fun startObserving() {
         if (!isStarted.compareAndSet(false, true)) return
-        val adjustmentsFlow = scheduleRepository.currentSemesterFlow.flatMapLatest { semester ->
-            scheduleRepository.getAdjustmentsFlow(semesterId = semester?.id.orEmpty())
-        }
+        val adjustmentsFlow = scheduleRepository.currentAdjustmentsFlow
 
         // 1. 课前提醒与免打扰自动化排程管道
         combine(

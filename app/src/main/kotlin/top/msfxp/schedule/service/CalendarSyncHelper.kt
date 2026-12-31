@@ -543,7 +543,7 @@ class CalendarSyncHelper(
         }
     }
 
-    // 查询所有已存在的专属本地日历账户 ID（并清理旧版本遗留账号）
+    // 查询已存在的专属本地日历账户 ID 并清理旧版本遗留账号
     private fun findAllCalendarIds(): List<Long> {
         val uri = CalendarContract.Calendars.CONTENT_URI
         val projection = arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.ACCOUNT_NAME)

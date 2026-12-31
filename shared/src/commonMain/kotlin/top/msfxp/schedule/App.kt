@@ -7,6 +7,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.navigation.Route
@@ -34,7 +36,11 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 fun App(platformSubScreens: PlatformSubScreens) {
     val themeController = remember { ThemeController(ColorSchemeMode.System) }
     val settingsRepository = koinInject<SettingsRepository>()
-    val appSettings by settingsRepository.appSettingsFlow.collectAsState()
+    val materialTier by remember(settingsRepository) {
+        settingsRepository.appSettingsFlow
+            .map { it.materialTier }
+            .distinctUntilChanged()
+    }.collectAsState(initial = settingsRepository.currentSettings.materialTier)
     val backStack = rememberNavBackStack<Route>(Route.Schedule)
     // 目标页已在栈顶时忽略，防止同路由重复入栈崩溃
     val navigate: (Route) -> Unit = remember {
@@ -42,7 +48,7 @@ fun App(platformSubScreens: PlatformSubScreens) {
     }
 
     MiuixTheme(controller = themeController) {
-        CompositionLocalProvider(LocalMaterialTier provides appSettings.materialTier) {
+        CompositionLocalProvider(LocalMaterialTier provides materialTier) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MiuixTheme.colorScheme.background
@@ -99,7 +105,7 @@ fun App(platformSubScreens: PlatformSubScreens) {
                     )
                 }
 
-                // 个性化设置页面（双端共享 UI）
+                // 个性化设置页面
                 entry<Route.PersonalizationSettings> {
                     PersonalizationScreen(
                         onOpenEditor = {
@@ -111,7 +117,7 @@ fun App(platformSubScreens: PlatformSubScreens) {
                     )
                 }
 
-                // 沉浸式课表外观编辑器（三级全屏页面）
+                // 沉浸式课表外观编辑器三级全屏页面
                 entry<Route.ScheduleThemeEditor> {
                     ScheduleThemeEditorScreen(
                         onBack = {
@@ -120,7 +126,7 @@ fun App(platformSubScreens: PlatformSubScreens) {
                     )
                 }
 
-                // 桌面小部件预览与设置页面（双端共享 UI）
+                // 桌面小部件预览与设置页面
                 entry<Route.WidgetSettings> {
                     WidgetSettingsScreen(
                         onBack = {

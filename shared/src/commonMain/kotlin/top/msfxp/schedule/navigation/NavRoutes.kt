@@ -47,7 +47,7 @@ sealed interface Route : NavKey {
     @Serializable
     data object PersonalizationSettings : Route
 
-    // 沉浸式课表外观编辑器（三级全屏页面）
+    // 沉浸式课表外观编辑器三级全屏页面
     @Serializable
     data object ScheduleThemeEditor : Route
 

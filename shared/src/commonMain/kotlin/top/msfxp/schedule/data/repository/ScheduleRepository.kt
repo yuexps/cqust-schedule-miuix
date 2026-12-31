@@ -65,6 +65,21 @@ class ScheduleRepository(
         }
     }
 
+    // 观察当前学期课程数量：仅查 COUNT，勿改回订阅全量事件流
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val currentCourseCountFlow: Flow<Int> = combine(
+        defaultTableFlow,
+        currentSemesterFlow
+    ) { table, semester ->
+        table?.id to semester?.id
+    }.distinctUntilChanged().flatMapLatest { (tableId, semesterId) ->
+        if (tableId != null && !semesterId.isNullOrBlank()) {
+            dao.observeCourseCountForSemester(tableId, semesterId)
+        } else {
+            flowOf(0)
+        }
+    }
+
     // 观察当前激活学期的全部调课补丁
     @OptIn(ExperimentalCoroutinesApi::class)
     val currentAdjustmentsFlow: Flow<List<CourseAdjustment>> = combine(
@@ -75,6 +90,21 @@ class ScheduleRepository(
     }.distinctUntilChanged().flatMapLatest { (tableId, semesterId) ->
         if (tableId != null && !semesterId.isNullOrBlank()) {
             dao.getAdjustmentsFlow(tableId, semesterId)
+        } else {
+            flowOf(emptyList())
+        }
+    }
+
+    // 观察当前激活学期的全部调课展示列表
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val currentAdjustmentsWithMetaFlow: Flow<List<CourseAdjustmentWithMeta>> = combine(
+        defaultTableFlow,
+        currentSemesterFlow
+    ) { table, semester ->
+        table?.id to semester?.id
+    }.distinctUntilChanged().flatMapLatest { (tableId, semesterId) ->
+        if (tableId != null && !semesterId.isNullOrBlank()) {
+            dao.getAllAdjustmentsWithMeta(tableId, semesterId)
         } else {
             flowOf(emptyList())
         }
@@ -118,16 +148,13 @@ class ScheduleRepository(
         return dao.getAllEventsForSemester(tableId, semesterId)
     }
 
-    // 获取今日时间轴课程列表
-    suspend fun getTodayCourses(
-        tableId: String,
-        semesterId: String,
+    // 从内存事件与调课补丁构建当日课程列表，禁止在此触发 IO
+    fun buildTodayCourseItems(
+        allEvents: List<CourseEventWithMeta>,
+        adjustments: List<CourseAdjustment>,
         dayOfWeek: Int,
         currentWeek: Int
     ): List<TodayCourseItem> {
-        if (semesterId.isBlank()) return emptyList()
-        val allEvents = dao.getAllEventsForSemester(tableId, semesterId)
-        val adjustments = dao.getAdjustmentsOnce(tableId, semesterId)
         val events = EffectiveScheduleResolver.resolveDayEvents(allEvents, adjustments, currentWeek, dayOfWeek)
         val currentTime = nowLocalTime()
 
@@ -152,6 +179,19 @@ class ScheduleRepository(
                 isFinished = isFinished
             )
         }.sortedWith(compareBy({ it.startTime }, { it.event.courseName }))
+    }
+
+    // 获取今日时间轴课程列表
+    suspend fun getTodayCourses(
+        tableId: String,
+        semesterId: String,
+        dayOfWeek: Int,
+        currentWeek: Int
+    ): List<TodayCourseItem> {
+        if (semesterId.isBlank()) return emptyList()
+        val allEvents = dao.getAllEventsForSemester(tableId, semesterId)
+        val adjustments = dao.getAdjustmentsOnce(tableId, semesterId)
+        return buildTodayCourseItems(allEvents, adjustments, dayOfWeek, currentWeek)
     }
 
     // 清空课表下全部学期的课程与事件
@@ -183,7 +223,7 @@ class ScheduleRepository(
         dao.clearSemesters()
     }
 
-    // 调课规则 (CourseAdjustment) 相关操作
+    // 调课规则操作
     fun getAdjustmentsFlow(tableId: String = "default", semesterId: String): Flow<List<CourseAdjustment>> =
         dao.getAdjustmentsFlow(tableId, semesterId)
 
@@ -192,6 +232,8 @@ class ScheduleRepository(
 
     suspend fun getAdjustmentsOnce(tableId: String = "default", semesterId: String): List<CourseAdjustment> =
         dao.getAdjustmentsOnce(tableId, semesterId)
+
+    suspend fun getAdjustmentById(id: Long): CourseAdjustment? = dao.getAdjustmentById(id)
 
     suspend fun getAdjustmentForEvent(
         tableId: String = "default",
@@ -230,17 +272,17 @@ class ScheduleRepository(
         startSection = startSection
     )
 
-    // 移动课程（目标坐标不能有课）
+    // 移动课程到空目标坐标
     suspend fun moveCourse(adjustment: CourseAdjustment) {
         dao.upsertAdjustmentForEvent(adjustment.copy(isSuspended = false))
     }
 
-    // 调换两门课程（单事务原子互换时段）
+    // 单事务原子互换两门课程时段与教室
     suspend fun swapCourses(adjA: CourseAdjustment, adjB: CourseAdjustment) {
         dao.swapAdjustments(adjA, adjB)
     }
 
-    // 标记删除（本节停课）
+    // 标记本节课程停课
     suspend fun markCourseDeleted(adjustment: CourseAdjustment) {
         dao.upsertAdjustmentForEvent(adjustment.copy(isSuspended = true))
     }
@@ -257,6 +299,12 @@ class ScheduleRepository(
     // 删除单项调课
     suspend fun deleteAdjustment(id: Long) {
         dao.deleteAdjustmentById(id)
+    }
+
+    // 批量删除指定 ID 的调课记录
+    suspend fun deleteAdjustmentsByIds(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        dao.deleteAdjustmentsByIds(ids)
     }
 
     // 清空当前学期调课记录

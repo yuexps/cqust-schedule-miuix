@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -75,7 +77,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-// 跨平台个性化设置二级页（全局开关、快捷调色板与全屏外观编辑器入口）
+// 个性化设置二级页
 @Composable
 fun PersonalizationScreen(
     onOpenEditor: () -> Unit,
@@ -99,6 +101,7 @@ fun PersonalizationScreen(
     val surfaceColor = MiuixTheme.colorScheme.surface
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
     val listState = rememberLazyListState()
+    val isContentScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
         Scaffold(
@@ -106,7 +109,7 @@ fun PersonalizationScreen(
             topBar = {
                 AppSmallTopAppBar(
                     title = stringResource(Res.string.personalization_title),
-                    isContentScrolled = listState.canScrollBackward,
+                    isContentScrolled = isContentScrolled,
                     backdrop = backdrop,
                     navigationIcon = {
                         AppIconButton(onClick = onBack) {
@@ -122,6 +125,7 @@ fun PersonalizationScreen(
         ) { innerPadding ->
             LazyColumn(
                 state = listState,
+                overscrollEffect = null,
                 contentPadding = PaddingValues(
                     start = 12.dp,
                     end = 12.dp,
@@ -131,7 +135,7 @@ fun PersonalizationScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
+                    .appLayerBackdrop(backdrop)
                     .background(surfaceColor)
                     .overScrollVertical()
                     .scrollEndHaptic()
@@ -228,7 +232,7 @@ fun PersonalizationScreen(
                     }
                 }
 
-                // 分组三：快捷课程配色（4x4 色块网格）
+                // 分组三：快捷课程配色网格
                 item {
                     SmallTitle(text = stringResource(Res.string.personalization_section_palette))
                     Card(

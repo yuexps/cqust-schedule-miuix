@@ -19,7 +19,6 @@ interface PlatformStringProvider {
     fun loginEmptyPassword(): String
     fun loginConnectingHint(): String
     fun loginFailedGeneral(): String
-    fun aboutDownloadStarted(): String
     fun testCourseDefaultName(): String
     fun testCourseDefaultLocation(): String
     fun testCourseDefaultTeacher(): String

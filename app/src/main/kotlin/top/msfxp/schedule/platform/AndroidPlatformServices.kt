@@ -28,7 +28,7 @@ import top.msfxp.schedule.util.AppActionHelper
 import top.msfxp.schedule.util.AppLogger
 import java.io.File
 
-// 创建 Android 端 DataStore（复用原 cqust_schedule_prefs 路径，保持存量数据零迁移）
+// 创建 Android 端 DataStore：沿用 cqust_schedule_prefs 防丢存量数据
 fun createAndroidPreferencesDataStore(context: Context): DataStore<Preferences> {
     return PreferenceDataStoreFactory.createWithPath(
         produceFile = {
@@ -51,37 +51,38 @@ class AndroidPlatformWallpaperStorage(private val context: Context) : PlatformWa
     }
 
     companion object {
-        private const val MAX_WALLPAPER_DIMENSION = 3840
+        private const val MAX_WALLPAPER_DIMENSION = 2160
+        private const val THUMBNAIL_MAX_DIMENSION = 400
     }
 
     override suspend fun loadWallpaperImage(): ImageBitmap? = withContext(Dispatchers.IO) {
         val file = getWallpaperFile()
         if (!file.exists() || file.length() <= 0) return@withContext null
-        runCatching { decodeSampledFile(file)?.asImageBitmap() }.getOrNull()
+        runCatching { decodeSampledFile(file, MAX_WALLPAPER_DIMENSION)?.asImageBitmap() }.getOrNull()
     }
 
     override suspend fun saveWallpaperBytes(bytes: ByteArray): ImageBitmap? = withContext(Dispatchers.IO) {
         runCatching {
             val targetFile = getWallpaperFile()
             targetFile.writeBytes(bytes)
-            decodeSampledBytes(bytes)?.asImageBitmap()
+            decodeSampledBytes(bytes, MAX_WALLPAPER_DIMENSION)?.asImageBitmap()
         }.getOrNull()
     }
 
-    private fun decodeSampledFile(file: File): Bitmap? {
+    private fun decodeSampledFile(file: File, maxDimension: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
-        val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight)
+        val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxDimension)
         return BitmapFactory.decodeFile(
             file.absolutePath,
             BitmapFactory.Options().apply { inSampleSize = sampleSize }
         )
     }
 
-    private fun decodeSampledBytes(bytes: ByteArray): Bitmap? {
+    private fun decodeSampledBytes(bytes: ByteArray, maxDimension: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight)
+        val sampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxDimension)
         return BitmapFactory.decodeByteArray(
             bytes,
             0,
@@ -90,9 +91,9 @@ class AndroidPlatformWallpaperStorage(private val context: Context) : PlatformWa
         )
     }
 
-    private fun calculateInSampleSize(width: Int, height: Int): Int {
+    private fun calculateInSampleSize(width: Int, height: Int, maxDimension: Int): Int {
         var sampleSize = 1
-        while (width / sampleSize > MAX_WALLPAPER_DIMENSION || height / sampleSize > MAX_WALLPAPER_DIMENSION) {
+        while (width / sampleSize > maxDimension || height / sampleSize > maxDimension) {
             sampleSize *= 2
         }
         return sampleSize
@@ -118,7 +119,7 @@ class AndroidPlatformWallpaperStorage(private val context: Context) : PlatformWa
                 .listFiles { f -> f.isFile && f.name.endsWith(".jpg") && f.length() > 0 }
                 ?.sortedByDescending { it.lastModified() }
                 ?.mapNotNull { file ->
-                    decodeSampledFile(file)?.asImageBitmap()?.let { bmp ->
+                    decodeSampledFile(file, THUMBNAIL_MAX_DIMENSION)?.asImageBitmap()?.let { bmp ->
                         CustomWallpaperEntry(id = file.name, bitmap = bmp)
                     }
                 }
@@ -133,7 +134,7 @@ class AndroidPlatformWallpaperStorage(private val context: Context) : PlatformWa
             val fileName = "custom_${System.currentTimeMillis()}.jpg"
             val target = File(dir, fileName)
             target.writeBytes(bytes)
-            val bmp = decodeSampledBytes(bytes)?.asImageBitmap() ?: run {
+            val bmp = decodeSampledBytes(bytes, THUMBNAIL_MAX_DIMENSION)?.asImageBitmap() ?: run {
                 target.delete()
                 return@runCatching null
             }
@@ -154,7 +155,7 @@ class AndroidPlatformWallpaperStorage(private val context: Context) : PlatformWa
             if (!source.exists() || source.length() <= 0) return@runCatching null
             val bytes = source.readBytes()
             getWallpaperFile().writeBytes(bytes)
-            decodeSampledBytes(bytes)?.asImageBitmap()
+            decodeSampledBytes(bytes, MAX_WALLPAPER_DIMENSION)?.asImageBitmap()
         }.getOrNull()
     }
 
@@ -188,9 +189,6 @@ class AndroidPlatformStringProvider(private val context: Context) : PlatformStri
 
     override fun loginFailedGeneral(): String =
         context.getString(R.string.login_failed_general)
-
-    override fun aboutDownloadStarted(): String =
-        context.getString(R.string.about_download_started_toast)
 
     override fun testCourseDefaultName(): String =
         context.getString(R.string.test_course_default_name)
@@ -335,7 +333,10 @@ class AndroidPlatformExternalHandler(private val context: Context) : PlatformExt
         android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
     }
 
+    private var cachedMapApps: List<PlatformMapAppItem>? = null
+
     override fun getAvailableMapApps(): List<PlatformMapAppItem> {
+        cachedMapApps?.let { return it }
         val mapping = listOf(
             MapAppType.AMAP to "com.autonavi.minimap",
             MapAppType.BAIDU to "com.baidu.BaiduMap",
@@ -354,7 +355,7 @@ class AndroidPlatformExternalHandler(private val context: Context) : PlatformExt
                 drawableToImageBitmap(drawable)
             }.getOrNull()
             PlatformMapAppItem(type = type, icon = icon)
-        }
+        }.also { cachedMapApps = it }
     }
 
     override fun openMapWalkingNavigation(type: MapAppType, destination: String): Boolean {

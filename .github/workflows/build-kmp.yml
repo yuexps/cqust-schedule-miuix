@@ -30,6 +30,16 @@ on:
         type: string
         required: false
         default: ''
+      min_supported_version:
+        description: '最低支持版本'
+        type: string
+        required: false
+        default: ''
+      force_update_reason:
+        description: '强制更新原因说明'
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -364,6 +374,8 @@ jobs:
       - name: Prepare Release Notes & Verify Assets
         env:
           TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+          INPUT_MIN_SUPPORTED_VERSION: ${{ inputs.min_supported_version }}
+          INPUT_FORCE_UPDATE_REASON: ${{ inputs.force_update_reason }}
         run: |
           if [ ! -d release_assets ] || [ -z "$(ls -A release_assets)" ]; then
             echo "Error: release_assets 目录为空，无产物可发布"
@@ -398,6 +410,16 @@ jobs:
 
           RELEASE_BODY=$(printf '%s\n\n### 安装包说明\n| 文件 | 说明 |\n| --- | --- |\n| `cqust-schedule-%s-arm64-v8a.apk` | Android 64 位（绝大多数手机） |\n| `cqust-schedule-%s-x86_64.apk` | Android x86_64 / 模拟器 |\n| `cqust-schedule-%s-ios-arm64-unsigned.ipa` | iOS 自签（推荐） |\n| `cqust-schedule-%s-ios-arm64-widget-unsigned.ipa` | iOS 含小组件（需 TrollStore / App Group） |' "$CHANGELOG_SECTION" "$TAG_NAME" "$TAG_NAME" "$TAG_NAME" "$TAG_NAME")
 
+          MIN_VER=$(printf '%s' "$INPUT_MIN_SUPPORTED_VERSION" | tr -d '\r\n' | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')
+          FORCE_REASON=$(printf '%s' "$INPUT_FORCE_UPDATE_REASON" | tr -d '\r\n' | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')
+          if [ -n "$MIN_VER" ]; then
+            FORCE_META=$(printf '<!-- min_supported_version: %s -->' "$MIN_VER")
+            if [ -n "$FORCE_REASON" ]; then
+              FORCE_META=$(printf '%s\n<!-- force_update_reason: %s -->' "$FORCE_META" "$FORCE_REASON")
+            fi
+            RELEASE_BODY=$(printf '%s\n\n%s' "$RELEASE_BODY" "$FORCE_META")
+          fi
+
           {
             echo "RELEASE_NOTES<<GITHUB_ENV_EOF"
             echo "$PLAIN_NOTES"
@@ -405,6 +427,8 @@ jobs:
             echo "RELEASE_BODY<<GITHUB_ENV_EOF"
             echo "$RELEASE_BODY"
             echo "GITHUB_ENV_EOF"
+            echo "MIN_SUPPORTED_VERSION=$MIN_VER"
+            echo "FORCE_UPDATE_REASON=$FORCE_REASON"
           } >> "$GITHUB_ENV"
 
       - name: Publish to GitHub Release

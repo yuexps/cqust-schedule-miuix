@@ -44,16 +44,18 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 // 课程调色板选择底部抽屉
 @Composable
 fun CoursePaletteSubSheet(
+    show: Boolean = true,
     event: CourseEventWithMeta,
     courseColors: List<CourseColor>,
     onColorSelected: (Int) -> Unit,
     onBack: () -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
+    onDismissFinished: (() -> Unit)? = null
 ) {
     var selectedIdx by remember(event.colorIndex) { mutableIntStateOf(event.colorIndex) }
 
     AppBottomSheet(
-        show = true,
+        show = show,
         title = stringResource(Res.string.course_pick_color_title),
         startAction = {
             IconButton(
@@ -67,7 +69,8 @@ fun CoursePaletteSubSheet(
                 )
             }
         },
-        onDismissRequest = onDismissRequest
+        onDismissRequest = onDismissRequest,
+        onDismissFinished = onDismissFinished
     ) {
         Column(
             modifier = Modifier

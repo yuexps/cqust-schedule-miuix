@@ -23,7 +23,7 @@ data class RawGradeItem(
     val gpa: String = ""
 )
 
-// 课程成绩 Room 实体（按课表与学期隔离）
+// 按课表与学期隔离的课程成绩 Room 实体
 @Entity(
     tableName = "course_grades",
     foreignKeys = [
@@ -57,15 +57,15 @@ data class CourseGradeRecord(
     val gpa: String = "",
     val updatedAt: Long = 0L
 ) {
-    // 展示用主成绩（优先最终成绩，缺失时回退总评）
+    // 展示用主成绩，优先取最终成绩否则回退总评
     val displayScore: String
         get() = finalScore.ifBlank { overallScore }.trim()
 
-    // 是否为纯数字成绩（用于判断是否追加“分”单位）
+    // 判断是否为纯数字成绩
     val isNumericScore: Boolean
         get() = displayScore.toDoubleOrNull() != null
 
-    // 是否不及格（数值 < 60 或明确不及格等级）
+    // 判断成绩是否不及格
     val isFailed: Boolean
         get() {
             val text = displayScore
@@ -79,7 +79,7 @@ data class CourseGradeRecord(
     val displayCode: String
         get() = lessonNo.ifBlank { courseCode }
 
-    // 规范化绩点展示（整数补齐一位小数，如 2 -> 2.0）
+    // 规范化绩点展示，整数补齐一位小数
     val formattedGpa: String
         get() {
             val raw = gpa.trim()
@@ -107,7 +107,7 @@ data class SemesterGpaSummary(
     val formattedGpa: String
         get() = weightedGpa?.let { formatTwoDecimals(it) }.orEmpty()
 
-    // 格式化有效学分（去尾部无意义小数零）
+    // 格式化有效学分并去除尾部零
     val formattedCredits: String
         get() = formatTrimmedDecimal(totalCredits)
 }
@@ -121,7 +121,7 @@ fun buildGradeRecordId(tableId: String, semesterId: String, item: RawGradeItem):
     return "$tableId|$semesterId|$identity"
 }
 
-// 计算学期学分加权平均绩点（仅纳入同时具有效学分与有效绩点的课程）
+// 计算学期学分加权平均绩点
 fun calculateSemesterGpa(grades: List<CourseGradeRecord>): SemesterGpaSummary? {
     if (grades.isEmpty()) return null
     var gpaCreditSum = 0.0

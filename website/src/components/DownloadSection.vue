@@ -222,6 +222,7 @@ watch(
 
       <MiuixCard class="download-extra-card">
         <MiuixArrowPreference title="版本更新日志"
+          class="release-notes-pref"
           :summary="releaseInfo.body || '查看 GitHub 最新版本改动与历史发行版'"
           @click="openExternal('https://github.com/yuexps/cqust-schedule-miuix/releases/latest')" />
         <MiuixDivider />

@@ -46,7 +46,7 @@ data class EamsFetchResult(
     val isNetworkError: Boolean = false
 )
 
-// 教务全量（课表 + 考试 + 成绩）聚合抓取结果
+// 教务全量课表、考试与成绩聚合抓取结果
 data class EamsBundleResult(
     val eamsResult: EamsFetchResult,
     val examResult: ExamFetchResult? = null,
@@ -70,7 +70,7 @@ object CqustEamsParser {
     private val BG_GO_EAMS_REGEX = Regex("""bg\.Go\(\s*['"](/eams/[^'"]+)['"]""")
     private val PROJECT_ID_REGEX = Regex("""projectId=(\d+)""")
 
-    // 按项目屏障并发抓取课表、培养计划、考试与成绩（主修四路并行，附加项目串行切换）
+    // 抓取课表、培养计划、考试与成绩：主修并发，附加项目串行
     suspend fun fetchAllWithExtras(
         session: CqustWebVpnSession,
         studentId: String,
@@ -117,7 +117,7 @@ object CqustEamsParser {
                     dynamicSemId.ifBlank { list.find { it.isCurrent }?.id ?: list.firstOrNull()?.id.orEmpty() }
                 }
 
-                // 3. 主修项目内部四路并发（课表 || 培养计划 || 考试 || 成绩）
+                // 3. 主修项目内部四路并发抓取课表、培养计划、考试与成绩
                 onProgress?.invoke("正在同步数据")
                 val tableDeferred = async {
                     fetchProjectCourseTableHtml(
@@ -170,7 +170,7 @@ object CqustEamsParser {
                 var gradeLastError = primaryGradeRes.errorMessage
                 if (primaryGradeRes.success) mergedGrades.addAll(primaryGradeRes.items)
 
-                // 4. 附加培养项目（如微专业）：按项目串行切换，避免 Session 竞态
+                // 4. 附加培养项目串行切换，防止教务 Session 竞态
                 val extraProjects = entryInfo.projectIds.filter { it != entryInfo.primaryProjectId }
                 if (extraProjects.isNotEmpty()) {
                     try {
@@ -274,7 +274,7 @@ object CqustEamsParser {
         }
     }
 
-    // 抓取并解析教务系统课表数据（自动兼容并合并主修/微专业等多培养项目）
+    // 抓取并解析教务系统多培养项目课表数据
     suspend fun fetchAndParse(
         session: CqustWebVpnSession,
         studentId: String,
@@ -284,7 +284,7 @@ object CqustEamsParser {
         return try {
             val baseUrl = session.eamsBaseUrl ?: CqustVpnCrypto.buildVpnUrl("http", JWNEW_HOST, "/eams")
 
-            // 1. 并发获取学生档案与课表入口信息（均自动穿透多项目异步壳页）
+            // 1. 并发获取学生档案与课表入口信息
             onProgress?.invoke("正在获取学期信息")
             val (profile, entryInfo) = coroutineScope {
                 val profileDeferred = async { fetchStudentProfile(session, baseUrl, studentId) }
@@ -418,7 +418,7 @@ object CqustEamsParser {
         }
     }
 
-    // 拉取单个附加培养项目（如微专业）的课表与培养计划
+    // 拉取单个附加培养项目的课表与培养计划
     private suspend fun fetchExtraProjectData(
         session: CqustWebVpnSession,
         baseUrl: String,
@@ -484,7 +484,7 @@ object CqustEamsParser {
         return rawPath.removePrefix("/eams")
     }
 
-    // 提取多项目壳页中的全部培养项目 ID（默认主修项目排首位）
+    // 提取多项目壳页中的全部培养项目 ID，主修排首位
     internal fun extractProjectIds(html: String): List<String> {
         val ids = linkedSetOf<String>()
         val bgPath = BG_GO_EAMS_REGEX.find(html)?.groupValues?.get(1)

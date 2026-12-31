@@ -24,7 +24,7 @@ import top.msfxp.schedule.data.model.CourseWithEvents
 import top.msfxp.schedule.data.model.ExamRecord
 import top.msfxp.schedule.data.model.Semester
 
-// 课表颜色投影（同步入库前保留用户自定义配色）
+// 课表颜色投影，同步入库前保留自定义配色
 data class CourseColorEntry(
     val id: String,
     val colorIndex: Int
@@ -57,7 +57,7 @@ interface ScheduleDao {
     """)
     suspend fun getAllEventsForSemester(tableId: String, semesterId: String): List<CourseEventWithMeta>
 
-    // 课程聚合查询（按学期隔离）
+    // 按学期隔离的课程聚合查询
     @Transaction
     @Query("SELECT * FROM courses WHERE tableId = :tableId AND semesterId = :semesterId ORDER BY name ASC")
     fun getAllCoursesWithEvents(tableId: String, semesterId: String): Flow<List<CourseWithEvents>>
@@ -68,6 +68,9 @@ interface ScheduleDao {
 
     @Query("SELECT COUNT(*) FROM courses WHERE tableId = :tableId AND semesterId = :semesterId")
     suspend fun countCoursesForSemester(tableId: String, semesterId: String): Int
+
+    @Query("SELECT COUNT(*) FROM courses WHERE tableId = :tableId AND semesterId = :semesterId")
+    fun observeCourseCountForSemester(tableId: String, semesterId: String): Flow<Int>
 
     @Query("SELECT id, colorIndex FROM courses WHERE tableId = :tableId AND semesterId = :semesterId")
     suspend fun getCourseColorsForSemester(tableId: String, semesterId: String): List<CourseColorEntry>
@@ -157,7 +160,7 @@ interface ScheduleDao {
         setActiveSemester(activeSemesterId)
     }
 
-    // 调课规则 (CourseAdjustment) 操作
+    // 调课规则操作
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAdjustment(adjustment: CourseAdjustment)
 
@@ -236,6 +239,9 @@ interface ScheduleDao {
         startSection: Int
     ): CourseAdjustment?
 
+    @Query("SELECT * FROM course_adjustments WHERE id = :id LIMIT 1")
+    suspend fun getAdjustmentById(id: Long): CourseAdjustment?
+
     @Transaction
     suspend fun upsertAdjustmentForEvent(adjustment: CourseAdjustment) {
         val existing = getAdjustmentForEvent(
@@ -246,7 +252,15 @@ interface ScheduleDao {
             week = adjustment.originalWeek,
             day = adjustment.originalDay,
             startSection = adjustment.originalStartSection
-        )
+        ) ?: if (adjustment.id > 0) getAdjustmentById(adjustment.id) else null
+
+        if (adjustment.isNoOp()) {
+            if (existing != null) {
+                deleteAdjustmentById(existing.id)
+            }
+            return
+        }
+
         val finalAdj = if (existing != null) adjustment.copy(id = existing.id) else adjustment
         upsertAdjustment(finalAdj)
     }
@@ -259,6 +273,9 @@ interface ScheduleDao {
 
     @Query("DELETE FROM course_adjustments WHERE id = :id")
     suspend fun deleteAdjustmentById(id: Long)
+
+    @Query("DELETE FROM course_adjustments WHERE id IN (:ids)")
+    suspend fun deleteAdjustmentsByIds(ids: List<Long>)
 
     @Query("DELETE FROM course_adjustments WHERE tableId = :tableId AND semesterId = :semesterId")
     suspend fun clearAdjustmentsBySemester(tableId: String, semesterId: String)

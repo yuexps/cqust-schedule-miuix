@@ -16,8 +16,8 @@ import top.msfxp.schedule.data.api.AppRelease
 import top.msfxp.schedule.data.api.UpdateCheckService
 import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.platform.PlatformConfig
+import top.msfxp.schedule.platform.PlatformExternalActions
 import top.msfxp.schedule.platform.PlatformReleaseInstaller
-import top.msfxp.schedule.platform.PlatformStringProvider
 import top.msfxp.schedule.shared.resources.Res
 import top.msfxp.schedule.shared.resources.about_error_network_failed
 import top.msfxp.schedule.shared.resources.about_error_network_timeout
@@ -40,8 +40,8 @@ data class AboutUiState(
     val checkState: UpdateCheckState = UpdateCheckState.IDLE,
     val latestRelease: AppRelease? = null,
     val showUpdateDialog: Boolean = false,
+    val isForceUpdate: Boolean = false,
     val directApkDownloadUrl: String? = null,
-    val isDownloadStarted: Boolean = false,
     val showTestFeatures: Boolean = false,
     val errorMessageRes: StringResource? = null,
     val errorMessage: String? = null
@@ -49,7 +49,6 @@ data class AboutUiState(
 
 // 关于界面视图模型
 class AboutViewModel(
-    private val strings: PlatformStringProvider,
     private val releaseInstaller: PlatformReleaseInstaller,
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
@@ -69,33 +68,29 @@ class AboutViewModel(
             settingsRepository.appSettingsFlow.collect { settings ->
                 _uiState.update { it.copy(showTestFeatures = settings.showTestFeatures) }
 
-                // 首次处于 IDLE 时加载本地更新缓存
+                // 首次处于 IDLE 时优先从完整 JSON 恢复本地更新缓存
                 if (_uiState.value.checkState == UpdateCheckState.IDLE) {
-                    val cachedTag = settings.latestVersionTag
+                    val decoded = UpdateCheckService.decodeReleaseCache(settings.latestReleaseJson)
+                    val cachedTag = decoded?.tagName?.takeIf { it.isNotBlank() } ?: settings.latestVersionTag
                     val cachedUrl = settings.latestVersionDownloadUrl
-                    if (cachedTag.isNotBlank() && cachedUrl.isNotBlank()) {
+                    if (cachedTag.isNotBlank()) {
                         if (UpdateCheckService.isNewerVersion(cachedTag, _uiState.value.localVersionName)) {
-                            val isDirectApk = cachedUrl.endsWith(".apk", ignoreCase = true)
-                            val cachedRelease = AppRelease(
+                            val cachedRelease = decoded ?: AppRelease(
                                 tagName = cachedTag,
                                 body = settings.latestVersionBody,
-                                htmlUrl = if (isDirectApk) {
-                                    "https://cqust.msfxp.top/#/download?platform=android"
-                                } else {
-                                    cachedUrl
-                                },
-                                assets = if (isDirectApk) {
-                                    listOf(AppAsset(name = "cqust-schedule-$cachedTag.apk", browserDownloadUrl = cachedUrl))
-                                } else {
-                                    emptyList()
-                                }
+                                htmlUrl = "https://cqust.msfxp.top/#/download?platform=android"
+                            )
+                            val force = UpdateCheckService.isForceUpdateRequired(
+                                cachedRelease,
+                                _uiState.value.localVersionName
                             )
                             _uiState.update {
                                 it.copy(
                                     checkState = UpdateCheckState.HAS_NEW_VERSION,
                                     latestRelease = cachedRelease,
-                                    directApkDownloadUrl = cachedUrl,
-                                    showUpdateDialog = false
+                                    directApkDownloadUrl = cachedUrl.ifBlank { cachedRelease.htmlUrl },
+                                    showUpdateDialog = force,
+                                    isForceUpdate = force
                                 )
                             }
                         } else {
@@ -114,13 +109,13 @@ class AboutViewModel(
         }
     }
 
-    // 点击检查更新栏目 (始终发起实时网络请求，拉取服务器此时的最新版本)
+    // 实时联网检查最新版本
     fun onCheckUpdateClicked() {
         if (_uiState.value.checkState == UpdateCheckState.CHECKING) return
         checkForUpdates(manual = true)
     }
 
-    // 检查最新版本 (优先 Gitee 直连，降级 GitHub)
+    // 按官网、Gitee、GitHub 依次检查最新版本
     fun checkForUpdates(manual: Boolean = true) {
         if (_uiState.value.checkState == UpdateCheckState.CHECKING) return
 
@@ -149,23 +144,25 @@ class AboutViewModel(
                         release.htmlUrl
                     }
 
+                    val force = UpdateCheckService.isForceUpdateRequired(release, _uiState.value.localVersionName)
                     _uiState.update {
                         it.copy(
                             checkState = UpdateCheckState.HAS_NEW_VERSION,
                             latestRelease = release,
                             directApkDownloadUrl = directUrl,
-                            isDownloadStarted = false,
-                            showUpdateDialog = manual,
+                            showUpdateDialog = manual || force,
+                            isForceUpdate = force,
                             errorMessageRes = null,
                             errorMessage = null
                         )
                     }
 
-                    // 持久化最新版本信息至本地
+                    // 持久化完整版本信息至本地缓存
                     settingsRepository.saveLatestReleaseInfo(
                         tag = release.tagName,
                         downloadUrl = directUrl,
-                        body = release.body.orEmpty()
+                        body = release.body.orEmpty(),
+                        releaseJson = UpdateCheckService.encodeReleaseCache(release)
                     )
                 } else {
                     _uiState.update {
@@ -173,6 +170,7 @@ class AboutViewModel(
                             checkState = UpdateCheckState.LATEST,
                             latestRelease = release,
                             showUpdateDialog = false,
+                            isForceUpdate = false,
                             errorMessageRes = null,
                             errorMessage = null
                         )
@@ -194,24 +192,21 @@ class AboutViewModel(
         }
     }
 
-    // 执行安装包下载操作
+    // 执行安装包下载操作，防重入交由平台下载状态查询
     fun executeDownload(
         onNotify: (String) -> Unit
     ) {
-        val currentState = _uiState.value
-        val release = currentState.latestRelease ?: return
-
-        // 已经触发过系统下载时提示并拦截重复创建
-        if (currentState.isDownloadStarted) {
-            onNotify(strings.aboutDownloadStarted())
+        val current = _uiState.value
+        val release = current.latestRelease ?: return
+        if (!current.isForceUpdate) {
             dismissUpdateDialog()
-            return
         }
-
-        dismissUpdateDialog()
-        val success = releaseInstaller.processReleaseDownload(release, onNotify)
-        if (success) {
-            _uiState.update { it.copy(isDownloadStarted = true) }
+        releaseInstaller.processReleaseDownload(release) { message ->
+            if (_uiState.value.isForceUpdate) {
+                PlatformExternalActions.showToast(message)
+            } else {
+                onNotify(message)
+            }
         }
     }
 
@@ -234,8 +229,9 @@ class AboutViewModel(
         return Res.string.about_error_network_failed
     }
 
-    // 关闭更新弹窗
+    // 关闭更新弹窗，强更模式下禁止关闭
     fun dismissUpdateDialog() {
+        if (_uiState.value.isForceUpdate) return
         _uiState.update { it.copy(showUpdateDialog = false) }
     }
 }

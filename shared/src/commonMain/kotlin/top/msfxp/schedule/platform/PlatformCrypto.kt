@@ -7,7 +7,7 @@ interface PlatformAesCipher {
     fun nextRandomInt(bound: Int): Int
 }
 
-// 平台本地凭证加解密接口（Android 使用 KeyStore，iOS 使用 Keychain）
+// 平台本地凭证加解密接口
 interface PlatformCredentialCrypto {
     fun encrypt(rawText: String): String
     fun decrypt(encryptedText: String): String

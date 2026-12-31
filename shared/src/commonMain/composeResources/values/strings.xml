@@ -426,12 +426,16 @@
     <string name="course_edit_target_location_hint">输入教室或地点</string>
     <string name="course_edit_hint_move_valid">目标时段为空闲，可安全移动</string>
     <string name="course_edit_hint_move_invalid">目标时段已有课程《%1$s》，不能移动！请切换为「调换」或更改目标时段</string>
-    <string name="course_edit_hint_swap_valid">将与《%1$s》（%2$s 第%3$d-%4$d节 @%5$s）互换时段</string>
+    <string name="course_edit_hint_move_restore_original">已选回默认排课位置，确认后将恢复原课</string>
+    <string name="course_edit_hint_swap_valid">将与《%1$s》（%2$s 第%3$d-%4$d节 @%5$s）互换时段与教室</string>
     <string name="course_edit_hint_exam_conflict">该时段有考试安排：%1$s，无法调课</string>
     <string name="course_edit_hint_exam_conflict_source">原时段有考试安排：%1$s，无法调换</string>
     <string name="course_edit_hint_swap_invalid">目标时段暂无课程，无法调换！若想排入空闲时段请选择「移动」</string>
+    <string name="course_edit_hint_swap_multi_target">目标时段存在多门课程，无法直接调换</string>
+    <string name="course_edit_hint_swap_multi_source">当前时段存在多门课程，无法直接调换，请先单独移动或停课</string>
+    <string name="course_edit_hint_swap_target_unadjustable">目标课程为非常规课程，无法直接调换</string>
     <string name="course_edit_hint_swap_span_mismatch">两门课程节次长度不一致（%1$d节 vs %2$d节），无法直接调换</string>
-    <string name="course_edit_hint_delete">标记删除（%1$s 第%2$d-%3$d节）,不影响其他课</string>
+    <string name="course_edit_hint_delete">标记停课（第%1$d周 %2$s 第%3$d-%4$d节），不影响其他课程，可随时在调课记录中恢复</string>
     <string name="course_edit_btn_restore">恢复默认排课</string>
     <string name="course_tag_adjusted">调</string>
 
@@ -451,6 +455,8 @@
     <string name="adjustments_target_label">现：第%1$d周 %2$s 第%3$d-%4$d节 @%5$s</string>
     <string name="adjustments_suspended_desc">已停课（第%1$d周 %2$s 第%3$d-%4$d节）</string>
     <string name="adjustments_restore_single">恢复原课</string>
+    <string name="adjustments_restore_conflict_course">原时段已有课程《%1$s》，请先移开后再恢复</string>
+    <string name="adjustments_restore_conflict_exam">原时段已有考试《%1$s》，无法恢复</string>
     <string name="adjustments_clear_dialog_title">清除全部调课记录</string>
     <string name="adjustments_clear_dialog_message">确定要一键清除所有调课记录吗？所有课程将恢复为默认排课。</string>
 
@@ -491,6 +497,8 @@
     <string name="about_item_disclaimer">说明</string>
     <string name="about_update_dialog_btn_download">立即下载</string>
     <string name="about_update_dialog_btn_later">稍后再说</string>
+    <string name="about_update_force_title">重要版本更新 %1$s</string>
+    <string name="about_update_force_hint">当前版本已停止支持，请更新至最新版本后继续使用</string>
     <string name="about_update_check_failed">检查更新失败: %1$s</string>
     <string name="about_update_already_latest">当前已是最新版本 (%1$s)</string>
     <string name="about_qq_group_copied_toast">未检测到手机QQ，已复制群号 (767082393) 到剪贴板</string>

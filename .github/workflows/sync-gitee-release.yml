@@ -43,12 +43,19 @@ jobs:
           RUNNER_TEMP: ${{ runner.temp }}
         run: |
           TAG="$INPUT_TAG"
+          LATEST_GH_TAG=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
           if [ -z "$TAG" ]; then
-            TAG=$(gh release view --json tagName -q .tagName)
+            TAG="$LATEST_GH_TAG"
           fi
           if [ -z "$TAG" ]; then
             echo "Error: 未找到可同步的 GitHub Release"
             exit 1
+          fi
+          if [ -z "$LATEST_GH_TAG" ] || [ "$TAG" = "$LATEST_GH_TAG" ]; then
+            IS_LATEST="true"
+          else
+            IS_LATEST="false"
+            echo "Warning: 当前同步的是历史版本 $TAG（最新为 $LATEST_GH_TAG），将跳过覆盖 latest.json"
           fi
           COMMIT_SHA=$(git rev-parse "${TAG}^{commit}")
           gh release view "$TAG" --json name,body,isPrerelease > "${RUNNER_TEMP}/gh_release.json"
@@ -56,9 +63,12 @@ jobs:
           if [ -z "$RELEASE_TITLE" ]; then RELEASE_TITLE="$TAG"; fi
           RELEASE_BODY=$(jq -r '.body // ""' "${RUNNER_TEMP}/gh_release.json")
           PRERELEASE=$(jq -r '.isPrerelease' "${RUNNER_TEMP}/gh_release.json")
+          MIN_VER=$(printf '%s\n' "$RELEASE_BODY" | sed -nE 's/.*<!--[[:space:]]*min_supported_version[[:space:]]*:[[:space:]]*([^[:space:]>]+)[[:space:]]*-->.*/\1/ip' | head -n 1 | tr -d '\r\n')
+          FORCE_REASON=$(printf '%s\n' "$RELEASE_BODY" | sed -nE 's/.*<!--[[:space:]]*force_update_reason[[:space:]]*:[[:space:]]*([^>]+?)[[:space:]]*-->.*/\1/ip' | head -n 1 | tr -d '\r\n')
           RELEASE_NOTES=$(printf '%s\n' "$RELEASE_BODY" | awk '
             /^### 安装包说明/ { exit }
             NR == 1 && /^### 更新日志[[:space:]]*$/ { next }
+            /^[[:space:]]*<!--.*-->[[:space:]]*$/ { next }
             { lines[++n] = $0 }
             END {
               start = 1
@@ -79,10 +89,13 @@ jobs:
             echo "RELEASE_NOTES<<GITHUB_ENV_EOF"
             echo "$RELEASE_NOTES"
             echo "GITHUB_ENV_EOF"
+            echo "MIN_SUPPORTED_VERSION=$MIN_VER"
+            echo "FORCE_UPDATE_REASON=$FORCE_REASON"
             echo "TARGET_COMMITISH=$COMMIT_SHA"
             echo "PRERELEASE=$PRERELEASE"
           } >> "$GITHUB_ENV"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "is_latest=$IS_LATEST" >> "$GITHUB_OUTPUT"
 
       - name: Push Tag to Gitee
         env:
@@ -99,7 +112,7 @@ jobs:
         run: bash .github/scripts/publish-gitee-release.sh
 
       - name: Update website/public/latest.json
-        if: ${{ inputs.update_latest_json }}
+        if: ${{ inputs.update_latest_json && steps.release.outputs.is_latest == 'true' }}
         env:
           TARGET_BRANCH: ${{ github.ref_name }}
         run: bash .github/scripts/update-latest-json.sh

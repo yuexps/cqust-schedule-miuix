@@ -152,7 +152,7 @@ class PersonalizationViewModel(
     private var saveDimJob: Job? = null
     private var saveAlphaJob: Job? = null
 
-    // 更新壁纸暗度遮罩（防抖写入）
+    // 防抖更新壁纸暗度遮罩
     fun updateWallpaperMaskDim(dim: Float) {
         val clamped = dim.coerceIn(0f, 0.85f)
         saveDimJob?.cancel()
@@ -162,7 +162,7 @@ class PersonalizationViewModel(
         }
     }
 
-    // 更新课程卡片不透明度（防抖写入）
+    // 防抖更新课程卡片不透明度
     fun updateCourseCardAlpha(alpha: Float) {
         val clamped = alpha.coerceIn(0.4f, 1f)
         saveAlphaJob?.cancel()
@@ -196,12 +196,14 @@ class PersonalizationViewModel(
         onFinished: () -> Unit
     ) {
         viewModelScope.launch(ioDispatcher) {
-            settingsRepository.updateMaterialTier(materialTier)
-            settingsRepository.updateScheduleGridDensity(scheduleGridDensity)
-            settingsRepository.updateShowGridLines(showGridLines)
-            settingsRepository.updateWallpaperMaskDim(wallpaperMaskDim.coerceIn(0f, 0.85f))
-            settingsRepository.updateCourseCardAlpha(courseCardAlpha.coerceIn(0.4f, 1f))
-            settingsRepository.updateCustomCourseColors(serializeCoursePalette(courseColors))
+            settingsRepository.updatePersonalizationDraft(
+                materialTier = materialTier,
+                scheduleGridDensity = scheduleGridDensity,
+                showGridLines = showGridLines,
+                wallpaperMaskDim = wallpaperMaskDim.coerceIn(0f, 0.85f),
+                courseCardAlpha = courseCardAlpha.coerceIn(0.4f, 1f),
+                customCourseColorsJson = serializeCoursePalette(courseColors)
+            )
             when {
                 pendingWallpaperBytes != null && pendingWallpaperBytes.isNotEmpty() -> {
                     val success = settingsRepository.saveWallpaperBytes(pendingWallpaperBytes)
@@ -220,7 +222,7 @@ class PersonalizationViewModel(
         viewModelScope.launch(ioDispatcher) {
             val entry = wallpaperStorage.addCustomWallpaper(bytes)
             if (entry != null) {
-                _customWallpapers.value = wallpaperStorage.listCustomWallpapers()
+                _customWallpapers.value = listOf(entry) + _customWallpapers.value.filterNot { it.id == entry.id }
             }
             onAdded(entry)
         }
@@ -230,7 +232,7 @@ class PersonalizationViewModel(
     fun deleteCustomWallpaperFromLibrary(id: String) {
         viewModelScope.launch(ioDispatcher) {
             if (wallpaperStorage.deleteCustomWallpaper(id)) {
-                _customWallpapers.value = wallpaperStorage.listCustomWallpapers()
+                _customWallpapers.value = _customWallpapers.value.filterNot { it.id == id }
             }
         }
     }

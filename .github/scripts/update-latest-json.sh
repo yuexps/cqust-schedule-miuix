@@ -32,8 +32,12 @@ jq -n \
   --arg name "$RELEASE_TITLE" \
   --arg body "${RELEASE_NOTES:-}" \
   --arg html_url "https://cqust.msfxp.top/#/download" \
+  --arg min_supported_version "${MIN_SUPPORTED_VERSION:-}" \
+  --arg force_update_reason "${FORCE_UPDATE_REASON:-}" \
   --argjson assets "$ASSETS_JSON" \
-  '{tag_name: $tag_name, name: $name, body: $body, html_url: $html_url, assets: $assets}' \
+  '{tag_name: $tag_name, name: $name, body: $body, html_url: $html_url, assets: $assets}
+   + (if $min_supported_version != "" then {min_supported_version: $min_supported_version} else {} end)
+   + (if $force_update_reason != "" then {force_update_reason: $force_update_reason} else {} end)' \
   > website/public/latest.json
 
 if git diff --quiet website/public/latest.json && git ls-files --error-unmatch website/public/latest.json >/dev/null 2>&1; then

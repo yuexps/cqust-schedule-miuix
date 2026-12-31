@@ -1,5 +1,6 @@
 package top.msfxp.schedule.ui.schedule
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -9,8 +10,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -39,12 +41,14 @@ import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.domain.EffectiveScheduleResolver
 import top.msfxp.schedule.domain.SemesterScheduleSnapshot
 import top.msfxp.schedule.platform.PlatformConfig
+import top.msfxp.schedule.platform.PlatformExternalActions
 import top.msfxp.schedule.platform.PlatformReleaseInstaller
 import top.msfxp.schedule.platform.PlatformStringProvider
 import top.msfxp.schedule.util.ioDispatcher
 import top.msfxp.schedule.util.todayLocalDate
 
 // 周课表主界面状态
+@Immutable
 data class WeeklyScheduleUiState(
     val isReady: Boolean = false,
     val isLoggedIn: Boolean = false,
@@ -89,8 +93,11 @@ class WeeklyScheduleViewModel(
     private val _showUpdateDialog = MutableStateFlow(false)
     val showUpdateDialog: StateFlow<Boolean> = _showUpdateDialog.asStateFlow()
 
+    private val _isForceUpdate = MutableStateFlow(false)
+    val isForceUpdate: StateFlow<Boolean> = _isForceUpdate.asStateFlow()
+
     init {
-        // 启动时确保默认课表存在、补全学期开学日期、后台静默同步课表与冷却静默检查更新
+        // 启动时确保默认课表存在、补全学期开学日期并后台静默同步课表
         viewModelScope.launch(ioDispatcher) {
             scheduleRepository.getOrCreateDefaultTableId()
             val currentSemester = scheduleRepository.getCurrentSemesterOnce()
@@ -98,8 +105,45 @@ class WeeklyScheduleViewModel(
                 scheduleRepository.updateSemesterStartDate(currentSemester.id, currentSemester.effectiveStartDate.toString())
             }
             cqustSyncManager.silentSyncIfNeeded(cooldownHours = 12L)
+        }
 
-            // 静默检查版本更新
+        // 与教务同步解耦并行执行静默更新检查；缓存命中强更时立即阻断并跳过冷却复核
+        viewModelScope.launch(ioDispatcher) {
+            val cachedRelease = UpdateCheckService.decodeReleaseCache(
+                settingsRepository.getAppSettingsOnce().latestReleaseJson
+            )
+            val cachedForce = cachedRelease != null &&
+                UpdateCheckService.isForceUpdateRequired(cachedRelease, PlatformConfig.appVersionName)
+            if (cachedForce) {
+                _updateRelease.value = cachedRelease
+                _isForceUpdate.value = true
+                _showUpdateDialog.value = true
+
+                val fresh = UpdateCheckService.fetchLatestRelease().getOrNull() ?: return@launch
+                settingsRepository.updateLastUpdateCheckTime(top.msfxp.schedule.util.currentEpochMillis())
+                if (UpdateCheckService.isNewerVersion(fresh.tagName, PlatformConfig.appVersionName)) {
+                    val cachedUrl = if (PlatformConfig.capabilities.supportsInAppApkUpdate) {
+                        UpdateCheckService.resolveApkDownloadUrl(fresh)
+                    } else {
+                        fresh.htmlUrl
+                    }
+                    settingsRepository.saveLatestReleaseInfo(
+                        tag = fresh.tagName,
+                        downloadUrl = cachedUrl,
+                        body = fresh.body.orEmpty(),
+                        releaseJson = UpdateCheckService.encodeReleaseCache(fresh)
+                    )
+                    _updateRelease.value = fresh
+                    _isForceUpdate.value = UpdateCheckService.isForceUpdateRequired(fresh, PlatformConfig.appVersionName)
+                    _showUpdateDialog.value = true
+                } else {
+                    settingsRepository.clearLatestReleaseInfo()
+                    _isForceUpdate.value = false
+                    _showUpdateDialog.value = false
+                }
+                return@launch
+            }
+
             val newRelease = UpdateCheckService.silentCheckUpdateIfNeeded(
                 settingsRepository = settingsRepository,
                 localVersionName = PlatformConfig.appVersionName,
@@ -107,6 +151,7 @@ class WeeklyScheduleViewModel(
             )
             if (newRelease != null) {
                 _updateRelease.value = newRelease
+                _isForceUpdate.value = UpdateCheckService.isForceUpdateRequired(newRelease, PlatformConfig.appVersionName)
                 _showUpdateDialog.value = true
             }
         }
@@ -117,10 +162,7 @@ class WeeklyScheduleViewModel(
     }
 
     // 随当前学期动态切换的调课 Flow
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private val adjustmentsFlow = scheduleRepository.currentSemesterFlow.flatMapLatest { semester ->
-        scheduleRepository.getAdjustmentsFlow(semesterId = semester?.id.orEmpty())
-    }
+    private val adjustmentsFlow = scheduleRepository.currentAdjustmentsFlow
 
     // 后台线程聚合全学期课表快照
     private data class ResolvedScheduleBundle(
@@ -173,16 +215,41 @@ class WeeklyScheduleViewModel(
         )
     }.flowOn(Dispatchers.Default)
 
+    // 仅订阅课表渲染所需的偏好子集，避免无关设置变更触发调色板反序列化与 UI 重组
+    private data class ScheduleSettingsSlice(
+        val isLoggedIn: Boolean,
+        val hasCustomWallpaper: Boolean,
+        val scheduleGridDensity: ScheduleGridDensity,
+        val showGridLines: Boolean,
+        val wallpaperMaskDim: Float,
+        val courseCardAlpha: Float,
+        val customCourseColorsJson: String
+    )
+
+    private val scheduleSettingsFlow = settingsRepository.appSettingsFlow
+        .map { settings ->
+            ScheduleSettingsSlice(
+                isLoggedIn = settings.isLoggedIn && settings.studentId.isNotBlank(),
+                hasCustomWallpaper = settings.hasCustomWallpaper,
+                scheduleGridDensity = settings.scheduleGridDensity,
+                showGridLines = settings.showGridLines,
+                wallpaperMaskDim = settings.wallpaperMaskDim,
+                courseCardAlpha = settings.courseCardAlpha,
+                customCourseColorsJson = settings.customCourseColorsJson
+            )
+        }
+        .distinctUntilChanged()
+
     val uiState: StateFlow<WeeklyScheduleUiState> = combine(
         resolvedScheduleFlow,
-        settingsRepository.appSettingsFlow,
+        scheduleSettingsFlow,
         syncStateFlow
     ) { bundle, settings, (syncing, syncMsg) ->
         val palette = parseCoursePaletteJson(settings.customCourseColorsJson)
 
         WeeklyScheduleUiState(
             isReady = true,
-            isLoggedIn = settings.isLoggedIn && settings.studentId.isNotBlank(),
+            isLoggedIn = settings.isLoggedIn,
             semesterStartDate = bundle.parsedStart,
             totalWeeks = bundle.totalWeeks,
             currentWeekNumber = bundle.currentWeek,
@@ -280,12 +347,10 @@ class WeeklyScheduleViewModel(
         }
     }
 
-    // 全部调课记录流（随当前学期自动切换）
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    // 随当前学期自动切换的全部调课记录流
     val adjustmentsListFlow: StateFlow<List<CourseAdjustmentWithMeta>> =
-        scheduleRepository.currentSemesterFlow.flatMapLatest { semester ->
-            scheduleRepository.getAllAdjustmentsWithMetaFlow(semesterId = semester?.id.orEmpty())
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        scheduleRepository.currentAdjustmentsWithMetaFlow
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // 一键清除当前学期全部调课记录
     fun clearAllAdjustments() {
@@ -298,21 +363,21 @@ class WeeklyScheduleViewModel(
         }
     }
 
-    // 移动课程（目标坐标不能有课）
+    // 移动课程到空目标坐标
     fun moveCourse(adjustment: CourseAdjustment) {
         viewModelScope.launch(ioDispatcher) {
             scheduleRepository.moveCourse(adjustment)
         }
     }
 
-    // 调换两门课程（目标坐标必须有课，两课互换时段）
+    // 调换两门课程时段与教室
     fun swapCourses(adjA: CourseAdjustment, adjB: CourseAdjustment) {
         viewModelScope.launch(ioDispatcher) {
             scheduleRepository.swapCourses(adjA, adjB)
         }
     }
 
-    // 标记删除课程（本周停课）
+    // 标记本周课程停课
     fun markCourseDeleted(adjustment: CourseAdjustment) {
         viewModelScope.launch(ioDispatcher) {
             scheduleRepository.markCourseDeleted(adjustment)
@@ -326,46 +391,99 @@ class WeeklyScheduleViewModel(
         }
     }
 
-    // 删除调课设置（恢复原课）
+    // 删除调课记录并恢复原课
     fun deleteAdjustment(id: Long) {
         viewModelScope.launch(ioDispatcher) {
             scheduleRepository.deleteAdjustment(id)
         }
     }
 
-    // 查找特定事件的调课记录
-    suspend fun getAdjustmentForEvent(
-        courseId: String,
-        eventType: String,
-        week: Int,
-        day: Int,
-        startSection: Int
-    ): CourseAdjustment? {
-        val tableId = scheduleRepository.getOrCreateDefaultTableId()
-        val semId = scheduleRepository.getCurrentSemesterOnce()?.id.orEmpty()
-        return scheduleRepository.findAdjustmentForSlot(tableId, semId, courseId, eventType, week, day, startSection)
+    // 恢复原课冲突类型
+    sealed interface RestoreConflict {
+        data class Course(val name: String) : RestoreConflict
+        data class Exam(val name: String) : RestoreConflict
     }
 
-    // 检索指定周次、星期与节次上是否存在其他课程（用于校验移动与调换条件）
-    fun getCourseAtSlot(
+    // 精准查找事件关联调课记录，优先按 adjustmentId 命中
+    suspend fun getAdjustmentForEvent(event: CourseEventWithMeta, week: Int): CourseAdjustment? {
+        event.adjustmentId?.let { adjId ->
+            scheduleRepository.getAdjustmentById(adjId)?.let { return it }
+        }
+        val tableId = event.tableId.ifBlank { scheduleRepository.getOrCreateDefaultTableId() }
+        val semId = uiState.value.currentSemesterId.ifBlank {
+            scheduleRepository.getCurrentSemesterOnce()?.id.orEmpty()
+        }
+        if (semId.isBlank()) return null
+        return scheduleRepository.findAdjustmentForSlot(
+            tableId = tableId,
+            semesterId = semId,
+            courseId = event.courseId,
+            eventType = event.courseType,
+            week = week,
+            day = event.day,
+            startSection = event.startSection
+        )
+    }
+
+    // 检索目标时段内除源课程自身外的全部逻辑冲突课程
+    fun getCoursesAtSlot(
         week: Int,
         day: Int,
         startSection: Int,
         endSection: Int,
-        excludeCourseId: String,
-        excludeStartSection: Int
-    ): CourseEventWithMeta? {
-        val cells = uiState.value.weekCellsMap[week] ?: return null
-        for (cell in cells) {
-            if (cell.day != day) continue
-            for (event in cell.courses) {
-                val isOverlapped = maxOf(startSection, event.startSection) <= minOf(endSection, event.endSection)
-                if (!isOverlapped) continue
-                if (event.courseId == excludeCourseId && event.startSection == excludeStartSection) continue
-                return event
+        sourceEvent: CourseEventWithMeta,
+        sourceWeek: Int
+    ): List<CourseEventWithMeta> {
+        val cells = uiState.value.weekCellsMap[week] ?: return emptyList()
+        return EffectiveScheduleResolver.findConflictingCoursesAtSlot(
+            weekCells = cells,
+            targetWeek = week,
+            targetDay = day,
+            targetStart = startSection,
+            targetEnd = endSection,
+            sourceEvent = sourceEvent,
+            sourceWeek = sourceWeek
+        )
+    }
+
+    // 统计指定时段经实践占位归一化后的逻辑课程数量
+    fun getLogicalCourseCountAtSlot(
+        week: Int,
+        day: Int,
+        startSection: Int,
+        endSection: Int
+    ): Int {
+        val cells = uiState.value.weekCellsMap[week] ?: return 0
+        return EffectiveScheduleResolver.countLogicalCoursesAtSlot(cells, day, startSection, endSection)
+    }
+
+    // 检查单条恢复默认排课时原时段是否已被其他课程或考试占用
+    fun checkRestoreConflict(adjustment: CourseAdjustment): RestoreConflict? {
+        val exam = getExamAtSlot(
+            week = adjustment.originalWeek,
+            day = adjustment.originalDay,
+            startSection = adjustment.originalStartSection,
+            endSection = adjustment.originalEndSection
+        )
+        if (exam != null) return RestoreConflict.Exam(exam.courseName)
+
+        val cells = uiState.value.weekCellsMap[adjustment.originalWeek].orEmpty()
+        val overlapping = cells
+            .filter { it.day == adjustment.originalDay }
+            .flatMap { it.courses }
+            .filter {
+                maxOf(adjustment.originalStartSection, it.startSection) <=
+                    minOf(adjustment.originalEndSection, it.endSection)
             }
+        val normalized = EffectiveScheduleResolver.collapseCoLocatedTheoryPlaceholders(overlapping)
+        val conflictCourse = normalized.firstOrNull { ev ->
+            ev.adjustmentId != adjustment.id &&
+                !(ev.courseId == adjustment.courseId &&
+                    ev.courseType == adjustment.eventType &&
+                    ev.day == adjustment.originalDay &&
+                    ev.startSection == adjustment.originalStartSection)
         }
-        return null
+        return conflictCourse?.let { RestoreConflict.Course(it.inlineTitle) }
     }
 
     // 检索指定周次与节次上的考试安排
@@ -382,17 +500,26 @@ class WeeklyScheduleViewModel(
         }?.exam
     }
 
-    // 关闭更新弹窗
+    // 关闭更新弹窗，强更模式下禁止关闭
     fun dismissUpdateDialog() {
+        if (_isForceUpdate.value) return
         _showUpdateDialog.value = false
     }
 
-    // 执行安装包下载操作
+    // 执行安装包下载操作，强更态下走系统 Toast 避免被遮罩挡住
     fun executeDownload(
         onNotify: (String) -> Unit
     ) {
         val release = _updateRelease.value ?: return
-        dismissUpdateDialog()
-        releaseInstaller.processReleaseDownload(release, onNotify)
+        if (!_isForceUpdate.value) {
+            dismissUpdateDialog()
+        }
+        releaseInstaller.processReleaseDownload(release) { message ->
+            if (_isForceUpdate.value) {
+                PlatformExternalActions.showToast(message)
+            } else {
+                onNotify(message)
+            }
+        }
     }
 }

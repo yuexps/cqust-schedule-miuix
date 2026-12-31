@@ -86,7 +86,7 @@ object CqustExamParser {
         }
     }
 
-    // 拉取单个项目指定学期的考试安排（switchProjectId 非空时先切换项目会话）
+    // 拉取单个项目指定学期的考试安排，switchProjectId 非空时先切项目
     suspend fun fetchSingleProject(
         session: CqustWebVpnSession,
         semesterId: String? = null,
@@ -167,7 +167,7 @@ object CqustExamParser {
             )
     }
 
-    // 按“工具栏 + 表格”多段解析考试 HTML（如期末考试、已完成考试等独立批次）
+    // 按“工具栏 + 表格”多段解析考试 HTML 批次
     fun parseExamHtml(html: String): List<RawExamItem> {
         val toolbars = TOOLBAR_REGEX.findAll(html).toList()
         val tables = TABLE_REGEX.findAll(html).toList()

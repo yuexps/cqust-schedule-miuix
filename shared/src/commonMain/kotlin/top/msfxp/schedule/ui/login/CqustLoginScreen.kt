@@ -81,6 +81,7 @@ import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -177,7 +178,7 @@ fun CqustLoginScreen(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
+                .appLayerBackdrop(backdrop)
                 .background(surfaceColor)
         ) {
             val contentMinHeight = (maxHeight - innerPadding.calculateTopPadding() - innerPadding.calculateBottomPadding())

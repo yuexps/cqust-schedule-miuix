@@ -13,19 +13,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,8 +61,6 @@ import top.msfxp.schedule.shared.resources.about_share_title
 import top.msfxp.schedule.shared.resources.about_title
 import top.msfxp.schedule.shared.resources.about_update_already_latest
 import top.msfxp.schedule.shared.resources.about_update_check_failed
-import top.msfxp.schedule.shared.resources.about_update_dialog_btn_download
-import top.msfxp.schedule.shared.resources.about_update_dialog_btn_later
 import top.msfxp.schedule.shared.resources.about_update_has_new
 import top.msfxp.schedule.shared.resources.about_version_format
 import top.msfxp.schedule.shared.resources.app_name
@@ -74,23 +70,21 @@ import top.msfxp.schedule.shared.resources.login_disclaimer
 import top.msfxp.schedule.shared.resources.perm_show_test_features_desc
 import top.msfxp.schedule.shared.resources.perm_show_test_features_title
 import top.msfxp.schedule.shared.resources.sync_failed_default
+import top.msfxp.schedule.ui.components.AppUpdateDialog
 import top.msfxp.schedule.ui.settings.AboutViewModel
 import top.msfxp.schedule.ui.settings.UpdateCheckState
-import top.msfxp.schedule.ui.theme.AppDialog
-import top.msfxp.schedule.ui.theme.AppDialogButton
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.Share
@@ -147,6 +141,7 @@ fun AboutScreen(
     val surfaceColor = MiuixTheme.colorScheme.surface
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
     val listState = rememberLazyListState()
+    val isContentScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
@@ -156,7 +151,7 @@ fun AboutScreen(
             val shareText = stringResource(Res.string.about_share_text)
             AppSmallTopAppBar(
                 title = stringResource(Res.string.about_title),
-                isContentScrolled = listState.canScrollBackward,
+                isContentScrolled = isContentScrolled,
                 backdrop = backdrop,
                 navigationIcon = {
                     AppIconButton(onClick = onBack) {
@@ -188,6 +183,7 @@ fun AboutScreen(
     ) { innerPadding ->
         LazyColumn(
             state = listState,
+            overscrollEffect = null,
             contentPadding = PaddingValues(
                 start = 16.dp,
                 top = innerPadding.calculateTopPadding() + 12.dp,
@@ -197,7 +193,7 @@ fun AboutScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
+                .appLayerBackdrop(backdrop)
                 .background(surfaceColor)
                 .overScrollVertical()
                 .scrollEndHaptic()
@@ -386,73 +382,20 @@ fun AboutScreen(
             }
         }
 
-        // 检查到新版本弹窗
-        val release = uiState.latestRelease
-        AppDialog(
-            show = uiState.showUpdateDialog && release != null,
-            title = release?.let { stringResource(Res.string.about_update_has_new, it.tagName) },
-            onDismissRequest = { viewModel.dismissUpdateDialog() }
-        ) {
-            if (release != null) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                ) {
-                    if (!release.body.isNullOrBlank()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 240.dp)
-                                .squircleClip(12.dp)
-                                .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                .padding(12.dp)
-                                .verticalScroll(rememberScrollState())
-                        ) {
-                            Text(
-                                text = release.body.orEmpty().trim(),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurface,
-                                lineHeight = 20.sp
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        AppDialogButton(
-                            onClick = { viewModel.dismissUpdateDialog() },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.about_update_dialog_btn_later),
-                                style = MiuixTheme.textStyles.button
-                            )
-                        }
-                        AppDialogButton(
-                            onClick = {
-                                viewModel.executeDownload { message ->
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar(message)
-                                    }
-                                }
-                            },
-                            role = GlassDialogButtonRole.Primary,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.about_update_dialog_btn_download),
-                                style = MiuixTheme.textStyles.button
-                            )
-                        }
+        // 检查到新版本弹窗：常驻挂载保留退场动效
+        AppUpdateDialog(
+            show = uiState.showUpdateDialog,
+            release = uiState.latestRelease,
+            isForceUpdate = uiState.isForceUpdate,
+            onDismissRequest = { viewModel.dismissUpdateDialog() },
+            onDownloadClick = {
+                viewModel.executeDownload { message ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar(message)
                     }
                 }
             }
-        }
+        )
     }
     }
 }

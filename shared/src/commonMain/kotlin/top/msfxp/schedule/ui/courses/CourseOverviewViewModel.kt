@@ -1,5 +1,6 @@
 package top.msfxp.schedule.ui.courses
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +23,7 @@ import top.msfxp.schedule.data.repository.ScheduleRepository
 import top.msfxp.schedule.data.repository.SettingsRepository
 
 // 课程概览分组项数据模型
+@Immutable
 data class CourseGroupItem(
     val courseId: String,
     val courseCode: String,
@@ -46,6 +48,7 @@ data class CourseGroupItem(
 }
 
 // 课程概览界面状态
+@Immutable
 data class CourseOverviewUiState(
     val isLoading: Boolean = true,
     val courses: List<CourseGroupItem> = emptyList(),

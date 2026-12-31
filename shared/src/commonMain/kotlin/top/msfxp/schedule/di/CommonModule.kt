@@ -34,5 +34,5 @@ val commonModule = module {
     viewModel { PersonalizationViewModel(get(), get()) }
     viewModel { CqustLoginViewModel(get(), get(), get()) }
     viewModel { CourseOverviewViewModel(get(), get(), get(), get()) }
-    viewModel { AboutViewModel(get(), get(), get()) }
+    viewModel { AboutViewModel(get(), get()) }
 }

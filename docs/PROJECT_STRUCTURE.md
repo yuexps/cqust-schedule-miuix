@@ -24,7 +24,7 @@
 
 ### 2.1 跨平台根导航与依赖注入 (`commonMain/kotlin/top/msfxp/schedule`)
 - [App.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/App.kt)：接收宿主传入的平台子页面，实现跨平台 `NavDisplay` 导航容器与 Miuix 主题入口。
-- [di/CommonModule.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/di/CommonModule.kt)：双端共享 Koin 模块（注册 DAO、Repository、SyncManager 与 5 个跨平台 ViewModel）。
+- [di/CommonModule.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/di/CommonModule.kt)：双端共享 Koin 模块（注册 DAO、Repository、SyncManager 与 6 个跨平台 ViewModel）。
 - [navigation/NavRoutes.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/navigation/NavRoutes.kt)：页面路由常量与类型安全导航键。
 - [composeResources/values/strings.xml](../shared/src/commonMain/composeResources/values/strings.xml)：Compose Multiplatform 共享字符串资源（`Res.string.*`）。
 
@@ -38,7 +38,7 @@
 - [CqustGradeParser.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/data/api/CqustGradeParser.kt)：按学期及多培养项目拉取与解析课程成绩表 HTML 解析器。
 - [ScheduleMatrixBuilder.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/data/api/ScheduleMatrixBuilder.kt)：时空原子矩阵构建器，按基础课程代码归并课程并保留自定义配色。
 - [CqustSyncManager.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/data/api/CqustSyncManager.kt)：全流程课表、考试与成绩同步协调器（Room KMP 跨平台写连接事务入库）。
-- [UpdateCheckService.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/data/api/UpdateCheckService.kt)：Gitee / GitHub Release 检查更新服务与版本比对器。
+- [UpdateCheckService.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/data/api/UpdateCheckService.kt)：官网 `latest.json` 优先、Gitee/GitHub 串行降级检查更新服务（含 `download_urls` 多源数组、`sha256`/`digest` 解析与 `min_supported_version` 强更判定）。
 
 ### 2.3 数据持久化、领域与模型层 (`commonMain/.../data`, `domain`, `util`)
 - [data/db/ScheduleDao.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/data/db/ScheduleDao.kt)：Room KMP v4 数据库定义（含 `MIGRATION_3_4` 无损迁移、`@ConstructedBy(ScheduleDatabaseConstructor::class)`）与全量 DAO（课表/考试/成绩）。
@@ -62,6 +62,7 @@
 - **课程总览 (`ui/courses`)**：[CourseOverviewScreen.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/courses/CourseOverviewScreen.kt)、[CourseGradesScreen.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/courses/CourseGradesScreen.kt)（三级课程成绩列表）、[CourseOverviewComponents.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/courses/CourseOverviewComponents.kt)（汇总卡、课程头部、成绩区块共享组件）、[CourseOverviewViewModel.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/courses/CourseOverviewViewModel.kt)（课程列表、考试安排、学期 GPA 与成绩分项展示）。
 - **教务登录 (`ui/login`)**：[CqustLoginScreen.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/login/CqustLoginScreen.kt)、[CqustLoginViewModel.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/login/CqustLoginViewModel.kt)。
 - **设置与关于 (`ui/settings`)**：[SettingsScreen.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/SettingsScreen.kt)、[SettingsViewModel.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/SettingsViewModel.kt)、[PersonalizationViewModel.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/PersonalizationViewModel.kt)、[AboutViewModel.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/AboutViewModel.kt)、[subscreens/PersonalizationScreen.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/subscreens/PersonalizationScreen.kt)、[subscreens/PersonalizationPreviewCard.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/subscreens/PersonalizationPreviewCard.kt)（等比课表预览卡与 `DefaultScheduleThumbnail`）、[subscreens/ScheduleThemeEditorScreen.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/subscreens/ScheduleThemeEditorScreen.kt)（全屏课表外观编辑器与壁纸抽屉）、[subscreens/WidgetSettingsScreen.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/subscreens/WidgetSettingsScreen.kt)（双端桌面小组件设置与联调）、[subscreens/DiagnosticLogsScreen.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/subscreens/DiagnosticLogsScreen.kt)（倒序诊断日志查看、分享与清空）、[subscreens/PreClassReminderContent.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/subscreens/PreClassReminderContent.kt)（跨平台课前提醒 UI）、[subscreens/CalendarSyncContent.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/subscreens/CalendarSyncContent.kt)（跨平台日历同步 UI）、[subscreens/AboutScreen.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/subscreens/AboutScreen.kt)、[subscreens/ColorPickerDialog.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/subscreens/ColorPickerDialog.kt)、[subscreens/WallpaperCropDialog.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/settings/subscreens/WallpaperCropDialog.kt)（双端共用的壁纸取景裁剪弹窗，输出归一化裁剪区域）。
+- **共享弹窗组件 (`ui/components`)**：[UpdateDialog.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/components/UpdateDialog.kt)（首页与关于页共用的版本更新弹窗，支持普通更新与强更彻底阻断）。
 - **材质与视觉体系 (`ui/theme`)**：[UiMaterialMode.kt](../shared/src/commonMain/kotlin/top/msfxp/schedule/ui/theme/UiMaterialMode.kt)（玻璃/纯色两档材质封装：`AppTopAppBar`、`AppSmallTopAppBar`、`AppIconButton`、`AppDialog`、`AppBottomSheet`、`AppGlassCard`、`AppGlassTextField` 等）。
 
 ### 2.5 平台抽象与 Android / iOS 实现 (`platform/`, `androidMain/`, `iosMain/`)

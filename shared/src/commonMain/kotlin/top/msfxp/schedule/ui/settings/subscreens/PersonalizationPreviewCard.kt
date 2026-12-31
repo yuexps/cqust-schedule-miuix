@@ -77,7 +77,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// 个性化沉浸式编辑器预览画布（按真机宽高比等比缩放，复用主课表顶栏与 ScheduleGrid）
+// 沉浸式编辑器等比预览画布
 @Composable
 internal fun PersonalizationPreviewCard(
     pageMondayDate: LocalDate,
@@ -156,7 +156,7 @@ internal fun PersonalizationPreviewCard(
                 }
             }
 
-            // 前景：按真机比例与叠放布局等比渲染真实课表首页（含极简状态栏与手势条）
+            // 前景：等比渲染真实课表首页与系统装饰
             CompositionLocalProvider(LocalDensity provides previewDensity) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Box(
@@ -254,7 +254,7 @@ internal fun PersonalizationPreviewCard(
                     }
                     }
 
-                    // 顶部极简模拟状态栏（真实当前时间 + 信号与电池轮廓）
+                    // 顶部极简模拟状态栏
                     if (topInset > 0.dp) {
                         PreviewStatusBar(
                             height = topInset,
@@ -263,7 +263,7 @@ internal fun PersonalizationPreviewCard(
                         )
                     }
 
-                    // 底部极简手势指示条（仅在检测到手势导航高度区间时显示）
+                    // 底部极简手势指示条
                     if (bottomInset > 0.dp && bottomInset < 36.dp) {
                         Box(
                             modifier = Modifier
@@ -281,7 +281,7 @@ internal fun PersonalizationPreviewCard(
     }
 }
 
-// 预览卡片顶部极简状态栏装饰（真实时间 + 信号与电池简图）
+// 预览卡片顶部模拟状态栏装饰
 @Composable
 private fun PreviewStatusBar(
     height: Dp,

@@ -119,13 +119,18 @@ fn is_newer_version(remote: &str, current: &str) -> bool {
 
 #[tauri::command]
 async fn check_installer_update() -> Option<InstallerUpdateInfo> {
-    const URL: &str = "https://cqust.msfxp.top/installer-latest.json";
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let url = format!("https://cqust.msfxp.top/installer-latest.json?_={ts}");
     let client = reqwest::Client::builder()
         .user_agent("cqust-schedule-ios-installer/0.1")
         .build()
         .ok()?;
     let manifest: InstallerManifest = client
-        .get(URL)
+        .get(&url)
+        .header("Cache-Control", "no-cache")
         .send()
         .await
         .ok()?

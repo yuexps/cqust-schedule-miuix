@@ -69,7 +69,7 @@ object CqustGradeParser {
         }
     }
 
-    // 拉取单个项目指定学期的课程成绩（switchProjectId 非空时先切换项目会话）
+    // 拉取单个项目指定学期的课程成绩，switchProjectId 非空时先切项目
     suspend fun fetchSingleProject(
         session: CqustWebVpnSession,
         semesterId: String,
@@ -124,13 +124,13 @@ object CqustGradeParser {
         ).bodyAsText()
     }
 
-    // 解析成绩列表 HTML 表格（动态表头映射，兼容补考列与转换课程）
+    // 动态表头映射解析成绩列表 HTML 表格
     fun parseGradeTableHtml(html: String): List<RawGradeItem> {
         if (!html.contains("gridtable", ignoreCase = true) && !html.contains("课程代码")) {
             return emptyList()
         }
 
-        // 定位包含“课程代码”的成绩表（兼容 historyCourseGrade 页面里前置的 GPA 汇总表）
+        // 定位含“课程代码”的成绩表，跳过前置 GPA 汇总表
         val gradeTableHtml = extractGradeListTableHtml(html) ?: html
         val columnIndex = parseColumnIndices(gradeTableHtml)
         val bodyHtml = TBODY_REGEX.find(gradeTableHtml)?.groupValues?.get(1) ?: gradeTableHtml

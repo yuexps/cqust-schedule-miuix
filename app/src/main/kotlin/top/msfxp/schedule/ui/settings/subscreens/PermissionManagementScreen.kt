@@ -38,6 +38,7 @@ import top.msfxp.schedule.R
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.msfxp.schedule.util.PermissionHelper
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -173,7 +174,7 @@ fun PermissionManagementScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
+                .appLayerBackdrop(backdrop)
                 .background(surfaceColor)
         ) {
             // 核心提醒与日程权限

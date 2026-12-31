@@ -33,6 +33,7 @@ import top.msfxp.schedule.domain.EffectiveScheduleResolver
 import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.atTimeEpochMillis
 import top.msfxp.schedule.util.isoDayOfWeekNumber
+import top.msfxp.schedule.util.nowLocalTime
 import top.msfxp.schedule.util.plusDays
 import top.msfxp.schedule.util.todayLocalDate
 import java.util.concurrent.TimeUnit
@@ -136,16 +137,22 @@ class DndSchedulerWorker(
         }
     }
 
-    // 同步指定日期所有节次的时隙闹钟（有课更新，无课注销）
-    private fun syncAlarmsForDate(
+    // 同步指定日期各节次时隙闹钟，有课更新无课注销
+    private suspend fun syncAlarmsForDate(
         targetDate: LocalDate,
         scheduleContext: ScheduleContext,
         alarmManager: AlarmManager
     ) {
         val semester = scheduleContext.semester
         val weekNumber = SemesterDateHelper.calculateRawWeekNumber(semester.effectiveStartDate, targetDate, semester.totalWeeks)
+        val isToday = targetDate == todayLocalDate()
+        val settings = scheduleContext.settings
+
         if (weekNumber == null) {
             cancelAllSlotsForDate(alarmManager, targetDate)
+            if (isToday && CourseAlarmReceiver.isAudioModeActiveByApp(context)) {
+                AudioModeControlService.applyMode(context, false, settings.autoControlMode)
+            }
             return
         }
 
@@ -164,7 +171,21 @@ class DndSchedulerWorker(
         val mergedDndRanges = EffectiveScheduleResolver.mergeDndSectionRanges(dayEvents)
         val dndStartSections = mergedDndRanges.map { it.first }.toSet()
         val dndEndSections = mergedDndRanges.map { it.second }.toSet()
-        val settings = scheduleContext.settings
+
+        // 课中停课或调走导致当前无有效上课时，立即解除应用开启的免打扰
+        if (isToday && CourseAlarmReceiver.isAudioModeActiveByApp(context)) {
+            val nowTime = nowLocalTime()
+            val isCurrentlyInClass = settings.autoDndEnabled && mergedDndRanges.any { (startSec, endSec) ->
+                val startSlot = findSectionTimeSlot(startSec)
+                val endSlot = findSectionTimeSlot(endSec) ?: startSlot
+                val startTime = parseSlotTime(startSlot?.startTime, LocalTime(0, 0))
+                val endTime = parseSlotTime(endSlot?.endTime, LocalTime(0, 0))
+                nowTime in startTime..endTime
+            }
+            if (!isCurrentlyInClass) {
+                AudioModeControlService.applyMode(context, false, settings.autoControlMode)
+            }
+        }
 
         // 非标准作息节次与标准作息节次一并排程
         for (section in SCHEDULABLE_SECTIONS) {

@@ -27,7 +27,7 @@ object MapNavigationHelper {
         return trimmed.isNotBlank() && trimmed != "待定" && !trimmed.contains("未安排")
     }
 
-    // 构造步行导航目的地（已识别校区解析标准楼栋，其余保持原始文本）
+    // 构造步行导航目的地，已识别校区解析标准楼栋
     fun buildWalkingDestination(position: String): String? {
         if (!canNavigate(position)) return null
 

@@ -94,12 +94,12 @@ private data class AutoSyncSnapshot(
     val exams: List<ExamRecord>
 )
 
-// NSDate 参考日期（2001-01-01 00:00:00 UTC）对应的 Unix 秒数
+// NSDate 2001-01-01 参考日期对应的 Unix 秒数
 private const val REFERENCE_DATE_EPOCH_SECONDS = 978_307_200.0
 private const val CALENDAR_IDENTIFIER_KEY = "cqust_schedule_calendar_identifier"
 private const val CALENDAR_EVENT_URL_PREFIX = "cqust-schedule://event/"
 
-// iOS 端系统日历同步（EventKit 专属“重科课表”日历）
+// iOS 端 EventKit 专属“重科课表”日历同步
 class IosCalendarSync(
     private val settingsRepository: SettingsRepository,
     private val scheduleRepository: ScheduleRepository,

@@ -10,7 +10,7 @@ const installerSummary = ref('自动下载并签名安装 · GitHub Releases')
 
 onMounted(async () => {
   try {
-    const res = await fetch('https://cqust.msfxp.top/installer-latest.json')
+    const res = await fetch(`./installer-latest.json?_=${Date.now()}`)
     if (!res.ok) return
     const data = await res.json()
     if (data?.download_url) installerUrl.value = data.download_url

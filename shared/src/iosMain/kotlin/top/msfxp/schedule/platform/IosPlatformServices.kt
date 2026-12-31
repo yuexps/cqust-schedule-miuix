@@ -30,6 +30,8 @@ import kotlinx.datetime.number
 import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.skia.Image
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Surface
 import org.koin.dsl.module
 import platform.Foundation.NSData
 import platform.Foundation.NSDateComponents
@@ -120,11 +122,47 @@ fun createIosPreferencesDataStore(): DataStore<Preferences> {
 // iOS 端壁纸存储与 Skia 图片解码实现
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 object IosPlatformWallpaperStorage : PlatformWallpaperStorage {
+    private const val MAX_WALLPAPER_DIMENSION = 2160
+    private const val THUMBNAIL_MAX_DIMENSION = 400
+
     private val wallpaperPath: String
         get() = "${iosDocumentsDirectoryPath()}/schedule_wallpaper.jpg"
 
     override fun hasWallpaperFile(): Boolean =
         NSFileManager.defaultManager.fileExistsAtPath(wallpaperPath)
+
+    private fun decodeScaledImageBitmap(bytes: ByteArray, maxDimension: Int): ImageBitmap? {
+        if (bytes.isEmpty()) return null
+        val source = runCatching { Image.makeFromEncoded(bytes) }.getOrNull() ?: return null
+        return try {
+            val w = source.width
+            val h = source.height
+            val longest = maxOf(w, h)
+            if (longest <= maxDimension || longest <= 0) {
+                return source.toComposeImageBitmap()
+            }
+            val scale = maxDimension.toFloat() / longest.toFloat()
+            val targetW = (w * scale).toInt().coerceAtLeast(1)
+            val targetH = (h * scale).toInt().coerceAtLeast(1)
+            val surface = Surface.makeRasterN32Premul(targetW, targetH)
+            try {
+                surface.canvas.drawImageRect(
+                    source,
+                    Rect.makeWH(targetW.toFloat(), targetH.toFloat())
+                )
+                val scaled = surface.makeImageSnapshot()
+                try {
+                    scaled.toComposeImageBitmap()
+                } finally {
+                    scaled.close()
+                }
+            } finally {
+                surface.close()
+            }
+        } finally {
+            source.close()
+        }
+    }
 
     override suspend fun loadWallpaperImage(): ImageBitmap? = withContext(Dispatchers.IO) {
         if (!hasWallpaperFile()) return@withContext null
@@ -137,13 +175,13 @@ object IosPlatformWallpaperStorage : PlatformWallpaperStorage {
             bytes.usePinned { pinned ->
                 memcpy(pinned.addressOf(0), srcBytes, nsData.length)
             }
-            Image.makeFromEncoded(bytes).toComposeImageBitmap()
+            decodeScaledImageBitmap(bytes, MAX_WALLPAPER_DIMENSION)
         }.getOrNull()
     }
 
     override suspend fun saveWallpaperBytes(bytes: ByteArray): ImageBitmap? = withContext(Dispatchers.IO) {
         if (bytes.isEmpty()) return@withContext null
-        val decoded = runCatching { Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
+        val decoded = runCatching { decodeScaledImageBitmap(bytes, MAX_WALLPAPER_DIMENSION) }.getOrNull()
             ?: return@withContext null
         val nsData = bytes.usePinned { pinned ->
             NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong())
@@ -194,10 +232,9 @@ object IosPlatformWallpaperStorage : PlatformWallpaperStorage {
             names.mapNotNull { name ->
                 val bytes = readFileBytes("$dir/$name") ?: return@mapNotNull null
                 runCatching {
-                    CustomWallpaperEntry(
-                        id = name,
-                        bitmap = Image.makeFromEncoded(bytes).toComposeImageBitmap()
-                    )
+                    decodeScaledImageBitmap(bytes, THUMBNAIL_MAX_DIMENSION)?.let { bmp ->
+                        CustomWallpaperEntry(id = name, bitmap = bmp)
+                    }
                 }.getOrNull()
             }
         }.getOrDefault(emptyList())
@@ -205,7 +242,7 @@ object IosPlatformWallpaperStorage : PlatformWallpaperStorage {
 
     override suspend fun addCustomWallpaper(bytes: ByteArray): CustomWallpaperEntry? = withContext(Dispatchers.IO) {
         if (bytes.isEmpty()) return@withContext null
-        val decoded = runCatching { Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
+        val decoded = runCatching { decodeScaledImageBitmap(bytes, THUMBNAIL_MAX_DIMENSION) }.getOrNull()
             ?: return@withContext null
         val id = "custom_${currentEpochMillis()}.jpg"
         val path = "${customDirPath()}/$id"
@@ -245,16 +282,20 @@ object IosPlatformStringProvider : PlatformStringProvider {
     override fun loginEmptyPassword(): String = "请输入统一身份认证密码"
     override fun loginConnectingHint(): String = "正在连接教务系统..."
     override fun loginFailedGeneral(): String = "登录失败，请检查学号密码或网络连接"
-    override fun aboutDownloadStarted(): String = "已打开版本发布页面"
     override fun testCourseDefaultName(): String = "高等数学A(一)"
     override fun testCourseDefaultLocation(): String = "虎溪校区 H1201"
     override fun testCourseDefaultTeacher(): String = "张老师"
 }
 
-// iOS 端版本发布跳转实现（统一打开官网 iOS 下载与自签教程页）
+// iOS 端版本发布跳转实现，官网可用时打开下载与自签页，降级后尊重 release.htmlUrl
 object IosPlatformReleaseInstaller : PlatformReleaseInstaller {
     override fun processReleaseDownload(release: AppRelease, onNotify: (String) -> Unit): Boolean {
-        val opened = IosPlatformExternalHandler.openBrowser("https://cqust.msfxp.top/#/download?platform=ios")
+        val targetUrl = if (release.htmlUrl.isNotBlank() && !release.htmlUrl.contains("cqust.msfxp.top")) {
+            release.htmlUrl
+        } else {
+            "https://cqust.msfxp.top/#/download?platform=ios"
+        }
+        val opened = IosPlatformExternalHandler.openBrowser(targetUrl)
         if (opened) onNotify("已在浏览器打开下载页面")
         return opened
     }
@@ -285,7 +326,7 @@ fun installIosNotificationCenterDelegate() {
     UNUserNotificationCenter.currentNotificationCenter().delegate = delegate
 }
 
-// iOS 本地通知调度与测试器（基于 UNUserNotificationCenter，7 天滑动窗口规避 64 条上限）
+// iOS 本地通知调度器：7 天滑动窗口规避系统 64 条上限
 class IosNotificationScheduler(
     private val settingsRepository: SettingsRepository,
     private val scheduleRepository: ScheduleRepository,
@@ -376,7 +417,7 @@ class IosNotificationScheduler(
         }
     }
 
-    // 滚动注册未来 7 天课前与考试提醒（最多注册 48 条，预留安全余量低于 iOS 64 条硬上限）
+    // 注册未来 7 天课前与考试提醒：上限 48 条，低于系统 64 条限制
     suspend fun rescheduleUpcomingNotifications() = withContext(Dispatchers.IO) {
         rescheduleMutex.withLock {
             val center = UNUserNotificationCenter.currentNotificationCenter()

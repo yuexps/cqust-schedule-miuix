@@ -149,7 +149,7 @@ private enum class EditorSheet {
     STYLE
 }
 
-// 跨平台沉浸式课表外观编辑器（草稿模式：点「应用」一次性落盘）
+// 沉浸式课表外观编辑器，草稿模式点应用后落盘
 @OptIn(ExperimentalResourceApi::class)
 @Composable
 fun ScheduleThemeEditorScreen(
@@ -353,7 +353,7 @@ fun ScheduleThemeEditorScreen(
         }
         }
 
-        // 抽屉 1：壁纸选择（右上角 + 从相册添加到壁纸库，下方 3 列干净展示默认 / 预置 / 自定义）
+        // 抽屉 1：壁纸选择与相册导入
         AppBottomSheet(
             show = activeSheet == EditorSheet.WALLPAPER,
             title = stringResource(Res.string.personalization_tool_wallpaper),
@@ -468,7 +468,7 @@ fun ScheduleThemeEditorScreen(
             }
         }
 
-        // 抽屉 2：外观参数（网格虚线 + 壁纸遮罩 + 卡片不透明度）
+        // 抽屉 2：外观参数调节
         AppBottomSheet(
             show = activeSheet == EditorSheet.STYLE,
             title = stringResource(Res.string.personalization_tool_style),

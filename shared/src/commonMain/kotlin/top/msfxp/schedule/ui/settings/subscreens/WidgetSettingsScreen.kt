@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -86,6 +87,7 @@ import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -167,6 +169,7 @@ fun WidgetSettingsScreen(
 
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val listState = rememberLazyListState()
+    val isContentScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val surfaceColor = MiuixTheme.colorScheme.surface
@@ -182,7 +185,7 @@ fun WidgetSettingsScreen(
             topBar = {
                 AppSmallTopAppBar(
                     title = stringResource(Res.string.widget_settings_title),
-                    isContentScrolled = listState.canScrollBackward,
+                    isContentScrolled = isContentScrolled,
                     backdrop = backdrop,
                     navigationIcon = {
                         AppIconButton(onClick = onBack) {
@@ -198,6 +201,7 @@ fun WidgetSettingsScreen(
         ) { innerPadding ->
             LazyColumn(
                 state = listState,
+                overscrollEffect = null,
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -207,7 +211,7 @@ fun WidgetSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
+                    .appLayerBackdrop(backdrop)
                     .background(surfaceColor)
                     .overScrollVertical()
                     .scrollEndHaptic()
@@ -304,7 +308,7 @@ fun WidgetSettingsScreen(
                     }
                 }
 
-                // 刷新操作按钮（仅在支持数据共享时展示）
+                // 刷新操作按钮，支持数据共享时展示
                 if (isDataSharingAvailable) {
                     item {
                         Button(
@@ -341,7 +345,7 @@ fun WidgetSettingsScreen(
                     }
                 }
 
-                // 联调测试分组（仅在开启「测试功能」且支持数据共享时显示）
+                // 联调测试分组，开启测试功能且支持共享时显示
                 if (isDataSharingAvailable && appSettings.showTestFeatures) {
                     item {
                         SmallTitle(text = stringResource(Res.string.widget_settings_debug_section))

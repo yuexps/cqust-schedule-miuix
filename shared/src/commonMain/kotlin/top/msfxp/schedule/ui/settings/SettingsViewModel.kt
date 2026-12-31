@@ -47,8 +47,8 @@ class SettingsViewModel(
 
     init {
         viewModelScope.launch {
-            scheduleRepository.allCoursesFlow.collect { list ->
-                _uiState.update { it.copy(courseCount = list.size) }
+            scheduleRepository.currentCourseCountFlow.collect { count ->
+                _uiState.update { it.copy(courseCount = count) }
             }
         }
 
@@ -76,7 +76,7 @@ class SettingsViewModel(
         _uiState.update { it.copy(syncMessage = null) }
     }
 
-    // 切换当前激活学期（已有本地缓存则离线秒切，无缓存时联网同步，同步成功后再激活目标学期）
+    // 切换激活学期：有本地缓存则秒切，无缓存则同步成功后再激活
     fun switchSemester(
         semesterId: String,
         onNeedLogin: () -> Unit,

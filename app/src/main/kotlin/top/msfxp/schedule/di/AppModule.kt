@@ -24,7 +24,7 @@ import top.msfxp.schedule.service.CourseAlarmObserver
 val appModule = module {
     includes(commonModule)
 
-    // Room KMP 数据库（Android 端实例）
+    // Android 端 Room KMP 数据库实例
     single {
         val dbFile = androidContext().getDatabasePath("cqust_schedule_database")
         Room.databaseBuilder<ScheduleDatabase>(

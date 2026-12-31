@@ -150,7 +150,7 @@ class SettingsRepository(
         }
     }
 
-    // 保存登录学号、加密密码与个人信息（别名）
+    // 保存登录学号、加密密码与个人信息
     suspend fun saveCredentials(
         studentId: String,
         passwordEncrypted: String,
@@ -181,7 +181,7 @@ class SettingsRepository(
     }
 
     suspend fun updateLastSyncTime(time: Long = currentEpochMillis()) {
-        updateSettings { it.copy(lastSyncTime = time) }
+        dataStore.edit { it[AppSettings.KEY_LAST_SYNC_TIME] = time }
     }
 
     // 清除登录状态与个人档案
@@ -198,86 +198,108 @@ class SettingsRepository(
         }
     }
 
-    // 退出登录（别名）
+    // 退出登录
     suspend fun logout() = clearLogin()
 
     suspend fun updateReminderEnabled(enabled: Boolean) {
-        updateSettings { it.copy(reminderEnabled = enabled) }
+        dataStore.edit { it[AppSettings.KEY_REMINDER_ENABLED] = enabled }
     }
 
     suspend fun updateRemindBeforeMinutes(minutes: Int) {
-        updateSettings { it.copy(remindBeforeMinutes = minutes) }
+        dataStore.edit { it[AppSettings.KEY_REMIND_BEFORE_MINUTES] = minutes }
     }
 
     suspend fun updateCalendarRemindBeforeMinutes(minutes: Int) {
-        updateSettings { it.copy(calendarRemindBeforeMinutes = minutes) }
+        dataStore.edit { it[AppSettings.KEY_CALENDAR_REMIND_BEFORE_MINUTES] = minutes }
     }
 
     suspend fun updateAutoDndEnabled(enabled: Boolean) {
-        updateSettings { it.copy(autoDndEnabled = enabled) }
+        dataStore.edit { it[AppSettings.KEY_AUTO_DND_ENABLED] = enabled }
     }
 
     suspend fun updateAutoControlMode(mode: AutoControlMode) {
-        updateSettings { it.copy(autoControlMode = mode) }
+        dataStore.edit { it[AppSettings.KEY_AUTO_CONTROL_MODE] = mode.value }
     }
 
     suspend fun updateAutoSyncToCalendar(enabled: Boolean) {
-        updateSettings { it.copy(autoSyncToCalendar = enabled) }
+        dataStore.edit { it[AppSettings.KEY_AUTO_SYNC_TO_CALENDAR] = enabled }
     }
 
     suspend fun updateShowTestFeatures(show: Boolean) {
-        updateSettings { it.copy(showTestFeatures = show) }
+        dataStore.edit { it[AppSettings.KEY_SHOW_TEST_FEATURES] = show }
     }
 
     suspend fun updateMaterialTier(tier: AppMaterialTier) {
-        updateSettings { it.copy(materialTier = tier) }
+        dataStore.edit { it[AppSettings.KEY_MATERIAL_TIER] = tier.value }
     }
 
     suspend fun updateScheduleGridDensity(density: ScheduleGridDensity) {
-        updateSettings { it.copy(scheduleGridDensity = density) }
+        dataStore.edit { it[AppSettings.KEY_SCHEDULE_GRID_DENSITY] = density.value }
     }
 
     suspend fun updateShowGridLines(enabled: Boolean) {
-        updateSettings { it.copy(showGridLines = enabled) }
+        dataStore.edit { it[AppSettings.KEY_SHOW_GRID_LINES] = enabled }
     }
 
     suspend fun updateWallpaperMaskDim(dim: Float) {
-        updateSettings { it.copy(wallpaperMaskDim = dim.coerceIn(0f, 0.85f)) }
+        dataStore.edit { it[AppSettings.KEY_WALLPAPER_MASK_DIM] = dim.coerceIn(0f, 0.85f) }
     }
 
     suspend fun updateCourseCardAlpha(alpha: Float) {
-        updateSettings { it.copy(courseCardAlpha = alpha.coerceIn(0.3f, 1f)) }
+        dataStore.edit { it[AppSettings.KEY_COURSE_CARD_ALPHA] = alpha.coerceIn(0.3f, 1f) }
     }
 
     suspend fun updateCustomCourseColors(json: String) {
-        updateSettings { it.copy(customCourseColorsJson = json) }
+        dataStore.edit { it[AppSettings.KEY_CUSTOM_COURSE_COLORS_JSON] = json }
     }
 
     suspend fun resetCourseColors() {
-        updateSettings { it.copy(customCourseColorsJson = "") }
+        dataStore.edit { it[AppSettings.KEY_CUSTOM_COURSE_COLORS_JSON] = "" }
     }
 
-    suspend fun saveLatestReleaseInfo(tag: String, downloadUrl: String, body: String) {
-        updateSettings {
-            it.copy(
-                latestVersionTag = tag,
-                latestVersionDownloadUrl = downloadUrl,
-                latestVersionBody = body
-            )
+    // 单次原子写入外观草稿的全部偏好键
+    suspend fun updatePersonalizationDraft(
+        materialTier: AppMaterialTier,
+        scheduleGridDensity: ScheduleGridDensity,
+        showGridLines: Boolean,
+        wallpaperMaskDim: Float,
+        courseCardAlpha: Float,
+        customCourseColorsJson: String
+    ) {
+        dataStore.edit { prefs ->
+            prefs[AppSettings.KEY_MATERIAL_TIER] = materialTier.value
+            prefs[AppSettings.KEY_SCHEDULE_GRID_DENSITY] = scheduleGridDensity.value
+            prefs[AppSettings.KEY_SHOW_GRID_LINES] = showGridLines
+            prefs[AppSettings.KEY_WALLPAPER_MASK_DIM] = wallpaperMaskDim.coerceIn(0f, 0.85f)
+            prefs[AppSettings.KEY_COURSE_CARD_ALPHA] = courseCardAlpha.coerceIn(0.3f, 1f)
+            prefs[AppSettings.KEY_CUSTOM_COURSE_COLORS_JSON] = customCourseColorsJson
+        }
+    }
+
+    suspend fun saveLatestReleaseInfo(
+        tag: String,
+        downloadUrl: String,
+        body: String,
+        releaseJson: String = ""
+    ) {
+        dataStore.edit { prefs ->
+            prefs[AppSettings.KEY_LATEST_VERSION_TAG] = tag
+            prefs[AppSettings.KEY_LATEST_VERSION_DOWNLOAD_URL] = downloadUrl
+            prefs[AppSettings.KEY_LATEST_VERSION_BODY] = body
+            prefs[AppSettings.KEY_LATEST_RELEASE_JSON] = releaseJson
         }
     }
 
     suspend fun clearLatestReleaseInfo() {
-        updateSettings {
-            it.copy(
-                latestVersionTag = "",
-                latestVersionDownloadUrl = "",
-                latestVersionBody = ""
-            )
+        dataStore.edit { prefs ->
+            prefs[AppSettings.KEY_LATEST_VERSION_TAG] = ""
+            prefs[AppSettings.KEY_LATEST_VERSION_DOWNLOAD_URL] = ""
+            prefs[AppSettings.KEY_LATEST_VERSION_BODY] = ""
+            prefs[AppSettings.KEY_LATEST_RELEASE_JSON] = ""
         }
     }
 
     suspend fun updateLastUpdateCheckTime(time: Long) {
-        updateSettings { it.copy(lastUpdateCheckTime = time) }
+        dataStore.edit { it[AppSettings.KEY_LAST_UPDATE_CHECK_TIME] = time }
     }
 }

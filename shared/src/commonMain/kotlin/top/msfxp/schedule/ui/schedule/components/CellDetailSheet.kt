@@ -104,7 +104,7 @@ fun rememberCellDetailEditMenuState(): CellDetailEditMenuState {
     return remember(anchor) { CellDetailEditMenuState(anchor) }
 }
 
-// 渲染在根 BoxScope 中的课程编辑玻璃变形菜单（采样包含原生抽屉的完整场景）
+// 课程编辑玻璃菜单：挂在根 BoxScope 采样含抽屉场景
 @Composable
 fun BoxScope.CellDetailEditMenuOverlay(
     state: CellDetailEditMenuState,
@@ -131,13 +131,13 @@ fun BoxScope.CellDetailEditMenuOverlay(
     }
 }
 
-// 详情页条目（考试 > 实践 > 课程）
+// 详情页条目，按考试、实践、课程排序
 internal sealed interface CellDetailPage {
     data class Exam(val exam: ExamRecord) : CellDetailPage
     data class Course(val event: CourseEventWithMeta) : CellDetailPage
 }
 
-// 课表单元详情抽屉（同格课程、实践与考试统一分页滑动）
+// 课表单元详情抽屉，同格条目统一分页滑动
 @Composable
 fun CellDetailSheet(
     cell: ScheduleGridCell?,
@@ -152,10 +152,11 @@ fun CellDetailSheet(
     onMoveCourse: (CourseAdjustment) -> Unit = {},
     onSwapCourses: (CourseAdjustment, CourseAdjustment) -> Unit = { _, _ -> },
     onMarkDeleted: (CourseAdjustment) -> Unit = {},
-    onDeleteAdjustment: (Long) -> Unit = {},
+    onDeleteAdjustment: (Long, () -> Unit) -> Unit = { _, onSuccess -> onSuccess() },
     onClearAllAdjustments: () -> Unit = {},
-    onGetAdjustmentForEvent: (suspend (String, String, Int, Int, Int) -> CourseAdjustment?)? = null,
-    getCourseAtSlot: ((week: Int, day: Int, startSection: Int, endSection: Int, excludeCourseId: String, excludeStartSection: Int) -> CourseEventWithMeta?)? = null,
+    onGetAdjustmentForEvent: (suspend (CourseEventWithMeta, Int) -> CourseAdjustment?)? = null,
+    getCoursesAtSlot: ((week: Int, day: Int, startSection: Int, endSection: Int, sourceEvent: CourseEventWithMeta, sourceWeek: Int) -> List<CourseEventWithMeta>)? = null,
+    getLogicalCourseCountAtSlot: ((week: Int, day: Int, startSection: Int, endSection: Int) -> Int)? = null,
     editMenuState: CellDetailEditMenuState? = null,
     onDismissRequest: () -> Unit
 ) {
@@ -194,6 +195,10 @@ fun CellDetailSheet(
         }
     }
 
+    LaunchedEffect(pagerState.currentPage) {
+        editMenuState?.show = false
+    }
+
     // 等待编辑菜单收起动画结束后再弹出子抽屉，避免动画追尾重叠
     LaunchedEffect(pendingEditPage) {
         val targetPage = pendingEditPage ?: return@LaunchedEffect
@@ -205,13 +210,9 @@ fun CellDetailSheet(
 
     LaunchedEffect(currentEvent, currentWeekNumber, showEditSheet) {
         if (currentEvent != null && onGetAdjustmentForEvent != null) {
-            currentAdjustment = onGetAdjustmentForEvent(
-                currentEvent.courseId,
-                currentEvent.courseType,
-                currentWeekNumber,
-                currentEvent.day,
-                currentEvent.startSection
-            )
+            currentAdjustment = onGetAdjustmentForEvent(currentEvent, currentWeekNumber)
+        } else {
+            currentAdjustment = null
         }
     }
 
@@ -273,7 +274,10 @@ fun CellDetailSheet(
     val menuColorTitle = stringResource(Res.string.course_edit_menu_color)
     val menuAdjustTitle = stringResource(Res.string.course_edit_menu_adjust)
     val menuRecordsTitle = stringResource(Res.string.course_edit_menu_records)
-    val canAdjustCurrent = currentEvent != null && currentEvent.day in 1..7 && currentEvent.startSection != 0
+    val isShadowedTheory = currentEvent != null &&
+        !currentEvent.isPractical &&
+        displayCell?.courses?.any { it.isPractical && it.courseId == currentEvent.courseId } == true
+    val canAdjustCurrent = currentEvent != null && currentEvent.isAdjustable && !isShadowedTheory
     val editMenuEntry = remember(
         canAdjustCurrent,
         menuColorTitle,
@@ -454,21 +458,40 @@ fun CellDetailSheet(
         onDismissRequest = { selectedNavPosition = null }
     )
 
-    // 课程外观与调课编辑流程
+    // 课程编辑抽屉：常驻挂载并保留上次事件，勿条件卸载
+    var cachedEditEvent by remember { mutableStateOf<CourseEventWithMeta?>(null) }
     if (showEditSheet && currentEvent != null) {
+        cachedEditEvent = currentEvent
+    }
+    val editEvent = if (showEditSheet) (currentEvent ?: cachedEditEvent) else cachedEditEvent
+    if (editEvent != null) {
+        val sourceSlotCourseCount = remember(editEvent, currentWeekNumber) {
+            getLogicalCourseCountAtSlot?.invoke(
+                currentWeekNumber,
+                editEvent.day,
+                editEvent.startSection,
+                editEvent.endSection
+            ) ?: 1
+        }
         CourseEditFlow(
-            event = currentEvent,
+            show = showEditSheet && currentEvent != null,
+            event = editEvent,
             currentWeek = currentWeekNumber,
             totalWeeks = totalWeeks,
             currentSemesterId = currentSemesterId,
             courseColors = courseColors,
+            canAdjust = canAdjustCurrent,
+            sourceSlotCourseCount = sourceSlotCourseCount,
             existingAdjustment = currentAdjustment,
             adjustmentsList = adjustmentsList,
-            getCourseAtSlot = { w, d, s, e ->
-                getCourseAtSlot?.invoke(w, d, s, e, currentEvent.courseId, currentEvent.startSection)
+            getCoursesAtSlot = { w, d, s, e ->
+                getCoursesAtSlot?.invoke(w, d, s, e, editEvent, currentWeekNumber).orEmpty()
             },
             getExamAtSlot = { w, d, s, e ->
                 getExamAtSlot?.invoke(w, d, s, e)
+            },
+            onLoadAdjustmentForEvent = { targetEv, week ->
+                onGetAdjustmentForEvent?.invoke(targetEv, week)
             },
             onMoveCourse = { adj ->
                 onMoveCourse(adj)
@@ -482,18 +505,19 @@ fun CellDetailSheet(
                 onMarkDeleted(adj)
                 showEditSheet = false
             },
-            onDeleteAdjustment = { adjId ->
-                onDeleteAdjustment(adjId)
+            onDeleteAdjustment = onDeleteAdjustment,
+            onRestoreCurrentSuccess = {
                 showEditSheet = false
+                onDismissRequest()
             },
             onClearAllAdjustments = {
                 onClearAllAdjustments()
-                showEditSheet = false
             },
             onColorSelected = { newIdx ->
-                onColorIndexSelected(currentEvent.courseId, newIdx)
+                onColorIndexSelected(editEvent.courseId, newIdx)
             },
             onDismissRequest = { showEditSheet = false },
+            onDismissFinished = { cachedEditEvent = null },
             initialPage = editInitialPage
         )
     }

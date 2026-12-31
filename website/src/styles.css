@@ -1526,6 +1526,11 @@ a {
   text-align: left;
 }
 
+.release-notes-pref .m-basic-component__center > :nth-child(2) {
+  white-space: pre-line;
+  line-height: 1.65;
+}
+
 .download-single-inner {
   padding: 28px 28px 22px 28px;
   display: flex;

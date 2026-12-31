@@ -17,27 +17,26 @@ import platform.Foundation.NSFileHandle
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileSize
 import platform.Foundation.NSNumber
-import platform.Foundation.NSString
 import platform.Foundation.NSURL
-import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.closeFile
-import platform.Foundation.create
 import platform.Foundation.dataWithBytes
-import platform.Foundation.dataWithContentsOfFile
+import platform.Foundation.fileHandleForReadingAtPath
 import platform.Foundation.fileHandleForWritingAtPath
+import platform.Foundation.readDataToEndOfFile
 import platform.Foundation.seekToEndOfFile
-import platform.Foundation.stringWithContentsOfFile
+import platform.Foundation.seekToFileOffset
 import platform.Foundation.writeData
 import platform.Foundation.writeToFile
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+import platform.posix.memcpy
 import top.msfxp.schedule.util.AppLogFileStore
 import top.msfxp.schedule.util.AppLogger
 
-// iOS 诊断日志文件存储与系统分享实现（上限 3MB，超过后按行保留最新 2MB）
+// iOS 诊断日志文件存储与分享，上限 3MB 超出后按行保留最新 2MB
 class IosLogFileStore : AppLogFileStore {
     private val fileManager = NSFileManager.defaultManager
     private val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -91,13 +90,8 @@ class IosLogFileStore : AppLogFileStore {
     override fun readRecentLines(limit: Int): List<String> {
         if (limit <= 0) return emptyList()
         val path = resolveLogFilePath() ?: return emptyList()
-        if (!fileManager.fileExistsAtPath(path)) return emptyList()
-        val text = NSString.stringWithContentsOfFile(
-            path = path,
-            encoding = NSUTF8StringEncoding,
-            error = null
-        ) ?: return emptyList()
-        return text.lines().filter { it.isNotBlank() }.takeLast(limit)
+        val tailBytes = readTailBytes(path, 128L * 1024L) ?: return emptyList()
+        return tailBytes.decodeToString().lines().filter { it.isNotBlank() }.takeLast(limit)
     }
 
     override fun clear() {
@@ -131,18 +125,13 @@ class IosLogFileStore : AppLogFileStore {
         return true
     }
 
-    // 超过 3MB 上限时，按行对齐截断保留最新 2MB
+    // 超过 3MB 上限时，直接按尾部字节切片并按行对齐保留最新 2MB
     private fun trimIfNeeded(path: String) {
         val attrs = fileManager.attributesOfItemAtPath(path, error = null) ?: return
         val size = (attrs[NSFileSize] as? NSNumber)?.longLongValue ?: return
         if (size <= AppLogger.MAX_LOG_FILE_BYTES) return
 
-        val data = NSData.dataWithContentsOfFile(path) ?: return
-        val text = NSString.create(data = data, encoding = NSUTF8StringEncoding)?.toString() ?: return
-        val bytes = text.encodeToByteArray()
-        val target = AppLogger.TRIM_TARGET_BYTES.toInt()
-        if (bytes.size <= target) return
-        val tail = bytes.copyOfRange(bytes.size - target, bytes.size)
+        val tail = readTailBytes(path, AppLogger.TRIM_TARGET_BYTES) ?: return
         val newlineIdx = tail.indexOf('\n'.code.toByte())
         val aligned = if (newlineIdx >= 0 && newlineIdx + 1 < tail.size) {
             tail.copyOfRange(newlineIdx + 1, tail.size)
@@ -153,5 +142,30 @@ class IosLogFileStore : AppLogFileStore {
             NSData.dataWithBytes(pinned.addressOf(0), aligned.size.toULong())
         }
         trimmedData.writeToFile(path, atomically = true)
+    }
+
+    // 仅定位读取日志文件尾部最多 maxBytes 字节
+    private fun readTailBytes(path: String, maxBytes: Long): ByteArray? {
+        if (!fileManager.fileExistsAtPath(path)) return null
+        val attrs = fileManager.attributesOfItemAtPath(path, error = null) ?: return null
+        val fileSize = (attrs[NSFileSize] as? NSNumber)?.longLongValue ?: return null
+        if (fileSize <= 0L) return null
+
+        val offset = (fileSize - maxBytes).coerceAtLeast(0L).toULong()
+        val handle = NSFileHandle.fileHandleForReadingAtPath(path) ?: return null
+        return try {
+            handle.seekToFileOffset(offset)
+            val data = handle.readDataToEndOfFile()
+            val len = data.length.toInt()
+            val src = data.bytes ?: return null
+            if (len <= 0) return null
+            ByteArray(len).also { buffer ->
+                buffer.usePinned { pinned ->
+                    memcpy(pinned.addressOf(0), src, data.length)
+                }
+            }
+        } finally {
+            handle.closeFile()
+        }
     }
 }

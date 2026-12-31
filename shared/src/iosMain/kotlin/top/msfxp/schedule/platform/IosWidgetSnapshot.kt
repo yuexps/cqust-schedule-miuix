@@ -98,7 +98,7 @@ data class WidgetSnapshotPayload(
     val days: List<WidgetSnapshotDay>
 )
 
-// iOS 桌面小组件 JSON 快照导出器（供 WidgetKit Extension 离线读取，避免加载 Kotlin/Room）
+// iOS 小组件 JSON 快照导出器：供 WidgetKit 离线读取，避免加载 Room
 class IosWidgetSnapshotExporter(
     private val scheduleRepository: ScheduleRepository,
     private val settingsRepository: SettingsRepository,
@@ -118,14 +118,16 @@ class IosWidgetSnapshotExporter(
             settingsRepository.appSettingsFlow,
             scheduleRepository.currentSemesterFlow,
             scheduleRepository.allCoursesFlow,
+            scheduleRepository.currentAdjustmentsFlow,
             examRepository.currentSemesterExamsFlow
-        ) { settings, semester, courses, exams ->
+        ) { settings, semester, courses, adjustments, exams ->
             listOf(
                 settings.customCourseColorsJson,
                 semester?.id.orEmpty(),
                 semester?.startDate.orEmpty(),
                 semester?.totalWeeks.toString(),
                 courses.hashCode().toString(),
+                adjustments.hashCode().toString(),
                 exams.hashCode().toString()
             ).joinToString("|")
         }
@@ -232,6 +234,16 @@ class IosWidgetSnapshotExporter(
 
         val settings = settingsRepository.getAppSettingsOnce()
         val palette = parseCoursePaletteJson(settings.customCourseColorsJson)
+        val allEvents = if (semesterId.isBlank()) {
+            emptyList()
+        } else {
+            scheduleRepository.getAllEventsForSemester(tableId, semesterId)
+        }
+        val adjustments = if (semesterId.isBlank()) {
+            emptyList()
+        } else {
+            scheduleRepository.getAdjustmentsOnce(tableId, semesterId)
+        }
         val colorIndexMap = if (semesterId.isBlank()) {
             emptyMap()
         } else {
@@ -256,8 +268,8 @@ class IosWidgetSnapshotExporter(
                 buildDayItems(
                     targetDate = targetDate,
                     weekNumber = weekNumber,
-                    tableId = tableId,
-                    semesterId = semesterId,
+                    allEvents = allEvents,
+                    adjustments = adjustments,
                     palette = palette,
                     colorIndexMap = colorIndexMap,
                     dayExams = examsByDate[targetDate.toString()].orEmpty()
@@ -279,18 +291,18 @@ class IosWidgetSnapshotExporter(
         )
     }
 
-    private suspend fun buildDayItems(
+    private fun buildDayItems(
         targetDate: LocalDate,
         weekNumber: Int,
-        tableId: String,
-        semesterId: String,
+        allEvents: List<top.msfxp.schedule.data.model.CourseEventWithMeta>,
+        adjustments: List<top.msfxp.schedule.data.model.CourseAdjustment>,
         palette: List<CourseColor>,
         colorIndexMap: Map<String, Int>,
         dayExams: List<ExamRecord>
     ): List<WidgetSnapshotItem> {
-        val courses = scheduleRepository.getTodayCourses(
-            tableId = tableId,
-            semesterId = semesterId,
+        val courses = scheduleRepository.buildTodayCourseItems(
+            allEvents = allEvents,
+            adjustments = adjustments,
             dayOfWeek = targetDate.isoDayOfWeekNumber,
             currentWeek = weekNumber
         )

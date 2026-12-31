@@ -24,7 +24,7 @@ import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.widget.updateAllAppWidgets
 import java.util.concurrent.atomic.AtomicInteger
 
-// 课程自动化音频模式切换短期前台服务（用于 Android 14+ / 17 后台音频强化提权）
+// 音频模式切换短期前台服务：适配 Android 14+ 后台音频提权
 class AudioModeControlService : Service() {
 
     companion object {

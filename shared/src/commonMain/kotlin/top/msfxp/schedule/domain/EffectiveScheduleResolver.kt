@@ -14,7 +14,7 @@ import top.msfxp.schedule.data.model.toMergedBlocks
 import top.msfxp.schedule.data.model.toMeta
 import top.msfxp.schedule.util.ExamTimeMapper
 
-// 全学期有效课表快照（课程、调课、考试统一合成结果）
+// 全学期有效课表快照，统一合成课程、调课与考试
 data class SemesterScheduleSnapshot(
     val weekCellsMap: Map<Int, List<ScheduleGridCell>> = emptyMap(),
     val weekExamBlocksMap: Map<Int, List<ExamGridBlock>> = emptyMap(),
@@ -23,7 +23,7 @@ data class SemesterScheduleSnapshot(
     val courseColorIndexMap: Map<String, Int> = emptyMap()
 )
 
-// 有效排课领域解析器（统一收口原始课程 + 调课补丁 + 考试映射合成逻辑）
+// 有效排课领域解析器，统一合成课程、调课与考试映射
 object EffectiveScheduleResolver {
 
     // 应用调课规则到指定周次的课程事件列表
@@ -42,8 +42,26 @@ object EffectiveScheduleResolver {
 
         val result = mutableListOf<CourseEventWithMeta>()
 
-        // 1. 处理原本周排课（本周内微调、停课剔除、调出到其他周）
+        // 记录本周被调课或停课的实践课坐标，联动抑制同课程同格的理论占位
+        val suppressedTheorySlots = rawWeekEvents
+            .filter { event ->
+                event.isPractical && weekAdjustments.any { adj ->
+                    adj.originalWeek == weekNumber &&
+                        adj.courseId == event.courseId &&
+                        adj.eventType == event.courseType &&
+                        adj.originalDay == event.day &&
+                        adj.originalStartSection == event.startSection
+                }
+            }
+            .map { "${it.courseId}_${it.day}_${it.startSection}_${it.endSection}" }
+            .toSet()
+
+        // 1. 处理原本周排课的微调、停课与调出
         for (event in rawWeekEvents) {
+            if (!event.isPractical && "${event.courseId}_${event.day}_${event.startSection}_${event.endSection}" in suppressedTheorySlots) {
+                continue
+            }
+
             val adj = weekAdjustments.find {
                 it.originalWeek == weekNumber &&
                     it.courseId == event.courseId &&
@@ -63,13 +81,14 @@ object EffectiveScheduleResolver {
                         startSection = adj.targetStartSection,
                         endSection = adj.targetEndSection,
                         location = adj.targetLocation.ifBlank { event.location },
-                        isAdjusted = true
+                        isAdjusted = true,
+                        adjustmentId = adj.id
                     )
                 )
             }
         }
 
-        // 2. 处理从其他周跨周调入本周的课程
+        // 2. 跨周调入课程：严格按原排课坐标匹配，禁止兜底防幽灵课
         val incomingAdjustments = weekAdjustments.filter {
             it.originalWeek != weekNumber && it.targetWeek == weekNumber && !it.isSuspended
         }
@@ -81,8 +100,6 @@ object EffectiveScheduleResolver {
                         it.week == incomingAdj.originalWeek &&
                         it.day == incomingAdj.originalDay &&
                         it.startSection == incomingAdj.originalStartSection
-                } ?: allEvents.find {
-                    it.courseId == incomingAdj.courseId && it.courseType == incomingAdj.eventType
                 }
 
                 if (originEvent != null) {
@@ -93,7 +110,8 @@ object EffectiveScheduleResolver {
                             startSection = incomingAdj.targetStartSection,
                             endSection = incomingAdj.targetEndSection,
                             location = incomingAdj.targetLocation.ifBlank { originEvent.location },
-                            isAdjusted = true
+                            isAdjusted = true,
+                            adjustmentId = incomingAdj.id
                         )
                     )
                 }
@@ -103,7 +121,58 @@ object EffectiveScheduleResolver {
         return result
     }
 
-    // 解析指定周次与星期的全部有效排课事件（含跨周调入）
+    // 同一时空槽位内，若存在某课程的实践事件，移除同格同课程的理论占位
+    fun collapseCoLocatedTheoryPlaceholders(events: List<CourseEventWithMeta>): List<CourseEventWithMeta> {
+        val practicalKeys = events
+            .filter { it.isPractical }
+            .map { "${it.courseId}_${it.day}_${it.startSection}_${it.endSection}" }
+            .toSet()
+        if (practicalKeys.isEmpty()) return events
+        return events.filter { ev ->
+            ev.isPractical || "${ev.courseId}_${ev.day}_${ev.startSection}_${ev.endSection}" !in practicalKeys
+        }
+    }
+
+    // 检索目标时段内除源课程自身外的全部逻辑冲突课程
+    fun findConflictingCoursesAtSlot(
+        weekCells: List<ScheduleGridCell>,
+        targetWeek: Int,
+        targetDay: Int,
+        targetStart: Int,
+        targetEnd: Int,
+        sourceEvent: CourseEventWithMeta,
+        sourceWeek: Int
+    ): List<CourseEventWithMeta> {
+        val overlapping = weekCells
+            .filter { it.day == targetDay }
+            .flatMap { it.courses }
+            .filter { maxOf(targetStart, it.startSection) <= minOf(targetEnd, it.endSection) }
+        val normalized = collapseCoLocatedTheoryPlaceholders(overlapping)
+        return normalized.filterNot { ev ->
+            targetWeek == sourceWeek &&
+                ev.day == sourceEvent.day &&
+                ev.startSection == sourceEvent.startSection &&
+                ev.courseId == sourceEvent.courseId &&
+                ev.courseType == sourceEvent.courseType &&
+                (sourceEvent.adjustmentId == null || ev.adjustmentId == sourceEvent.adjustmentId)
+        }
+    }
+
+    // 统计指定格经实践占位归一化后的逻辑课程数量
+    fun countLogicalCoursesAtSlot(
+        weekCells: List<ScheduleGridCell>,
+        day: Int,
+        startSection: Int,
+        endSection: Int
+    ): Int {
+        val overlapping = weekCells
+            .filter { it.day == day }
+            .flatMap { it.courses }
+            .filter { maxOf(startSection, it.startSection) <= minOf(endSection, it.endSection) }
+        return collapseCoLocatedTheoryPlaceholders(overlapping).size
+    }
+
+    // 解析指定周次与星期的全部有效排课事件
     fun resolveDayEvents(
         allEvents: List<CourseEventWithMeta>,
         adjustments: List<CourseAdjustment>,
@@ -175,9 +244,10 @@ object EffectiveScheduleResolver {
             }
         }
 
-        val blocksMap = mutableMapOf<Int, List<top.msfxp.schedule.data.model.MergedCourseBlock>>()
+        val rawGridEventsMap = mutableMapOf<Int, List<CourseEventWithMeta>>()
         val unarrangedMap = mutableMapOf<Int, List<CourseEventWithMeta>>()
         val countMap = mutableMapOf<Int, Int>()
+        val effectiveWeeksByCourseId = mutableMapOf<String, MutableSet<Int>>()
 
         for (w in 1..totalWeeks) {
             val scheduledEvents = scheduledByWeek[w].orEmpty()
@@ -185,16 +255,25 @@ object EffectiveScheduleResolver {
             val adjustedScheduled = resolveWeekEvents(scheduledEvents, adjustments, w, allMetaEvents)
 
             val gridEvents = adjustedScheduled.filter { it.startSection > 0 }
-            val pendingEvents = weekUnarranged.filter { unarr ->
-                val adj = adjustments.find {
-                    it.originalWeek == w && it.courseId == unarr.courseId && it.originalDay == 0
-                }
-                adj == null || (!adj.isSuspended && adj.targetDay == 0)
-            } + adjustedScheduled.filter { it.startSection <= 0 }
+            val pendingEvents = weekUnarranged + adjustedScheduled.filter { it.startSection <= 0 }
+
+            gridEvents.forEach { ev -> effectiveWeeksByCourseId.getOrPut(ev.courseId) { mutableSetOf() }.add(w) }
+            pendingEvents.forEach { ev -> effectiveWeeksByCourseId.getOrPut(ev.courseId) { mutableSetOf() }.add(w) }
 
             countMap[w] = gridEvents.size + pendingEvents.size
-            blocksMap[w] = gridEvents.toMergedBlocks()
+            rawGridEventsMap[w] = gridEvents
             unarrangedMap[w] = pendingEvents
+        }
+
+        val sortedEffectiveWeeks = effectiveWeeksByCourseId.mapValues { (_, weeks) -> weeks.sorted() }
+        val blocksMap = (1..totalWeeks).associateWith { w ->
+            rawGridEventsMap[w].orEmpty()
+                .map { ev -> ev.copy(weeks = sortedEffectiveWeeks[ev.courseId].orEmpty()) }
+                .toMergedBlocks()
+        }
+        val effectiveUnarrangedMap = (1..totalWeeks).associateWith { w ->
+            unarrangedMap[w].orEmpty()
+                .map { ev -> ev.copy(weeks = sortedEffectiveWeeks[ev.courseId].orEmpty()) }
         }
 
         val examBlocksMap = exams.filter { it.isScheduled }
@@ -224,7 +303,7 @@ object EffectiveScheduleResolver {
         return SemesterScheduleSnapshot(
             weekCellsMap = cellsMap,
             weekExamBlocksMap = examBlocksMap,
-            weekUnarrangedMap = unarrangedMap,
+            weekUnarrangedMap = effectiveUnarrangedMap,
             weekCourseCountMap = countMap,
             courseColorIndexMap = colorIndexByCourseId
         )

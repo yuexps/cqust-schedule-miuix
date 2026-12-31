@@ -29,6 +29,8 @@ import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
@@ -48,7 +50,7 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// 用户在个性化设置中选择的界面材质档位（玻璃 / 纯色）
+// 个性化设置中的界面材质档位：玻璃或纯色
 val LocalMaterialTier = compositionLocalOf { AppMaterialTier.GLASS }
 
 // 当前页面记录的背景采样源，供顶栏与浮层按需读取
@@ -63,6 +65,16 @@ fun currentMaterialTier(): AppMaterialTier {
         AppMaterialTier.GLASS
     } else {
         AppMaterialTier.SOLID
+    }
+}
+
+// 仅在玻璃材质档位启用背景离屏录制，纯色模式跳过以节省 GPU 开销
+@Composable
+fun Modifier.appLayerBackdrop(backdrop: LayerBackdrop?): Modifier {
+    return if (currentMaterialTier() == AppMaterialTier.GLASS && backdrop != null) {
+        this.layerBackdrop(backdrop)
+    } else {
+        this
     }
 }
 

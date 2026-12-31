@@ -9,7 +9,7 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.util.concurrent.Executors
 
-// Android 诊断日志文件存储与系统分享实现（上限 3MB，超过后按行保留最新 2MB）
+// Android 诊断日志文件存储与分享，上限 3MB 超出后按行保留最新 2MB
 class AndroidLogFileStore(
     private val context: Context
 ) : AppLogFileStore {

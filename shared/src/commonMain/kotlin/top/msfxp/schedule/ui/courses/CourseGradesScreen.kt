@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -31,6 +33,7 @@ import top.msfxp.schedule.shared.resources.grade_section_title
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -49,7 +52,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-// 课程成绩三级列表页面（复用二级页卡片头部与成绩区块，去掉上课与考试区块）
+// 课程成绩三级列表页面
 @OptIn(ExperimentalScrollBarApi::class)
 @Composable
 fun CourseGradesScreen(
@@ -61,13 +64,14 @@ fun CourseGradesScreen(
     val surfaceColor = MiuixTheme.colorScheme.surface
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
     val listState = rememberLazyListState()
+    val isContentScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
         Scaffold(
             topBar = {
                 AppSmallTopAppBar(
                     title = stringResource(Res.string.grade_section_title),
-                    isContentScrolled = listState.canScrollBackward,
+                    isContentScrolled = isContentScrolled,
                     backdrop = backdrop,
                     navigationIcon = {
                         AppIconButton(onClick = onBack) {
@@ -84,7 +88,7 @@ fun CourseGradesScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
+                    .appLayerBackdrop(backdrop)
                     .background(surfaceColor)
             ) {
                 if (uiState.isLoading) {

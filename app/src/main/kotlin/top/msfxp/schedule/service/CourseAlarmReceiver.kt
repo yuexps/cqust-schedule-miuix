@@ -57,6 +57,12 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
         private const val KEY_PREV_DND_FILTER = "prev_dnd_filter"
         private const val KEY_WAS_DND_BY_APP = "was_dnd_by_app"
 
+        // 检查当前是否由本应用开启了免打扰或静音模式
+        fun isAudioModeActiveByApp(context: Context): Boolean {
+            val sp = context.getSharedPreferences(PREFS_AUTO_SILENT_STATE, Context.MODE_PRIVATE)
+            return sp.getBoolean(KEY_WAS_DND_BY_APP, false) || sp.getBoolean(KEY_WAS_MUTED_BY_APP, false)
+        }
+
         // 切换免打扰或静音模式并恢复原状态
         fun toggleMode(context: Context, isEnabled: Boolean, modeType: AutoControlMode) {
             val audioManager = context.getSystemService<AudioManager>()
@@ -229,14 +235,12 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
         }
     }
 
-    // 校验指定日期的节次当前是否仍有有效课程开始
-    private suspend fun hasActiveCourseAtSlot(dateStr: String?, section: Int): Boolean {
-        if (section == 0) return true
+    // 查询指定日期与节次生效的首选课程，同格实践优先
+    private suspend fun findActiveCourseAtSlot(dateStr: String?, section: Int): top.msfxp.schedule.data.model.CourseEventWithMeta? {
         val date = parseLocalDateOrNull(dateStr) ?: todayLocalDate()
-
-        val semester = scheduleRepository.getCurrentSemesterOnce() ?: return false
+        val semester = scheduleRepository.getCurrentSemesterOnce() ?: return null
         val weekNumber = SemesterDateHelper.calculateRawWeekNumber(semester.effectiveStartDate, date, semester.totalWeeks)
-            ?: return false
+            ?: return null
 
         val tableId = scheduleRepository.getOrCreateDefaultTableId()
         val allEvents = scheduleRepository.getAllEventsForSemester(tableId, semester.id)
@@ -247,7 +251,14 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
             weekNumber = weekNumber,
             dayOfWeek = date.isoDayOfWeekNumber
         )
-        return dayEvents.any { it.startSection == section }
+        val group = dayEvents.filter { it.startSection == section }
+        return group.firstOrNull { it.isPractical } ?: group.firstOrNull()
+    }
+
+    // 校验指定日期的节次当前是否仍有有效课程开始
+    private suspend fun hasActiveCourseAtSlot(dateStr: String?, section: Int): Boolean {
+        if (section == 0) return true
+        return findActiveCourseAtSlot(dateStr, section) != null
     }
 
     // 处理免打扰/静音启闭切换与小组件刷新
@@ -280,15 +291,23 @@ class CourseAlarmReceiver : BroadcastReceiver(), KoinComponent {
         notifyId: Int,
         isTest: Boolean = false
     ) {
-        if (!isTest) {
+        val activeEvent = if (!isTest) {
             val section = intent.getIntExtra(EXTRA_SECTION, -1)
             val dateStr = intent.getStringExtra(EXTRA_DATE)
-            if (!hasActiveCourseAtSlot(dateStr, section)) return
+            if (section == 0) null else findActiveCourseAtSlot(dateStr, section) ?: return
+        } else {
+            null
         }
 
-        val courseName = intent.getStringExtra(EXTRA_COURSE_NAME) ?: context.getString(R.string.notification_unknown_course)
-        val position = intent.getStringExtra(EXTRA_COURSE_POSITION) ?: context.getString(R.string.notification_unknown_position)
-        val teacher = intent.getStringExtra(EXTRA_COURSE_TEACHER) ?: ""
+        val courseName = activeEvent?.inlineTitle
+            ?: intent.getStringExtra(EXTRA_COURSE_NAME)
+            ?: context.getString(R.string.notification_unknown_course)
+        val position = activeEvent?.displayLocation
+            ?: intent.getStringExtra(EXTRA_COURSE_POSITION)
+            ?: context.getString(R.string.notification_unknown_position)
+        val teacher = activeEvent?.teacher
+            ?: intent.getStringExtra(EXTRA_COURSE_TEACHER)
+            ?: ""
 
         showNotification(context, notifyId, courseName, position, teacher)
         updateAllAppWidgets(context)

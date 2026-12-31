@@ -185,7 +185,7 @@ private fun NSData.toByteArray(): ByteArray {
     }
 }
 
-// 解码图片字节为 Compose 位图（用于裁剪预览）
+// 解码图片字节为 Compose 裁剪预览位图
 fun decodeIosImageBitmap(bytes: ByteArray): ImageBitmap? {
     if (bytes.isEmpty()) return null
     return runCatching { Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()

@@ -133,7 +133,7 @@ object CqustPracticalParser {
         }
     }
 
-    // 基于已初始化的实践会话抓取并解析指定学期课表（默认学期直接复用首页）
+    // 抓取并解析指定学期实践课表，默认学期复用首页
     suspend fun fetchPages(
         context: PracticalSessionContext,
         session: CqustWebVpnSession,
@@ -233,7 +233,7 @@ object CqustPracticalParser {
         return !html.contains("loginForm", ignoreCase = true) && !html.contains("authserver/login", ignoreCase = true)
     }
 
-    // 提取实践页左侧栏当前教学周（仅接受 1..30 有效范围）
+    // 提取实践页左侧栏当前教学周，仅接受 1..30 范围
     internal fun extractCurrentWeek(html: String): Int? {
         val week = CURRENT_WEEK_REGEX.find(html)?.groupValues?.get(1)?.toIntOrNull() ?: return null
         return week.takeIf { it in 1..MAX_VALID_WEEK }

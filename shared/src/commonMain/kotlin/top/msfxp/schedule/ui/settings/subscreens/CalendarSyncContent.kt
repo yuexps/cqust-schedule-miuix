@@ -57,6 +57,7 @@ import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -145,14 +146,13 @@ fun CalendarSyncContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
+                .appLayerBackdrop(backdrop)
                 .background(surfaceColor)
         ) {
             item {
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .squircleClip(16.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 16.dp
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         SwitchPreference(

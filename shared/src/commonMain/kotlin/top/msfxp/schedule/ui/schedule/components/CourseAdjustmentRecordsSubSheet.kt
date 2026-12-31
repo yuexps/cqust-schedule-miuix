@@ -68,12 +68,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 // 调课记录列表子抽屉
 @Composable
 fun CourseAdjustmentRecordsSubSheet(
+    show: Boolean = true,
     adjustments: List<CourseAdjustmentWithMeta>,
     courseColors: List<CourseColor>,
     onDeleteAdjustment: (Long) -> Unit,
     onClearAllAdjustments: () -> Unit,
     onBack: () -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
+    onDismissFinished: (() -> Unit)? = null
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
 
@@ -88,7 +90,7 @@ fun CourseAdjustmentRecordsSubSheet(
     )
 
     AppBottomSheet(
-        show = true,
+        show = show,
         title = stringResource(Res.string.adjustments_screen_title),
         startAction = {
             IconButton(onClick = onBack) {
@@ -109,7 +111,8 @@ fun CourseAdjustmentRecordsSubSheet(
                 }
             }
         },
-        onDismissRequest = onDismissRequest
+        onDismissRequest = onDismissRequest,
+        onDismissFinished = onDismissFinished
     ) {
         Column(
             modifier = Modifier

@@ -9,7 +9,7 @@ import kotlinx.coroutines.CancellationException
 import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.currentEpochMillis
 
-// 图形验证码挑战上下文（复用同一 WebVPN 会话）
+// 图形验证码挑战上下文，复用同一 WebVPN 会话
 class CasCaptchaChallenge(
     val session: CqustWebVpnSession,
     val loginUrl: String,
@@ -35,7 +35,7 @@ object CqustCasAuthClient {
     private const val GATEWAY = "https://web.cqust.edu.cn"
     private const val JWNEW_HOST = "jwnew.cqust.edu.cn"
 
-    // 建立教务会话（通过统一身份认证与 WebVPN 单点登录）
+    // 通过统一身份认证与 WebVPN 单点登录建立教务会话
     suspend fun connect(
         studentId: String,
         passwordRaw: String,
@@ -84,7 +84,7 @@ object CqustCasAuthClient {
         }
     }
 
-    // 执行统一身份认证登录流程（支持携带图形验证码上下文续登）
+    // 执行统一身份认证登录流程，支持携带图形验证码上下文续登
     suspend fun login(
         studentId: String,
         passwordRaw: String,
@@ -241,7 +241,7 @@ object CqustCasAuthClient {
         }
     }
 
-    // 刷新图形验证码图片（沿用当前挑战会话与表单令牌）
+    // 沿用当前挑战会话与表单令牌刷新图形验证码图片
     suspend fun refreshCaptcha(challenge: CasCaptchaChallenge): Result<CasCaptchaChallenge> {
         val bytes = fetchCaptchaImage(challenge.session, challenge.authBase, challenge.loginUrl)
             ?: return Result.failure(Exception("验证码图片获取失败，请重试"))

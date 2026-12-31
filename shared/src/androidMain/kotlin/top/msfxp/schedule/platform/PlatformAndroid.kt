@@ -72,7 +72,7 @@ private object AndroidPlatformAesCipher : PlatformAesCipher {
     override fun nextRandomInt(bound: Int): Int = random.nextInt(bound)
 }
 
-// Android 端本地凭证加解密实现（AndroidKeyStore 硬件保护密钥 + AES-GCM）
+// Android 端本地凭证加解密实现，基于 AndroidKeyStore 与 AES-GCM
 @OptIn(ExperimentalEncodingApi::class)
 private object AndroidKeyStoreCredentialCrypto : PlatformCredentialCrypto {
     private const val KEY_ALIAS = "CqustMiuixScheduleLocalKey"

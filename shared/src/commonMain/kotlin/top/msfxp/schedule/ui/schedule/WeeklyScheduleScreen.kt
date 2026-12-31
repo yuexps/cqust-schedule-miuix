@@ -44,15 +44,19 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.number
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import top.msfxp.schedule.data.model.AppMaterialTier
 import top.msfxp.schedule.data.model.ScheduleGridCell
 import top.msfxp.schedule.data.model.resolveExamColorIndex
+import top.msfxp.schedule.platform.PlatformExternalActions
 import top.msfxp.schedule.shared.resources.Res
 import top.msfxp.schedule.shared.resources.about_update_dialog_btn_download
 import top.msfxp.schedule.shared.resources.about_update_dialog_btn_later
 import top.msfxp.schedule.shared.resources.about_update_has_new
+import top.msfxp.schedule.shared.resources.adjustments_restore_conflict_course
+import top.msfxp.schedule.shared.resources.adjustments_restore_conflict_exam
 import top.msfxp.schedule.shared.resources.day_friday
 import top.msfxp.schedule.shared.resources.day_monday
 import top.msfxp.schedule.shared.resources.day_saturday
@@ -68,8 +72,10 @@ import top.msfxp.schedule.shared.resources.schedule_subtitle_browsing_week
 import top.msfxp.schedule.shared.resources.schedule_subtitle_current_week
 import top.msfxp.schedule.shared.resources.schedule_subtitle_vacation
 import top.msfxp.schedule.shared.resources.schedule_title_week_format
+import top.msfxp.schedule.ui.components.AppUpdateDialog
 import top.msfxp.schedule.ui.schedule.components.CellDetailEditMenuOverlay
 import top.msfxp.schedule.ui.schedule.components.CellDetailSheet
+import top.msfxp.schedule.ui.schedule.components.CourseAdjustmentRecordsSubSheet
 import top.msfxp.schedule.ui.schedule.components.ScheduleGrid
 import top.msfxp.schedule.ui.schedule.components.WeekSelectorSheet
 import top.msfxp.schedule.ui.schedule.components.rememberCellDetailEditMenuState
@@ -78,6 +84,7 @@ import top.msfxp.schedule.ui.theme.AppDialogButton
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.msfxp.schedule.ui.theme.currentMaterialTier
 import top.msfxp.schedule.util.plusWeeks
 import top.msfxp.schedule.util.previousOrSameMonday
@@ -109,6 +116,7 @@ fun WeeklyScheduleScreen(
     val uiState by viewModel.uiState.collectAsState()
     val showUpdateDialog by viewModel.showUpdateDialog.collectAsState()
     val updateRelease by viewModel.updateRelease.collectAsState()
+    val isForceUpdate by viewModel.isForceUpdate.collectAsState()
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -149,8 +157,33 @@ fun WeeklyScheduleScreen(
     }
 
     var showWeekSelector by remember { mutableStateOf(false) }
+    var showAdjustmentsRecordsSheet by remember { mutableStateOf(false) }
     var selectedCell by remember { mutableStateOf<ScheduleGridCell?>(null) }
     val adjustmentsList by viewModel.adjustmentsListFlow.collectAsState()
+    val handleDeleteAdjustment: (Long, () -> Unit) -> Unit = { adjId, onSuccess ->
+        val targetAdj = adjustmentsList.firstOrNull { it.adjustment.id == adjId }?.adjustment
+        val conflict = targetAdj?.let { viewModel.checkRestoreConflict(it) }
+        when (conflict) {
+            is WeeklyScheduleViewModel.RestoreConflict.Course -> {
+                scope.launch {
+                    PlatformExternalActions.showToast(
+                        getString(Res.string.adjustments_restore_conflict_course, conflict.name)
+                    )
+                }
+            }
+            is WeeklyScheduleViewModel.RestoreConflict.Exam -> {
+                scope.launch {
+                    PlatformExternalActions.showToast(
+                        getString(Res.string.adjustments_restore_conflict_exam, conflict.name)
+                    )
+                }
+            }
+            null -> {
+                viewModel.deleteAdjustment(adjId)
+                onSuccess()
+            }
+        }
+    }
 
     key(uiState.currentSemesterId) {
         val safeTotalWeeks = uiState.totalWeeks.coerceAtLeast(1)
@@ -192,7 +225,7 @@ fun WeeklyScheduleScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
+                    .appLayerBackdrop(backdrop)
             ) {
                 // 单独录制壁纸层供课程卡片轻磨砂采样，避免自采样冲突
                 Box(
@@ -264,7 +297,7 @@ fun WeeklyScheduleScreen(
                 }
             }
 
-            // 顶部控制栏（位于录制层外部，玻璃按钮实时采样壁纸）
+            // 顶部控制栏：置于录制层外部以实时采样壁纸
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -371,7 +404,7 @@ fun WeeklyScheduleScreen(
             }
         }
 
-        // 周次选择抽屉（置于 Scaffold 内供 OverlayBottomSheet 宿主渲染）
+        // 周次选择抽屉：置于 Scaffold 内供 Overlay 宿主渲染
         WeekSelectorSheet(
             show = showWeekSelector,
             totalWeeks = safeTotalWeeks,
@@ -384,10 +417,27 @@ fun WeeklyScheduleScreen(
                     pagerState.animateScrollToPage((week - 1).coerceIn(0, safeTotalWeeks - 1))
                 }
             },
+            onOpenAdjustments = {
+                showWeekSelector = false
+                showAdjustmentsRecordsSheet = true
+            },
             onDismissRequest = { showWeekSelector = false }
         )
 
-        // 课表单元详情抽屉（置于 Scaffold 内供 OverlayBottomSheet 宿主渲染）
+        // 全局调课记录抽屉：常驻挂载保留退场动效，勿条件卸载
+        CourseAdjustmentRecordsSubSheet(
+            show = showAdjustmentsRecordsSheet,
+            adjustments = adjustmentsList,
+            courseColors = uiState.courseColors,
+            onDeleteAdjustment = { adjId -> handleDeleteAdjustment(adjId) {} },
+            onClearAllAdjustments = {
+                viewModel.clearAllAdjustments()
+            },
+            onBack = { showAdjustmentsRecordsSheet = false },
+            onDismissRequest = { showAdjustmentsRecordsSheet = false }
+        )
+
+        // 课表单元详情抽屉：置于 Scaffold 内供 Overlay 宿主渲染
         CellDetailSheet(
             cell = selectedCell,
             currentWeekNumber = currentBrowsingWeek,
@@ -422,25 +472,25 @@ fun WeeklyScheduleScreen(
                 viewModel.markCourseDeleted(adj)
                 selectedCell = null
             },
-            onDeleteAdjustment = { adjId ->
-                viewModel.deleteAdjustment(adjId)
-                selectedCell = null
-            },
+            onDeleteAdjustment = handleDeleteAdjustment,
             onClearAllAdjustments = {
                 viewModel.clearAllAdjustments()
             },
-            onGetAdjustmentForEvent = { cId, eventType, w, d, s ->
-                viewModel.getAdjustmentForEvent(cId, eventType, w, d, s)
+            onGetAdjustmentForEvent = { ev, w ->
+                viewModel.getAdjustmentForEvent(ev, w)
             },
-            getCourseAtSlot = { w, d, s, e, excludeCourseId, excludeStartSection ->
-                viewModel.getCourseAtSlot(
+            getCoursesAtSlot = { w, d, s, e, sourceEvent, sourceWeek ->
+                viewModel.getCoursesAtSlot(
                     week = w,
                     day = d,
                     startSection = s,
                     endSection = e,
-                    excludeCourseId = excludeCourseId,
-                    excludeStartSection = excludeStartSection
+                    sourceEvent = sourceEvent,
+                    sourceWeek = sourceWeek
                 )
+            },
+            getLogicalCourseCountAtSlot = { w, d, s, e ->
+                viewModel.getLogicalCourseCountAtSlot(w, d, s, e)
             },
             getExamAtSlot = { w, d, s, e ->
                 viewModel.getExamAtSlot(w, d, s, e)
@@ -449,74 +499,21 @@ fun WeeklyScheduleScreen(
             onDismissRequest = { selectedCell = null }
         )
 
-        // 发现新版本主动弹窗（保留组件挂载以支持离场动效与玻璃表面）
-        val release = updateRelease
-        AppDialog(
-            show = showUpdateDialog && release != null,
-            title = release?.let { stringResource(Res.string.about_update_has_new, it.tagName) },
+        // 新版本提示弹窗：常驻挂载保留退场动效，勿条件卸载
+        AppUpdateDialog(
+            show = showUpdateDialog,
+            release = updateRelease,
+            isForceUpdate = isForceUpdate,
             backdrop = backdrop,
-            onDismissRequest = { viewModel.dismissUpdateDialog() }
-        ) {
-            if (release != null) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                ) {
-                    if (!release.body.isNullOrBlank()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 240.dp)
-                                .squircleClip(12.dp)
-                                .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                .padding(12.dp)
-                                .verticalScroll(rememberScrollState())
-                        ) {
-                            Text(
-                                text = release.body.orEmpty().trim(),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurface,
-                                lineHeight = 20.sp
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        AppDialogButton(
-                            onClick = { viewModel.dismissUpdateDialog() },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.about_update_dialog_btn_later),
-                                style = MiuixTheme.textStyles.button
-                            )
-                        }
-                        AppDialogButton(
-                            onClick = {
-                                viewModel.executeDownload { message ->
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar(message)
-                                    }
-                                }
-                            },
-                            role = GlassDialogButtonRole.Primary,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.about_update_dialog_btn_download),
-                                style = MiuixTheme.textStyles.button
-                            )
-                        }
+            onDismissRequest = { viewModel.dismissUpdateDialog() },
+            onDownloadClick = {
+                viewModel.executeDownload { message ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar(message)
                     }
                 }
             }
-        }
+        )
     }
     CellDetailEditMenuOverlay(
         state = editMenuState,

@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +88,7 @@ import top.msfxp.schedule.shared.resources.exam_week_format
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.msfxp.schedule.util.isoDayOfWeekNumber
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -155,6 +157,7 @@ fun CourseOverviewScreen(
     val surfaceColor = MiuixTheme.colorScheme.surface
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
     val listState = rememberLazyListState()
+    val isContentScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
@@ -162,7 +165,7 @@ fun CourseOverviewScreen(
             if (!isSearching) {
                 AppSmallTopAppBar(
                     title = stringResource(Res.string.course_overview_title),
-                    isContentScrolled = listState.canScrollBackward,
+                    isContentScrolled = isContentScrolled,
                     backdrop = backdrop,
                     navigationIcon = {
                         AppIconButton(onClick = onBack) {
@@ -189,7 +192,7 @@ fun CourseOverviewScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
+                .appLayerBackdrop(backdrop)
                 .background(surfaceColor)
         ) {
             if (uiState.isLoading) {
@@ -218,7 +221,7 @@ fun CourseOverviewScreen(
                         .scrollEndHaptic()
                         .overScrollVertical()
                 ) {
-                // 顶部精简三栏指标卡（有成绩时聚焦成绩与 GPA，无成绩时展示课表统计）
+                // 顶部精简三栏指标卡
                 if (uiState.courses.isNotEmpty() || uiState.gradeSummary != null) {
                     item(key = "summary") {
                         Box(modifier = Modifier.animateItem()) {
@@ -406,7 +409,7 @@ private fun LazyListScope.courseOverviewItems(
         }
     }
 
-    // 未匹配课程的成绩记录（如四级转换免修课程）
+    // 未匹配课程的成绩记录，如免修转换课程
     if (unmatchedGrades.isNotEmpty()) {
         item(key = "unmatched_grades") {
             Box(modifier = Modifier.animateItem()) {
@@ -436,7 +439,7 @@ private fun CourseGradeRecord.matchesSearch(query: String): Boolean =
 
 private fun String.matchesSearchText(query: String): Boolean = contains(query, ignoreCase = true)
 
-// 课程时段区块（标题 + 时段列表）
+// 课程时段区块：标题与时段列表
 @Composable
 private fun CourseSlotSection(
     title: String,

@@ -11,13 +11,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +41,7 @@ import top.msfxp.schedule.shared.resources.logs_title
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.LogLevel
 import top.yukonga.miuix.kmp.basic.Card
@@ -89,13 +92,15 @@ fun DiagnosticLogsScreen(
     val surfaceColor = MiuixTheme.colorScheme.surface
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
     val listState = rememberLazyListState()
+    val isContentScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
+    val reversedLogs = remember(logs) { logs.asReversed() }
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
         topBar = {
             AppSmallTopAppBar(
                 title = stringResource(Res.string.logs_title),
-                isContentScrolled = listState.canScrollBackward,
+                isContentScrolled = isContentScrolled,
                 backdrop = backdrop,
                 navigationIcon = {
                     AppIconButton(onClick = onBack) {
@@ -142,7 +147,7 @@ fun DiagnosticLogsScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
+                .appLayerBackdrop(backdrop)
                 .background(surfaceColor)
         ) {
             if (logs.isEmpty()) {
@@ -176,7 +181,10 @@ fun DiagnosticLogsScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(logs.asReversed()) { entry ->
+                        itemsIndexed(
+                            items = reversedLogs,
+                            key = { idx, entry -> "${entry.timestampMillis}_${entry.tag}_$idx" }
+                        ) { _, entry ->
                             val levelColor = when (entry.level) {
                                 LogLevel.ERROR -> Color(0xFFD93025)
                                 LogLevel.WARN -> Color(0xFFD97706)
@@ -184,9 +192,8 @@ fun DiagnosticLogsScreen(
                                 LogLevel.DEBUG -> MiuixTheme.colorScheme.onSurfaceVariantSummary
                             }
                             Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .squircleClip(10.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = 10.dp
                             ) {
                                 Text(
                                     text = entry.format(),

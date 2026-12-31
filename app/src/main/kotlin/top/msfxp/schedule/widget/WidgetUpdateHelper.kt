@@ -171,7 +171,7 @@ suspend fun updateAllAppWidgets(context: Context) = withContext(Dispatchers.IO) 
     }
 }
 
-// 推送模拟课程数据到所有已添加的桌面小组件（仅用于联调预览）
+// 推送联调预览用模拟课程数据到所有桌面小组件
 suspend fun pushMockAppWidgets(context: Context) = withContext(Dispatchers.IO) {
     val appWidgetManager = AppWidgetManager.getInstance(context)
     val compactIds = appWidgetManager.getAppWidgetIds(ComponentName(context, ScheduleWidgetProvider::class.java))
@@ -297,7 +297,7 @@ fun renderScheduleWidget(
     return views
 }
 
-// 渲染 4x2 今日课程微件布局（左侧时间轴 + 右侧状态提示，最多 2 条）
+// 渲染 4x2 今日课程微件布局，最多 2 条
 fun renderTodayWideWidget(
     context: Context,
     today: LocalDate,
@@ -356,7 +356,7 @@ fun renderTodayWideWidget(
     return views
 }
 
-// 渲染 4x2 今明课程双列微件布局（每列最多 2 条）
+// 渲染 4x2 今明课程双列微件布局，每列最多 2 条
 fun renderTodayTomorrowWidget(
     context: Context,
     today: LocalDate,

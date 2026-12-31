@@ -58,7 +58,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-// 壁纸裁剪区域（相对源图的归一化坐标，取值 0..1）
+// 相对源图的归一化壁纸裁剪区域，取值 0..1
 data class WallpaperCropRegion(
     val left: Float,
     val top: Float,
@@ -66,7 +66,7 @@ data class WallpaperCropRegion(
     val height: Float
 )
 
-// 课表壁纸区域框选器全屏弹窗（输出归一化裁剪区域，由各平台执行实际裁切）
+// 课表壁纸区域框选全屏弹窗
 @Composable
 fun WallpaperCropDialog(
     sourceImage: ImageBitmap,
@@ -86,7 +86,7 @@ fun WallpaperCropDialog(
                 .fillMaxSize()
                 .background(Color.Black)
         ) {
-            // 1. 底层：全屏取景视窗（阴影遮罩完全延伸至屏幕四边）
+            // 1. 底层：全屏取景视窗
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
@@ -102,12 +102,12 @@ fun WallpaperCropDialog(
                 val topPaddingPx = with(density) { 16.dp.toPx() }
                 val bottomPaddingPx = with(density) { 20.dp.toPx() }
 
-                // 舒适可视工作区（上下留出优雅的呼吸边距）
+                // 裁剪可视工作区
                 val safeTop = statusBarPx + topBarHeightPx + topPaddingPx
                 val safeBottom = availableHeight - bottomNavPx - bottomPaddingPx
                 val workAreaHeight = max(100f, safeBottom - safeTop)
 
-                // 裁剪框比例按整窗尺寸计算（含系统栏），保证与壁纸 Cover 显示比例一致
+                // 裁剪框比例：按含系统栏整窗尺寸计算，与壁纸显示比例一致
                 val windowSize = LocalWindowInfo.current.containerSize
                 val screenRatio = remember(availableWidth, availableHeight, windowSize) {
                     val windowWidth = max(windowSize.width.toFloat(), availableWidth)
@@ -162,7 +162,7 @@ fun WallpaperCropDialog(
                     )
                 }
 
-                // 手势监听与绘制（边界严密截断）
+                // 边界截断的手势监听与绘制
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -180,7 +180,7 @@ fun WallpaperCropDialog(
                             .fillMaxSize()
                             .clipToBounds()
                     ) {
-                        // 1. 绘制底层图片（以 cropRect.center 为绝对基准对齐）
+                        // 1. 按 cropRect.center 对齐绘制底层图片
                         val currentImgW = sourceImage.width * scale
                         val currentImgH = sourceImage.height * scale
                         val imgLeft = cropRect.center.x - currentImgW / 2f + offset.x
@@ -192,7 +192,7 @@ fun WallpaperCropDialog(
                             dstSize = IntSize(currentImgW.roundToInt(), currentImgH.roundToInt())
                         )
 
-                        // 2. 绘制四周半透明黑色遮罩（紧贴屏幕物理四边，消除一切生硬断层）
+                        // 2. 绘制四周半透明黑色遮罩
                         val scrimColor = Color.Black.copy(alpha = 0.72f)
                         drawRect(
                             color = scrimColor,
@@ -271,7 +271,7 @@ fun WallpaperCropDialog(
                 }
             }
 
-            // 2. 顶层：悬浮顶部导航栏（位于最高层级，永远不会被底图遮盖）
+            // 2. 顶层：悬浮顶部导航栏
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
