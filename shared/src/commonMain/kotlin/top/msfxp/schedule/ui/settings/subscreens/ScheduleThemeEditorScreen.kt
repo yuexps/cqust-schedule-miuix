@@ -7,16 +7,21 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -49,6 +54,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import top.msfxp.schedule.data.model.CourseColor
+import top.msfxp.schedule.data.model.ScheduleGridDensity
 import top.msfxp.schedule.platform.CustomWallpaperEntry
 import top.msfxp.schedule.platform.MAX_CUSTOM_WALLPAPERS
 import top.msfxp.schedule.platform.PlatformCropSource
@@ -60,6 +66,10 @@ import top.msfxp.schedule.shared.resources.common_cancel
 import top.msfxp.schedule.shared.resources.crop_wallpaper_loading
 import top.msfxp.schedule.shared.resources.personalization_apply
 import top.msfxp.schedule.shared.resources.personalization_card_alpha_title
+import top.msfxp.schedule.shared.resources.personalization_grid_density_comfortable
+import top.msfxp.schedule.shared.resources.personalization_grid_density_compact
+import top.msfxp.schedule.shared.resources.personalization_grid_density_standard
+import top.msfxp.schedule.shared.resources.personalization_grid_density_title
 import top.msfxp.schedule.shared.resources.personalization_grid_lines_summary
 import top.msfxp.schedule.shared.resources.personalization_grid_lines_title
 import top.msfxp.schedule.shared.resources.personalization_preset_album
@@ -103,6 +113,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Image
 import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -151,6 +162,7 @@ fun ScheduleThemeEditorScreen(
     val limitToastText = stringResource(Res.string.personalization_wallpaper_limit_toast, MAX_CUSTOM_WALLPAPERS)
 
     // 草稿状态：仅在点击「应用」后统一写入 Repository
+    var draftGridDensity by remember { mutableStateOf(uiState.scheduleGridDensity) }
     var draftShowGridLines by remember { mutableStateOf(uiState.showGridLines) }
     var draftMaskDim by remember { mutableFloatStateOf(uiState.wallpaperMaskDim) }
     var draftCardAlpha by remember { mutableFloatStateOf(uiState.courseCardAlpha) }
@@ -189,15 +201,26 @@ fun ScheduleThemeEditorScreen(
         containerColor = EditorBackgroundColor,
         snackbarHost = { SnackbarHost(state = snackbarHostState) }
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(EditorBackgroundColor)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val screenWidth = maxWidth
+            val screenHeight = maxHeight
+            val screenAspectRatio = if (screenHeight.value > 0f) {
+                (screenWidth.value / screenHeight.value).coerceIn(0.38f, 0.85f)
+            } else {
+                9f / 20f
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(EditorBackgroundColor)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             // 顶栏：取消 / 应用
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -225,6 +248,7 @@ fun ScheduleThemeEditorScreen(
                         .clickable {
                             viewModel.applyDraft(
                                 materialTier = uiState.materialTier,
+                                scheduleGridDensity = draftGridDensity,
                                 showGridLines = draftShowGridLines,
                                 wallpaperMaskDim = draftMaskDim,
                                 courseCardAlpha = draftCardAlpha,
@@ -251,13 +275,27 @@ fun ScheduleThemeEditorScreen(
                 if (start != null) start.plusWeeks((previewWeek - 1).coerceAtLeast(0))
                 else todayLocalDate().previousOrSameMonday()
             }
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(vertical = 18.dp),
                 contentAlignment = Alignment.Center
             ) {
+                val maxPreviewWidth = maxWidth
+                val maxPreviewHeight = maxHeight
+                val fitHeight = if (maxPreviewWidth.value / screenAspectRatio <= maxPreviewHeight.value) {
+                    maxPreviewWidth / screenAspectRatio
+                } else {
+                    maxPreviewHeight
+                }
+                val fitWidth = fitHeight * screenAspectRatio
+                val previewScale = if (screenWidth.value > 0f) {
+                    (fitWidth.value / screenWidth.value).coerceIn(0.45f, 1f)
+                } else {
+                    0.76f
+                }
+
                 PersonalizationPreviewCard(
                     pageMondayDate = previewMonday,
                     weekNumber = previewWeek,
@@ -267,11 +305,15 @@ fun ScheduleThemeEditorScreen(
                     wallpaperBitmap = displayWallpaper,
                     hasCustomWallpaper = hasDraftWallpaper,
                     materialTier = uiState.materialTier,
+                    gridDensity = draftGridDensity,
                     showGridLines = draftShowGridLines,
                     maskDim = draftMaskDim,
                     cardAlpha = draftCardAlpha,
                     courseColors = uiState.courseColors,
-                    modifier = Modifier.fillMaxSize()
+                    previewScale = previewScale,
+                    topInset = statusBarTopPadding,
+                    bottomInset = navigationBarBottomPadding,
+                    modifier = Modifier.size(width = fitWidth, height = fitHeight)
                 )
             }
 
@@ -296,6 +338,7 @@ fun ScheduleThemeEditorScreen(
                     onClick = { activeSheet = EditorSheet.STYLE }
                 )
             }
+        }
         }
 
         // 抽屉 1：壁纸选择（右上角 + 从相册添加到壁纸库，下方 3 列干净展示默认 / 预置 / 自定义）
@@ -435,6 +478,23 @@ fun ScheduleThemeEditorScreen(
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                val densityOptions = ScheduleGridDensity.entries
+                val densityLabels = listOf(
+                    stringResource(Res.string.personalization_grid_density_compact),
+                    stringResource(Res.string.personalization_grid_density_standard),
+                    stringResource(Res.string.personalization_grid_density_comfortable)
+                )
+                val selectedDensityIndex = densityOptions.indexOf(draftGridDensity).coerceAtLeast(0)
+                AppGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    OverlayDropdownPreference(
+                        title = stringResource(Res.string.personalization_grid_density_title),
+                        items = densityLabels,
+                        selectedIndex = selectedDensityIndex,
+                        onSelectedIndexChange = { index ->
+                            draftGridDensity = densityOptions.getOrElse(index) { ScheduleGridDensity.STANDARD }
+                        }
+                    )
+                }
                 AppGlassCard(modifier = Modifier.fillMaxWidth()) {
                     SwitchPreference(
                         title = stringResource(Res.string.personalization_grid_lines_title),

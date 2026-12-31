@@ -195,11 +195,12 @@ fun WeeklyScheduleScreen(
                 }
 
                 // 课表分页主体
+                val gridDensity = uiState.scheduleGridDensity
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .padding(top = 60.dp)
+                        .padding(top = gridDensity.headerTopOffsetDp.dp)
                 ) {
                     HorizontalPager(
                         state = pagerState,
@@ -227,6 +228,8 @@ fun WeeklyScheduleScreen(
                             isCurrentWeek = isCurrent,
                             courseColors = uiState.courseColors,
                             cardAlpha = uiState.courseCardAlpha,
+                            sectionHeight = gridDensity.sectionHeightDp.dp,
+                            unarrangedTopPadding = gridDensity.unarrangedTopPaddingDp.dp,
                             showGridLines = uiState.showGridLines,
                             hasCustomWallpaper = uiState.hasCustomWallpaper,
                             wallpaperBackdrop = if (enableCardWallpaperBlur) wallpaperBackdrop else null,
@@ -253,7 +256,7 @@ fun WeeklyScheduleScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = innerPadding.calculateTopPadding())
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .padding(horizontal = 16.dp, vertical = uiState.scheduleGridDensity.topBarVerticalPaddingDp.dp)
                     .align(Alignment.TopCenter),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween

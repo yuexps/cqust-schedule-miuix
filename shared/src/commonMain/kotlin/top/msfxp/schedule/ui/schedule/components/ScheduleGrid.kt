@@ -80,7 +80,8 @@ import top.yukonga.miuix.kmp.material.edgeStroke
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private val SectionHeight: Dp = 62.dp
+private val DefaultSectionHeight: Dp = 58.dp
+private val DefaultUnarrangedTopPadding: Dp = 4.dp
 private val TimeColumnWidth: Dp = 39.dp
 private val CardCornerRadius: Dp = 7.dp
 
@@ -97,6 +98,8 @@ fun ScheduleGrid(
     onUnarrangedCourseClick: (CourseEventWithMeta) -> Unit,
     courseColors: List<CourseColor> = DefaultCourseColors,
     cardAlpha: Float = 1f,
+    sectionHeight: Dp = DefaultSectionHeight,
+    unarrangedTopPadding: Dp = DefaultUnarrangedTopPadding,
     showGridLines: Boolean = true,
     hasCustomWallpaper: Boolean = false,
     wallpaperBackdrop: Backdrop? = null,
@@ -164,6 +167,7 @@ fun ScheduleGrid(
                     // 左侧节次时间轴
                     ScheduleTimeColumn(
                         effectiveSlots = effectiveSlots,
+                        sectionHeight = sectionHeight,
                         currentSectionNumber = currentSectionNumber,
                         isCurrentWeek = isCurrentWeek,
                         hasCustomWallpaper = hasCustomWallpaper,
@@ -174,7 +178,7 @@ fun ScheduleGrid(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(SectionHeight * DefaultTimeSlots.size)
+                            .height(sectionHeight * DefaultTimeSlots.size)
                     ) {
                         // 背景网格分割线
                         if (showGridLines) {
@@ -186,7 +190,7 @@ fun ScheduleGrid(
                                 }
                             }
                             Canvas(modifier = Modifier.fillMaxSize()) {
-                                val sectionHeightPx = SectionHeight.toPx()
+                                val sectionHeightPx = sectionHeight.toPx()
 
                                 for (i in 1..10) {
                                     val y = sectionHeightPx * i
@@ -215,6 +219,7 @@ fun ScheduleGrid(
                                     dayCells.forEach { cell ->
                                         ScheduleCellCard(
                                             cell = cell,
+                                            sectionHeight = sectionHeight,
                                             courseColors = courseColors,
                                             cardAlpha = cardAlpha,
                                             hasCustomWallpaper = hasCustomWallpaper,
@@ -234,6 +239,7 @@ fun ScheduleGrid(
                         unarrangedCourses = unarrangedCourses,
                         courseColors = courseColors,
                         cardAlpha = cardAlpha,
+                        topPadding = unarrangedTopPadding,
                         onUnarrangedCourseClick = onUnarrangedCourseClick
                     )
                 }
@@ -339,6 +345,7 @@ private fun ScheduleGridHeader(
 @Composable
 private fun ScheduleTimeColumn(
     effectiveSlots: List<TimeSlot>,
+    sectionHeight: Dp,
     currentSectionNumber: Int,
     isCurrentWeek: Boolean,
     hasCustomWallpaper: Boolean,
@@ -357,7 +364,7 @@ private fun ScheduleTimeColumn(
 
             Box(
                 modifier = Modifier
-                    .height(SectionHeight)
+                    .height(sectionHeight)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
@@ -422,6 +429,7 @@ private fun ScheduleTimeColumn(
 @Composable
 private fun ScheduleCellCard(
     cell: ScheduleGridCell,
+    sectionHeight: Dp,
     courseColors: List<CourseColor>,
     cardAlpha: Float,
     hasCustomWallpaper: Boolean,
@@ -430,8 +438,8 @@ private fun ScheduleCellCard(
 ) {
     val cardVerticalMargin = 2.dp
     val sectionSpan = (cell.endSection - cell.startSection + 1).coerceAtLeast(1)
-    val topOffset = SectionHeight * (cell.startSection - 1).coerceAtLeast(0) + cardVerticalMargin
-    val blockHeight = (SectionHeight * sectionSpan - (cardVerticalMargin * 2)).coerceAtLeast(24.dp)
+    val topOffset = sectionHeight * (cell.startSection - 1).coerceAtLeast(0) + cardVerticalMargin
+    val blockHeight = (sectionHeight * sectionSpan - (cardVerticalMargin * 2)).coerceAtLeast(24.dp)
     val exam = cell.primaryExam
     val course = cell.primaryCourse
 
@@ -561,12 +569,13 @@ private fun ScheduleUnarrangedCourseSection(
     unarrangedCourses: List<CourseEventWithMeta>,
     courseColors: List<CourseColor>,
     cardAlpha: Float,
+    topPadding: Dp,
     onUnarrangedCourseClick: (CourseEventWithMeta) -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 8.dp)
+            .padding(start = 10.dp, end = 10.dp, top = topPadding, bottom = 8.dp)
     ) {
         Text(
             text = stringResource(Res.string.schedule_grid_unarranged_title),

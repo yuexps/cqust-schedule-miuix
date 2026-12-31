@@ -17,6 +17,7 @@ import org.jetbrains.compose.resources.StringResource
 import top.msfxp.schedule.data.model.AppMaterialTier
 import top.msfxp.schedule.data.model.CourseColor
 import top.msfxp.schedule.data.model.DefaultCourseColors
+import top.msfxp.schedule.data.model.ScheduleGridDensity
 import top.msfxp.schedule.data.model.parseCoursePaletteJson
 import top.msfxp.schedule.data.model.serializeCoursePalette
 import top.msfxp.schedule.data.repository.SettingsRepository
@@ -38,6 +39,7 @@ enum class PersonalizationMessage(val res: StringResource) {
 // 个性化设置界面状态
 data class PersonalizationUiState(
     val materialTier: AppMaterialTier = AppMaterialTier.GLASS,
+    val scheduleGridDensity: ScheduleGridDensity = ScheduleGridDensity.STANDARD,
     val showGridLines: Boolean = true,
     val hasCustomWallpaper: Boolean = false,
     val wallpaperMaskDim: Float = 0.15f,
@@ -71,6 +73,7 @@ class PersonalizationViewModel(
         val fileExists = settings.hasCustomWallpaper && wallpaperStorage.hasWallpaperFile()
         PersonalizationUiState(
             materialTier = settings.materialTier,
+            scheduleGridDensity = settings.scheduleGridDensity,
             showGridLines = settings.showGridLines,
             hasCustomWallpaper = fileExists,
             wallpaperMaskDim = settings.wallpaperMaskDim,
@@ -86,6 +89,7 @@ class PersonalizationViewModel(
             val hasLoadedWallpaper = initialSettings.hasCustomWallpaper && settingsRepository.wallpaperBitmapFlow.value != null
             PersonalizationUiState(
                 materialTier = initialSettings.materialTier,
+                scheduleGridDensity = initialSettings.scheduleGridDensity,
                 showGridLines = initialSettings.showGridLines,
                 hasCustomWallpaper = hasLoadedWallpaper,
                 wallpaperMaskDim = initialSettings.wallpaperMaskDim,
@@ -99,6 +103,13 @@ class PersonalizationViewModel(
     fun updateMaterialTier(tier: AppMaterialTier) {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.updateMaterialTier(tier)
+        }
+    }
+
+    // 切换课表节次高度档位
+    fun updateScheduleGridDensity(density: ScheduleGridDensity) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.updateScheduleGridDensity(density)
         }
     }
 
@@ -172,6 +183,7 @@ class PersonalizationViewModel(
     // 一次性应用编辑器草稿并落盘
     fun applyDraft(
         materialTier: AppMaterialTier,
+        scheduleGridDensity: ScheduleGridDensity,
         showGridLines: Boolean,
         wallpaperMaskDim: Float,
         courseCardAlpha: Float,
@@ -182,6 +194,7 @@ class PersonalizationViewModel(
     ) {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.updateMaterialTier(materialTier)
+            settingsRepository.updateScheduleGridDensity(scheduleGridDensity)
             settingsRepository.updateShowGridLines(showGridLines)
             settingsRepository.updateWallpaperMaskDim(wallpaperMaskDim.coerceIn(0f, 0.85f))
             settingsRepository.updateCourseCardAlpha(courseCardAlpha.coerceIn(0.4f, 1f))

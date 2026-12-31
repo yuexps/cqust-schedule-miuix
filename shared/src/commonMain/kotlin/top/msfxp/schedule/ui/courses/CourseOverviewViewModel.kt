@@ -47,6 +47,7 @@ data class CourseGroupItem(
 
 // 课程概览界面状态
 data class CourseOverviewUiState(
+    val isLoading: Boolean = true,
     val courses: List<CourseGroupItem> = emptyList(),
     val unmatchedExams: List<ExamRecord> = emptyList(),
     val unmatchedGrades: List<CourseGradeRecord> = emptyList(),
@@ -126,6 +127,7 @@ class CourseOverviewViewModel(
 
         val courseIds = groups.map { it.courseId }.toSet()
         CourseOverviewUiState(
+            isLoading = false,
             courses = groups,
             unmatchedExams = exams.filter { it.courseId.isNullOrBlank() || it.courseId !in courseIds },
             unmatchedGrades = grades.filter { it.courseId.isNullOrBlank() || it.courseId !in courseIds },

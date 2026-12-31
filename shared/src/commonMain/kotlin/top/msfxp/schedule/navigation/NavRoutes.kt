@@ -23,6 +23,10 @@ sealed interface Route : NavKey {
     @Serializable
     data object CourseOverview : Route
 
+    // 课程成绩三级列表页面
+    @Serializable
+    data object CourseGrades : Route
+
     // 课前通知提醒页面
     @Serializable
     data object PreClassReminderSettings : Route

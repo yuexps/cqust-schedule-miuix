@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import top.msfxp.schedule.data.model.AppMaterialTier
 import top.msfxp.schedule.data.model.AppSettings
 import top.msfxp.schedule.data.model.AutoControlMode
+import top.msfxp.schedule.data.model.ScheduleGridDensity
 import top.msfxp.schedule.platform.PlatformWallpaperStorage
 import top.msfxp.schedule.util.currentEpochMillis
 import top.msfxp.schedule.util.ioDispatcher
@@ -112,6 +113,7 @@ class SettingsRepository(
             prefs[AppSettings.KEY_AUTO_SYNC_TO_CALENDAR] = updated.autoSyncToCalendar
             prefs[AppSettings.KEY_CALENDAR_REMIND_BEFORE_MINUTES] = updated.calendarRemindBeforeMinutes
             prefs[AppSettings.KEY_MATERIAL_TIER] = updated.materialTier.value
+            prefs[AppSettings.KEY_SCHEDULE_GRID_DENSITY] = updated.scheduleGridDensity.value
             prefs[AppSettings.KEY_SHOW_GRID_LINES] = updated.showGridLines
             prefs[AppSettings.KEY_HAS_CUSTOM_WALLPAPER] = updated.hasCustomWallpaper
             prefs[AppSettings.KEY_WALLPAPER_MASK_DIM] = updated.wallpaperMaskDim
@@ -229,6 +231,10 @@ class SettingsRepository(
 
     suspend fun updateMaterialTier(tier: AppMaterialTier) {
         updateSettings { it.copy(materialTier = tier) }
+    }
+
+    suspend fun updateScheduleGridDensity(density: ScheduleGridDensity) {
+        updateSettings { it.copy(scheduleGridDensity = density) }
     }
 
     suspend fun updateShowGridLines(enabled: Boolean) {

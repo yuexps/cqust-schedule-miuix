@@ -28,6 +28,7 @@ import top.msfxp.schedule.data.model.ExamGridBlock
 import top.msfxp.schedule.data.model.ExamRecord
 import top.msfxp.schedule.data.model.ScheduleGridCell
 import top.msfxp.schedule.data.model.Semester
+import top.msfxp.schedule.data.model.ScheduleGridDensity
 import top.msfxp.schedule.data.model.SemesterDateHelper
 import top.msfxp.schedule.data.model.TimeSlot
 import top.msfxp.schedule.data.model.effectiveStartDate
@@ -61,6 +62,7 @@ data class WeeklyScheduleUiState(
     val isSyncing: Boolean = false,
     val syncMessage: String? = null,
     val hasCustomWallpaper: Boolean = false,
+    val scheduleGridDensity: ScheduleGridDensity = ScheduleGridDensity.STANDARD,
     val showGridLines: Boolean = true,
     val wallpaperMaskDim: Float = 0.15f,
     val courseCardAlpha: Float = 0.95f,
@@ -195,6 +197,7 @@ class WeeklyScheduleViewModel(
             isSyncing = syncing,
             syncMessage = syncMsg,
             hasCustomWallpaper = settings.hasCustomWallpaper,
+            scheduleGridDensity = settings.scheduleGridDensity,
             showGridLines = settings.showGridLines,
             wallpaperMaskDim = settings.wallpaperMaskDim,
             courseCardAlpha = settings.courseCardAlpha,
@@ -208,6 +211,7 @@ class WeeklyScheduleViewModel(
             val initialSettings = settingsRepository.currentSettings
             WeeklyScheduleUiState(
                 hasCustomWallpaper = initialSettings.hasCustomWallpaper,
+                scheduleGridDensity = initialSettings.scheduleGridDensity,
                 showGridLines = initialSettings.showGridLines,
                 wallpaperMaskDim = initialSettings.wallpaperMaskDim,
                 courseCardAlpha = initialSettings.courseCardAlpha,

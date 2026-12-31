@@ -18,6 +18,43 @@ enum class AppMaterialTier(val value: String) {
     }
 }
 
+// 课表网格节次高度与联动间距档位
+enum class ScheduleGridDensity(
+    val value: String,
+    val sectionHeightDp: Int,
+    val topBarVerticalPaddingDp: Int,
+    val headerTopOffsetDp: Int,
+    val unarrangedTopPaddingDp: Int
+) {
+    COMPACT(
+        value = "compact",
+        sectionHeightDp = 54,
+        topBarVerticalPaddingDp = 4,
+        headerTopOffsetDp = 56,
+        unarrangedTopPaddingDp = 2
+    ),
+    STANDARD(
+        value = "standard",
+        sectionHeightDp = 58,
+        topBarVerticalPaddingDp = 4,
+        headerTopOffsetDp = 60,
+        unarrangedTopPaddingDp = 4
+    ),
+    COMFORTABLE(
+        value = "comfortable",
+        sectionHeightDp = 62,
+        topBarVerticalPaddingDp = 8,
+        headerTopOffsetDp = 68,
+        unarrangedTopPaddingDp = 8
+    );
+
+    companion object {
+        fun fromString(value: String?): ScheduleGridDensity {
+            return entries.find { it.value == value } ?: STANDARD
+        }
+    }
+}
+
 // 课中自动化控制模式
 enum class AutoControlMode(val value: String) {
     DND("DND"),
@@ -52,6 +89,7 @@ data class AppSettings(
 
     // 个性化设置
     val materialTier: AppMaterialTier = AppMaterialTier.GLASS,
+    val scheduleGridDensity: ScheduleGridDensity = ScheduleGridDensity.STANDARD,
     val showGridLines: Boolean = true,
     val hasCustomWallpaper: Boolean = false,
     val wallpaperMaskDim: Float = 0.15f,
@@ -86,6 +124,7 @@ data class AppSettings(
         val KEY_CALENDAR_REMIND_BEFORE_MINUTES = intPreferencesKey("calendar_remind_before_minutes")
 
         val KEY_MATERIAL_TIER = stringPreferencesKey("material_tier")
+        val KEY_SCHEDULE_GRID_DENSITY = stringPreferencesKey("schedule_grid_density")
         val KEY_SHOW_GRID_LINES = booleanPreferencesKey("show_grid_lines")
         val KEY_HAS_CUSTOM_WALLPAPER = booleanPreferencesKey("has_custom_wallpaper")
         val KEY_WALLPAPER_MASK_DIM = androidx.datastore.preferences.core.floatPreferencesKey("wallpaper_mask_dim")
@@ -117,6 +156,7 @@ data class AppSettings(
                 autoSyncToCalendar = prefs[KEY_AUTO_SYNC_TO_CALENDAR] ?: false,
                 calendarRemindBeforeMinutes = prefs[KEY_CALENDAR_REMIND_BEFORE_MINUTES] ?: 15,
                 materialTier = AppMaterialTier.fromString(prefs[KEY_MATERIAL_TIER]),
+                scheduleGridDensity = ScheduleGridDensity.fromString(prefs[KEY_SCHEDULE_GRID_DENSITY]),
                 showGridLines = prefs[KEY_SHOW_GRID_LINES] ?: true,
                 hasCustomWallpaper = prefs[KEY_HAS_CUSTOM_WALLPAPER] ?: false,
                 wallpaperMaskDim = prefs[KEY_WALLPAPER_MASK_DIM] ?: 0.15f,

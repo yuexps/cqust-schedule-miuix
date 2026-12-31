@@ -11,6 +11,7 @@ import org.koin.compose.koinInject
 import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.navigation.Route
 import top.msfxp.schedule.platform.PlatformSubScreens
+import top.msfxp.schedule.ui.courses.CourseGradesScreen
 import top.msfxp.schedule.ui.courses.CourseOverviewScreen
 import top.msfxp.schedule.ui.login.CqustLoginScreen
 import top.msfxp.schedule.ui.schedule.WeeklyScheduleScreen
@@ -178,6 +179,18 @@ fun App(platformSubScreens: PlatformSubScreens) {
                 // 课程总览列表页面
                 entry<Route.CourseOverview> {
                     CourseOverviewScreen(
+                        onBack = {
+                            backStack.removeLastOrNull()
+                        },
+                        onNavigateToGrades = {
+                            navigate(Route.CourseGrades)
+                        }
+                    )
+                }
+
+                // 课程成绩三级列表页面
+                entry<Route.CourseGrades> {
+                    CourseGradesScreen(
                         onBack = {
                             backStack.removeLastOrNull()
                         }

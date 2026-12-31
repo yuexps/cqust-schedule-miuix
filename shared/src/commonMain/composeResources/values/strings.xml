@@ -264,6 +264,7 @@
     <string name="grade_section_title">课程成绩</string>
     <string name="grade_unmatched_title">其他成绩</string>
     <string name="grade_summary_label_courses">已出成绩</string>
+    <string name="grade_summary_label_courses_entry">已出成绩 ›</string>
     <string name="grade_summary_label_credits">有效学分</string>
     <string name="grade_summary_label_gpa">平均绩点</string>
     <string name="grade_score_points_format">%1$s 分</string>
@@ -273,6 +274,7 @@
     <string name="grade_label_makeup">补考</string>
     <string name="grade_status_failed">未通过</string>
     <string name="grade_empty_value">--</string>
+    <string name="grade_list_empty">暂无已出成绩</string>
 
     <!-- 小组件 -->
     <string name="widget_schedule_name">课程表</string>
@@ -303,6 +305,10 @@
     <string name="personalization_section_material">外观与材质</string>
     <string name="personalization_glass_effect_title">玻璃材质</string>
     <string name="personalization_glass_effect_summary">启用模糊、边缘高光、玻璃动效与平滑圆角</string>
+    <string name="personalization_grid_density_title">课表节次高度</string>
+    <string name="personalization_grid_density_compact">紧凑</string>
+    <string name="personalization_grid_density_standard">标准</string>
+    <string name="personalization_grid_density_comfortable">宽松</string>
     <string name="personalization_grid_lines_title">显示网格虚线</string>
     <string name="personalization_grid_lines_summary">在课表背景绘制节次与星期的虚线分隔</string>
     <string name="personalization_open_editor_title">课表外观编辑器</string>

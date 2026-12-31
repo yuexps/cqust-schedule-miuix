@@ -1,5 +1,6 @@
 package top.msfxp.schedule.ui.settings.subscreens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import top.yukonga.miuix.kmp.squircle.squircleBorder
@@ -9,27 +10,38 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 import org.jetbrains.compose.resources.stringResource
 import top.msfxp.schedule.data.model.AppMaterialTier
+import top.msfxp.schedule.data.model.ScheduleGridDensity
 import top.msfxp.schedule.data.model.CourseColor
 import top.msfxp.schedule.data.model.CourseEventWithMeta
 import top.msfxp.schedule.data.model.ScheduleGridCell
@@ -51,8 +63,10 @@ import top.msfxp.schedule.ui.schedule.components.ScheduleGrid
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.LocalMaterialTier
 import top.msfxp.schedule.util.isoDayOfWeekNumber
+import top.msfxp.schedule.util.nowLocalTime
 import top.msfxp.schedule.util.todayLocalDate
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -63,9 +77,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private const val PreviewDensityScale = 0.76f
-
-// 个性化沉浸式编辑器预览画布（等比缩放并复用真实顶栏与 ScheduleGrid）
+// 个性化沉浸式编辑器预览画布（按真机宽高比等比缩放，复用主课表顶栏与 ScheduleGrid）
 @Composable
 internal fun PersonalizationPreviewCard(
     pageMondayDate: LocalDate,
@@ -76,10 +88,14 @@ internal fun PersonalizationPreviewCard(
     wallpaperBitmap: ImageBitmap?,
     hasCustomWallpaper: Boolean,
     materialTier: AppMaterialTier,
+    gridDensity: ScheduleGridDensity = ScheduleGridDensity.STANDARD,
     showGridLines: Boolean,
     maskDim: Float,
     cardAlpha: Float,
     courseColors: List<CourseColor>,
+    previewScale: Float = 0.76f,
+    topInset: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
@@ -88,7 +104,7 @@ internal fun PersonalizationPreviewCard(
     val previewBackdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
     val baseDensity = LocalDensity.current
     val previewDensity = Density(
-        density = baseDensity.density * PreviewDensityScale,
+        density = baseDensity.density * previewScale,
         fontScale = baseDensity.fontScale
     )
 
@@ -140,13 +156,40 @@ internal fun PersonalizationPreviewCard(
                 }
             }
 
-            // 前景：按比例缩小渲染的真实课表首页
+            // 前景：按真机比例与叠放布局等比渲染真实课表首页（含极简状态栏与手势条）
             CompositionLocalProvider(LocalDensity provides previewDensity) {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = topInset)
+                    ) {
+                        ScheduleGrid(
+                        pageMondayDate = pageMondayDate,
+                        weekNumber = weekNumber,
+                        timeSlots = timeSlots,
+                        cells = cells,
+                        unarrangedCourses = unarrangedCourses,
+                        isCurrentWeek = true,
+                        courseColors = courseColors,
+                        cardAlpha = cardAlpha,
+                        sectionHeight = gridDensity.sectionHeightDp.dp,
+                        unarrangedTopPadding = gridDensity.unarrangedTopPaddingDp.dp,
+                        showGridLines = showGridLines,
+                        hasCustomWallpaper = hasCustomWallpaper && wallpaperBitmap != null,
+                        wallpaperBackdrop = if (enableCardWallpaperBlur) previewBackdrop else null,
+                        onCellClick = {},
+                        onUnarrangedCourseClick = {},
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = gridDensity.headerTopOffsetDp.dp)
+                    )
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 18.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = gridDensity.topBarVerticalPaddingDp.dp)
+                            .align(Alignment.TopCenter),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -166,49 +209,149 @@ internal fun PersonalizationPreviewCard(
                             )
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            AppIconButton(
-                                onClick = {},
-                                backdrop = if (enableCardWallpaperBlur) previewBackdrop else null
-                            ) {
-                                Icon(
-                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Download),
-                                    contentDescription = stringResource(Res.string.schedule_action_import),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            AppIconButton(
-                                onClick = {},
-                                backdrop = if (enableCardWallpaperBlur) previewBackdrop else null
-                            ) {
-                                Icon(
-                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
-                                    contentDescription = stringResource(Res.string.schedule_action_settings),
-                                    modifier = Modifier.size(24.dp)
-                                )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (hasCustomWallpaper && wallpaperBitmap != null) {
+                                AppIconButton(
+                                    onClick = {},
+                                    backdrop = if (enableCardWallpaperBlur) previewBackdrop else null
+                                ) {
+                                    Icon(
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Download),
+                                        contentDescription = stringResource(Res.string.schedule_action_import),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                                AppIconButton(
+                                    onClick = {},
+                                    backdrop = if (enableCardWallpaperBlur) previewBackdrop else null
+                                ) {
+                                    Icon(
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
+                                        contentDescription = stringResource(Res.string.schedule_action_settings),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            } else {
+                                IconButton(onClick = {}) {
+                                    Icon(
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Download),
+                                        contentDescription = stringResource(Res.string.schedule_action_import),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                                IconButton(onClick = {}) {
+                                    Icon(
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
+                                        contentDescription = stringResource(Res.string.schedule_action_settings),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
                             }
                         }
                     }
+                    }
 
-                    ScheduleGrid(
-                        pageMondayDate = pageMondayDate,
-                        weekNumber = weekNumber,
-                        timeSlots = timeSlots,
-                        cells = cells,
-                        unarrangedCourses = unarrangedCourses,
-                        isCurrentWeek = true,
-                        courseColors = courseColors,
-                        cardAlpha = cardAlpha,
-                        showGridLines = showGridLines,
-                        hasCustomWallpaper = hasCustomWallpaper && wallpaperBitmap != null,
-                        wallpaperBackdrop = if (enableCardWallpaperBlur) previewBackdrop else null,
-                        onCellClick = {},
-                        onUnarrangedCourseClick = {},
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
+                    // 顶部极简模拟状态栏（真实当前时间 + 信号与电池轮廓）
+                    if (topInset > 0.dp) {
+                        PreviewStatusBar(
+                            height = topInset,
+                            tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                            modifier = Modifier.align(Alignment.TopCenter)
+                        )
+                    }
+
+                    // 底部极简手势指示条（仅在检测到手势导航高度区间时显示）
+                    if (bottomInset > 0.dp && bottomInset < 36.dp) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 8.dp)
+                                .width(108.dp)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.30f))
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 预览卡片顶部极简状态栏装饰（真实时间 + 信号与电池简图）
+@Composable
+private fun PreviewStatusBar(
+    height: Dp,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    val timeText = remember {
+        val now = nowLocalTime()
+        "${now.hour.toString().padStart(2, '0')}:${now.minute.toString().padStart(2, '0')}"
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = timeText,
+            style = MiuixTheme.textStyles.footnote2.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            ),
+            color = tint,
+            modifier = Modifier.align(Alignment.CenterStart)
+        )
+
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Canvas(modifier = Modifier.size(width = 14.dp, height = 10.dp)) {
+                val barWidth = size.width / 6f
+                val gap = barWidth * 0.65f
+                val heights = floatArrayOf(0.35f, 0.55f, 0.78f, 1.0f)
+                heights.forEachIndexed { index, ratio ->
+                    val barHeight = size.height * ratio
+                    val x = index * (barWidth + gap)
+                    drawRoundRect(
+                        color = tint,
+                        topLeft = Offset(x, size.height - barHeight),
+                        size = Size(barWidth, barHeight),
+                        cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
                     )
                 }
+            }
+            Canvas(modifier = Modifier.size(width = 22.dp, height = 11.dp)) {
+                val strokePx = 1.2.dp.toPx()
+                val bodyWidth = size.width - 3.dp.toPx()
+                drawRoundRect(
+                    color = tint.copy(alpha = 0.85f),
+                    topLeft = Offset(strokePx / 2f, strokePx / 2f),
+                    size = Size(bodyWidth - strokePx, size.height - strokePx),
+                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                    style = Stroke(width = strokePx)
+                )
+                val fillMargin = 2.5.dp.toPx()
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(fillMargin, fillMargin),
+                    size = Size((bodyWidth - fillMargin * 2f) * 0.78f, size.height - fillMargin * 2f),
+                    cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+                )
+                drawRoundRect(
+                    color = tint.copy(alpha = 0.7f),
+                    topLeft = Offset(bodyWidth + 1.dp.toPx(), size.height * 0.30f),
+                    size = Size(2.dp.toPx(), size.height * 0.40f),
+                    cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
+                )
             }
         }
     }
