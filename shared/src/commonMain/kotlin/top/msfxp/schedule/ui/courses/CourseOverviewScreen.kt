@@ -89,6 +89,7 @@ import top.msfxp.schedule.shared.resources.pull_to_refresh_complete
 import top.msfxp.schedule.shared.resources.pull_to_refresh_pulling
 import top.msfxp.schedule.shared.resources.pull_to_refresh_refreshing
 import top.msfxp.schedule.shared.resources.pull_to_refresh_release
+import top.msfxp.schedule.ui.theme.appThemeDimens
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
@@ -390,7 +391,7 @@ private fun LazyListScope.courseOverviewItems(
                     .fillMaxWidth()
                     .magicOsCardSurface()
                     .animateItem(),
-                cornerRadius = 24.dp
+                cornerRadius = appThemeDimens().cardCorner
             ) {
                 Column(
                     modifier = Modifier
@@ -780,7 +781,7 @@ private fun UnmatchedExamCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .magicOsCardSurface(),
-                cornerRadius = 24.dp
+                cornerRadius = appThemeDimens().cardCorner
             ) {
         Column(
             modifier = Modifier

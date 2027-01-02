@@ -84,6 +84,7 @@ import top.msfxp.schedule.shared.resources.settings_semester_code_format
 import top.msfxp.schedule.shared.resources.settings_semester_display_format
 import top.msfxp.schedule.shared.resources.settings_sheet_switch_semester
 import top.msfxp.schedule.shared.resources.settings_title
+import top.msfxp.schedule.ui.theme.appThemeDimens
 import top.msfxp.schedule.ui.theme.AppBottomSheet
 import top.msfxp.schedule.ui.theme.AppDialog
 import top.msfxp.schedule.ui.theme.AppDialogButton
@@ -98,6 +99,7 @@ import top.msfxp.schedule.ui.theme.magicOsHeroBrush
 import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.msfxp.schedule.ui.theme.appGlassCardColor
 import top.msfxp.schedule.ui.theme.isMagicOsDark
+import top.msfxp.schedule.ui.theme.isMagicOsTheme
 import top.msfxp.schedule.util.daysInMonth
 import top.msfxp.schedule.util.formatYmd
 import top.msfxp.schedule.util.previousOrSameMonday
@@ -308,7 +310,121 @@ private fun UserProfileCard(
     onNavigateToLogin: () -> Unit,
     onLogoutClick: () -> Unit
 ) {
-    val heroShape = RoundedCornerShape(28.dp)
+    if (!isMagicOsTheme()) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .squircleClip(appThemeDimens().profileCorner)
+                .clickable(
+                    enabled = !settings.isLoggedIn || settings.studentId.isBlank(),
+                    onClick = onNavigateToLogin
+                ),
+            cornerRadius = appThemeDimens().cardCorner
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(MiuixTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (settings.isLoggedIn && settings.studentName.isNotBlank()) {
+                            settings.studentName.take(1)
+                        } else if (settings.isLoggedIn && settings.studentId.isNotBlank()) {
+                            settings.studentId.takeLast(2)
+                        } else {
+                            stringResource(Res.string.settings_avatar_default)
+                        },
+                        style = MiuixTheme.textStyles.title2.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = MiuixTheme.colorScheme.onPrimary
+                        )
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (settings.isLoggedIn && settings.studentId.isNotBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = settings.studentName.ifBlank { settings.studentId },
+                                style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
+                                color = MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                            if (settings.studentName.isNotBlank()) {
+                                Text(
+                                    text = "(${settings.studentId})",
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        if (settings.major.isNotBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = settings.major,
+                                    style = MiuixTheme.textStyles.footnote2.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = MiuixTheme.colorScheme.primary,
+                                    maxLines = 1
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = stringResource(Res.string.school_name),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = stringResource(Res.string.settings_login_prompt),
+                            style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
+                            color = MiuixTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = stringResource(Res.string.settings_login_sub_prompt),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                    }
+                }
+                if (settings.isLoggedIn && settings.studentId.isNotBlank()) {
+                    IconButton(onClick = onLogoutClick) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Import),
+                            contentDescription = stringResource(Res.string.settings_dialog_logout_title),
+                            modifier = Modifier.size(24.dp),
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+    val heroShape = RoundedCornerShape(appThemeDimens().profileCorner)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -460,7 +576,7 @@ private fun OverviewAndSemesterCard(
         modifier = Modifier
             .fillMaxWidth()
             .magicOsCardSurface(),
-        cornerRadius = 24.dp
+        cornerRadius = appThemeDimens().cardCorner
     ) {
         Row(
             modifier = Modifier
@@ -563,6 +679,7 @@ private fun MagicSettingIcon(
     lightTint: Color,
     darkTint: Color = lightTint
 ) {
+    if (!isMagicOsTheme()) return
     val dark = isMagicOsDark()
     val tint = if (dark) darkTint else lightTint
     Box(
@@ -598,7 +715,7 @@ private fun GeneralSettingsSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .magicOsCardSurface(),
-            cornerRadius = 24.dp
+            cornerRadius = appThemeDimens().cardCorner
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 ArrowPreference(
@@ -676,7 +793,7 @@ private fun AutomationSettingsSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .magicOsCardSurface(),
-            cornerRadius = 24.dp
+            cornerRadius = appThemeDimens().cardCorner
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (capabilities.supportsPreClassReminder) {
@@ -759,7 +876,7 @@ private fun AboutSection(onAboutClick: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .magicOsCardSurface(),
-            cornerRadius = 24.dp
+            cornerRadius = appThemeDimens().cardCorner
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 ArrowPreference(

@@ -65,12 +65,13 @@ import top.msfxp.schedule.shared.resources.personalization_section_wallpaper
 import top.msfxp.schedule.shared.resources.personalization_title
 import top.msfxp.schedule.shared.resources.personalization_wallpaper_custom_status
 import top.msfxp.schedule.shared.resources.personalization_wallpaper_default_status
-import top.msfxp.schedule.shared.resources.theme_style_dusk_summary
-import top.msfxp.schedule.shared.resources.theme_style_dusk_title
+import top.msfxp.schedule.shared.resources.theme_style_hyper_summary
+import top.msfxp.schedule.shared.resources.theme_style_hyper_title
 import top.msfxp.schedule.shared.resources.theme_style_in_use
-import top.msfxp.schedule.shared.resources.theme_style_morning_summary
-import top.msfxp.schedule.shared.resources.theme_style_morning_title
+import top.msfxp.schedule.shared.resources.theme_style_magic_summary
+import top.msfxp.schedule.shared.resources.theme_style_magic_title
 import top.msfxp.schedule.ui.settings.PersonalizationViewModel
+import top.msfxp.schedule.ui.theme.appThemeDimens
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
@@ -169,7 +170,7 @@ fun PersonalizationScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .magicOsCardSurface(),
-                        cornerRadius = 24.dp
+                        cornerRadius = appThemeDimens().cardCorner
                     ) {
                         ThemeStyleSelector(
                             selectedStyle = uiState.themeStyle,
@@ -186,7 +187,7 @@ fun PersonalizationScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .magicOsCardSurface(),
-                        cornerRadius = 24.dp
+                        cornerRadius = appThemeDimens().cardCorner
                     ) {
                         SwitchPreference(
                             title = stringResource(Res.string.personalization_glass_effect_title),
@@ -208,7 +209,7 @@ fun PersonalizationScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .magicOsCardSurface(),
-                        cornerRadius = 24.dp
+                        cornerRadius = appThemeDimens().cardCorner
                     ) {
                         Column(
                             modifier = Modifier
@@ -240,7 +241,7 @@ fun PersonalizationScreen(
                                             .squircleBorder(
                                                 width = 1.dp,
                                                 color = MiuixTheme.colorScheme.outline.copy(alpha = 0.16f),
-                                                cornerRadius = 16.dp
+                                                cornerRadius = appThemeDimens().cardCorner
                                             )
                                     )
                                 }
@@ -269,7 +270,7 @@ fun PersonalizationScreen(
                             Button(
                                 colors = ButtonDefaults.buttonColorsPrimary(),
                                 modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = 24.dp,
+                                cornerRadius = appThemeDimens().cardCorner,
                                 minHeight = 50.dp,
                                 onClick = onOpenEditor
                             ) {
@@ -286,7 +287,7 @@ fun PersonalizationScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .magicOsCardSurface(),
-                        cornerRadius = 24.dp
+                        cornerRadius = appThemeDimens().cardCorner
                     ) {
                         Column(
                             modifier = Modifier
@@ -351,8 +352,7 @@ fun PersonalizationScreen(
     }
 }
 
-
-// 两套 MagicOS 配色的选择卡片，点击后立即全局生效
+// 两种主题风格的选择卡片，点击后立即全局生效
 @Composable
 private fun ThemeStyleSelector(
     selectedStyle: AppThemeStyle,
@@ -370,12 +370,12 @@ private fun ThemeStyleSelector(
             val selected = style == selectedStyle
             val optionShape = RoundedCornerShape(18.dp)
             val title = when (style) {
-                AppThemeStyle.MORNING_BLUE -> stringResource(Res.string.theme_style_morning_title)
-                AppThemeStyle.DUSK_VIOLET -> stringResource(Res.string.theme_style_dusk_title)
+                AppThemeStyle.MAGIC_OS -> stringResource(Res.string.theme_style_magic_title)
+                AppThemeStyle.HYPER_OS -> stringResource(Res.string.theme_style_hyper_title)
             }
             val summary = when (style) {
-                AppThemeStyle.MORNING_BLUE -> stringResource(Res.string.theme_style_morning_summary)
-                AppThemeStyle.DUSK_VIOLET -> stringResource(Res.string.theme_style_dusk_summary)
+                AppThemeStyle.MAGIC_OS -> stringResource(Res.string.theme_style_magic_summary)
+                AppThemeStyle.HYPER_OS -> stringResource(Res.string.theme_style_hyper_summary)
             }
             Column(
                 modifier = Modifier
@@ -441,67 +441,117 @@ private fun ThemeStyleSelector(
     }
 }
 
-// 主题选项内的配色与胶囊顶栏示意
+// 主题选项内的微型界面示意
 @Composable
 private fun ThemeStylePreview(
     style: AppThemeStyle,
     modifier: Modifier = Modifier
 ) {
     val previewShape = RoundedCornerShape(14.dp)
-    val palette = when (style) {
-        AppThemeStyle.MORNING_BLUE -> listOf(Color(0xFFE7F0FF), Color(0xFFF1EDFF), Color(0xFFFFF0F8))
-        AppThemeStyle.DUSK_VIOLET -> listOf(Color(0xFFF0E8FF), Color(0xFFFAECFA), Color(0xFFFFF0EC))
-    }
-    val accent = when (style) {
-        AppThemeStyle.MORNING_BLUE -> Color(0xFF2C65F5)
-        AppThemeStyle.DUSK_VIOLET -> Color(0xFF7C5CE6)
-    }
-    val swatches = when (style) {
-        AppThemeStyle.MORNING_BLUE -> listOf(Color(0x73FFA0B5), Color(0x738FB4FF), Color(0x73B6A2FF))
-        AppThemeStyle.DUSK_VIOLET -> listOf(Color(0x73F2A8CE), Color(0x73B7A3FF), Color(0x73FFC3A6))
+    val backgroundModifier = when (style) {
+        AppThemeStyle.MAGIC_OS -> Modifier.background(
+            brush = Brush.linearGradient(
+                listOf(Color(0xFFE7F0FF), Color(0xFFF2EDFF), Color(0xFFFFF0F8))
+            ),
+            shape = previewShape
+        )
+        AppThemeStyle.HYPER_OS -> Modifier.background(Color(0xFFF7F7F7), previewShape)
     }
     Column(
         modifier = modifier
             .fillMaxWidth()
             .height(50.dp)
             .clip(previewShape)
-            .background(Brush.linearGradient(palette), previewShape)
+            .then(backgroundModifier)
             .padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(18.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.88f))
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Box(
+        if (style == AppThemeStyle.MAGIC_OS) {
+            Row(
                 modifier = Modifier
-                    .size(6.dp)
+                    .fillMaxWidth()
+                    .height(18.dp)
                     .clip(CircleShape)
-                    .background(accent)
-            )
-            Box(
-                modifier = Modifier
-                    .width(40.dp)
-                    .height(4.dp)
-                    .background(accent.copy(alpha = 0.22f), RoundedCornerShape(2.dp))
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            swatches.forEach { color ->
+                    .background(Color.White.copy(alpha = 0.88f))
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF2C65F5))
+                )
+                Box(
+                    modifier = Modifier
+                        .width(40.dp)
+                        .height(4.dp)
+                        .background(Color(0xFFCBD8F6), RoundedCornerShape(2.dp))
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(13.dp)
-                        .background(color, RoundedCornerShape(5.dp))
+                        .background(Color(0x73FFA0B5), RoundedCornerShape(5.dp))
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(13.dp)
+                        .background(Color(0x738FB4FF), RoundedCornerShape(5.dp))
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(13.dp)
+                        .background(Color(0x73B6A2FF), RoundedCornerShape(5.dp))
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(18.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.White)
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF3482FF))
+                )
+                Box(
+                    modifier = Modifier
+                        .width(42.dp)
+                        .height(4.dp)
+                        .background(Color(0xFFE4E4E4), RoundedCornerShape(1.dp))
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(13.dp)
+                        .background(Color.White, RoundedCornerShape(5.dp))
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(13.dp)
+                        .background(Color(0x1A3482FF), RoundedCornerShape(5.dp))
                 )
             }
         }

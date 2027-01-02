@@ -1,26 +1,17 @@
 # 重科课表 (CQUST Schedule Miuix)
 
-专为重庆科技大学学生打造的跨平台课表应用（Android + iOS），基于 Kotlin Multiplatform (KMP)、Compose Multiplatform 与 Miuix 构建，并采用荣耀 MagicOS 风格的晨雾蓝 / 暮光紫双配色主题。
+专为重庆科技大学学生打造的跨平台课表应用（Android + iOS），基于 Kotlin Multiplatform (KMP)、Compose Multiplatform 与小米 HyperOS / Miuix 设计风格构建。
 
 ## 核心特性
 
 - **教务极速同步**：支持统一身份认证（CAS、含图形验证码弹窗）与校外 WebVPN 隧道直连，并行化同步理论课表、集中实践/实验排课、考试安排与课程成绩（支持多培养项目/微专业合并）；
 - **考试、成绩与搜索**：课程总览页集成课程搜索、考试周次映射、座位号展示、标考/非标标记，以及学期 GPA 汇总与成绩分项；
-- **MagicOS 风格主题**：提供 **晨雾蓝** 与 **暮光紫** 两套完整、统一的 MagicOS 配色（均自动适配系统浅色 / 深色），可在「个性化设置 → 主题风格」中切换并自动保存。两套主题共享同一套悬浮胶囊顶栏、雾面渐变画布、24–28dp 圆角卡片、粉彩课程卡与彩色图标徽章；切换时采用单界面连续重定向动画，新主题从下方约 11dp 处轻移到位并由半透明淡入（约 340ms），快速连点会从当前进度继续收拢，最后一次选择生效。基于 Miuix 保留玻璃 / 纯色两档材质、全屏课表外观编辑器（草稿实时预览、网格虚线开关）、自定义壁纸库（最多 5 张）、原创校园涂鸦预置壁纸、16 色课程调色板与卡片不透明度微调；
-- **双端桌面小组件**：Android 提供今日课程（4×2）、今明课程（4×2）极简柔白小组件，iOS 提供 `CourseWidget` Extension，同节次课程合并展示；
+- **HyperOS / Miuix 质感**：基于 Miuix，默认保持 HyperOS 经典风格，支持玻璃/纯色两档材质与全屏课表外观编辑器（草稿实时预览、网格虚线开关）；支持自定义壁纸库（最多 5 张）、原创校园涂鸦预置壁纸、16 色课程调色板与卡片不透明度微调；
+- **可选 MagicOS 主题**：在「设置 → 个性化设置 → 主题风格」中可切换 MagicOS 晨雾主题并自动保存。MagicOS 使用荣耀蓝配色、24–28dp 卡片、胶囊顶栏与粉彩课程卡；玻璃材质仍由 Miuix Glass 组件驱动，顶栏、按钮与小组件保持 HyperOS 默认行为；
+- **双端桌面小组件**：Android 提供今日课程（4×2）、今明课程（4×2）极简柔白小组件，iOS 提供 CourseWidget Extension，同节次课程合并展示；
 - **课堂提醒与自动化**：课前横幅通知提醒（Android 精确闹钟 / iOS 7 天滑动窗口本地通知与前台通知展示），Android 端支持课中自动静音 / 勿扰模式（DND）与下课恢复；
 - **日历、调课与导航**：支持系统独立日历同步、课程移动/调换/停课与记录还原、校内教学楼地图步行导航，以及统一诊断日志查看/分享；
 - **纯净安全**：无广告、无推广，账号凭据经 AndroidKeyStore / iOS Keychain 加密存储于本地设备。
-
-## MagicOS 主题预览
-
-| 课表 · 浅色 | 课表 · 深色 |
-| --- | --- |
-| ![MagicOS 课表浅色主题](docs/screenshots/magic-os-schedule-light.png) | ![MagicOS 课表深色主题](docs/screenshots/magic-os-schedule-dark.png) |
-| 设置 · 浅色 | 课程总览 · 浅色 |
-| ![MagicOS 设置页](docs/screenshots/magic-os-settings-light.png) | ![MagicOS 课程总览页](docs/screenshots/magic-os-overview-light.png) |
-| 主题选择 · 晨雾蓝 | 主题选择 · 暮光紫 |
-| ![MagicOS 晨雾蓝主题选择](docs/screenshots/magic-os-personalization-light.png) | ![MagicOS 暮光紫主题选择](docs/screenshots/magic-os-personalization-dusk-light.png) |
 
 ## 技术栈
 

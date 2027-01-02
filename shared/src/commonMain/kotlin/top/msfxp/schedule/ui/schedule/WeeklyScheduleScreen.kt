@@ -88,6 +88,7 @@ import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.msfxp.schedule.ui.theme.currentMaterialTier
 import top.msfxp.schedule.ui.theme.magicOsBackground
+import top.msfxp.schedule.ui.theme.isMagicOsTheme
 import top.msfxp.schedule.util.plusWeeks
 import top.msfxp.schedule.util.previousOrSameMonday
 import top.msfxp.schedule.util.todayLocalDate
@@ -122,6 +123,7 @@ fun WeeklyScheduleScreen(
     val isForceUpdate by viewModel.isForceUpdate.collectAsState()
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val isMagicTheme = isMagicOsTheme()
     val snackbarHostState = remember { SnackbarHostState() }
     var lastHandledRefreshToken by remember { mutableIntStateOf(0) }
 
@@ -315,7 +317,7 @@ fun WeeklyScheduleScreen(
                     .fillMaxWidth()
                     .padding(top = innerPadding.calculateTopPadding())
                     .padding(
-                        horizontal = 20.dp,
+                        horizontal = if (isMagicTheme) 20.dp else 16.dp,
                         vertical = uiState.scheduleGridDensity.topBarVerticalPaddingDp.dp
                     )
                     .align(Alignment.TopCenter),
@@ -342,9 +344,9 @@ fun WeeklyScheduleScreen(
                         ),
                         style = MiuixTheme.textStyles.title2.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 29.sp,
-                            lineHeight = 35.sp,
-                            letterSpacing = (-0.4).sp
+                            fontSize = if (isMagicTheme) 29.sp else 22.sp,
+                            lineHeight = if (isMagicTheme) 35.sp else 28.sp,
+                            letterSpacing = if (isMagicTheme) (-0.4).sp else 0.3.sp
                         ),
                         color = MiuixTheme.colorScheme.onSurface
                     )
@@ -369,7 +371,7 @@ fun WeeklyScheduleScreen(
                         text = subtitleText,
                         style = MiuixTheme.textStyles.footnote1.copy(
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = if (isMagicTheme) FontWeight.Medium else FontWeight.Normal
                         ),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )

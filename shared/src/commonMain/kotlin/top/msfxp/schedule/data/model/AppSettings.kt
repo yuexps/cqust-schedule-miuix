@@ -6,14 +6,14 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 
-// 应用主题风格：两套统一的 MagicOS 配色方案
+// 应用主题风格：默认 HyperOS / Miuix，MagicOS 为可选主题
 enum class AppThemeStyle(val value: String) {
-    MORNING_BLUE("morning_blue"),
-    DUSK_VIOLET("dusk_violet");
+    HYPER_OS("hyper_os"),
+    MAGIC_OS("magic_os");
 
     companion object {
         fun fromString(value: String?): AppThemeStyle {
-            return entries.firstOrNull { it.value == value } ?: MORNING_BLUE
+            return entries.firstOrNull { it.value == value } ?: HYPER_OS
         }
     }
 }
@@ -100,7 +100,7 @@ data class AppSettings(
     val calendarRemindBeforeMinutes: Int = 15,
 
     // 个性化设置
-    val themeStyle: AppThemeStyle = AppThemeStyle.MORNING_BLUE,
+    val themeStyle: AppThemeStyle = AppThemeStyle.HYPER_OS,
     val materialTier: AppMaterialTier = AppMaterialTier.GLASS,
     val scheduleGridDensity: ScheduleGridDensity = ScheduleGridDensity.STANDARD,
     val showGridLines: Boolean = true,

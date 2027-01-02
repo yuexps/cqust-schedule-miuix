@@ -40,7 +40,7 @@ enum class PersonalizationMessage(val res: StringResource) {
 
 // 个性化设置界面状态
 data class PersonalizationUiState(
-    val themeStyle: AppThemeStyle = AppThemeStyle.MORNING_BLUE,
+    val themeStyle: AppThemeStyle = AppThemeStyle.HYPER_OS,
     val materialTier: AppMaterialTier = AppMaterialTier.GLASS,
     val scheduleGridDensity: ScheduleGridDensity = ScheduleGridDensity.STANDARD,
     val showGridLines: Boolean = true,
@@ -59,8 +59,6 @@ class PersonalizationViewModel(
 
     private val _message = MutableStateFlow<PersonalizationMessage?>(null)
     private val _customWallpapers = MutableStateFlow<List<CustomWallpaperEntry>>(emptyList())
-    private var pendingThemeStyle: AppThemeStyle? = null
-    private var themeUpdateJob: Job? = null
 
     val customWallpapers: StateFlow<List<CustomWallpaperEntry>> = _customWallpapers
     val wallpaperBitmapFlow: StateFlow<ImageBitmap?> = settingsRepository.wallpaperBitmapFlow
@@ -115,15 +113,8 @@ class PersonalizationViewModel(
 
     // 切换全局主题风格
     fun updateThemeStyle(style: AppThemeStyle) {
-        pendingThemeStyle = style
-        if (themeUpdateJob?.isActive == true) return
-        themeUpdateJob = viewModelScope.launch {
-            while (true) {
-                val target = pendingThemeStyle ?: break
-                pendingThemeStyle = null
-                settingsRepository.updateThemeStyle(target)
-                if (pendingThemeStyle == null) break
-            }
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.updateThemeStyle(style)
         }
     }
 

@@ -50,7 +50,9 @@ import top.msfxp.schedule.shared.resources.grade_summary_label_courses_entry
 import top.msfxp.schedule.shared.resources.grade_summary_label_credits
 import top.msfxp.schedule.shared.resources.grade_summary_label_gpa
 import top.msfxp.schedule.shared.resources.grade_unmatched_title
+import top.msfxp.schedule.ui.theme.appThemeDimens
 import top.msfxp.schedule.ui.theme.isMagicOsDark
+import top.msfxp.schedule.ui.theme.isMagicOsTheme
 import top.msfxp.schedule.ui.theme.magicOsCardSurface
 import top.msfxp.schedule.ui.theme.magicOsInsightBrush
 import top.yukonga.miuix.kmp.basic.Card
@@ -69,21 +71,30 @@ internal fun OverviewSummaryCard(
     onGradesClick: (() -> Unit)? = null
 ) {
     val emptyValue = stringResource(Res.string.grade_empty_value)
+    val dimens = appThemeDimens()
+    val cardCorner = dimens.overviewCorner
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .squircleClip(28.dp)
+            .squircleClip(cardCorner)
             .squircleBorder(
                 width = 1.dp,
-                color = if (isMagicOsDark()) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.82f),
-                cornerRadius = 28.dp
+                color = if (isMagicOsTheme()) {
+                    if (isMagicOsDark()) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.82f)
+                } else {
+                    MiuixTheme.colorScheme.outline.copy(alpha = 0.45f)
+                },
+                cornerRadius = cardCorner
             )
             .background(magicOsInsightBrush())
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 18.dp, horizontal = 6.dp),
+                .padding(
+                    vertical = dimens.overviewVerticalPadding,
+                    horizontal = dimens.overviewHorizontalPadding
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (gradeSummary != null) {
@@ -142,6 +153,7 @@ private fun SummaryMetricColumn(
     valueColor: Color = MiuixTheme.colorScheme.onSurface,
     onClick: (() -> Unit)? = null
 ) {
+    val dimens = appThemeDimens()
     Column(
         modifier = modifier
             .then(
@@ -165,7 +177,7 @@ private fun SummaryMetricColumn(
                 text = value,
                 style = MiuixTheme.textStyles.title2.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 25.sp
+                    fontSize = dimens.overviewMetricFontSize
                 ),
                 color = valueColor,
                 maxLines = 1
@@ -174,7 +186,10 @@ private fun SummaryMetricColumn(
         Spacer(modifier = Modifier.height(5.dp))
         Text(
             text = label,
-            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+            style = MiuixTheme.textStyles.footnote2.copy(
+                fontSize = dimens.overviewLabelFontSize,
+                fontWeight = FontWeight.Medium
+            ),
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             maxLines = 1
         )
@@ -184,11 +199,12 @@ private fun SummaryMetricColumn(
 // 指标卡垂直细分割线
 @Composable
 private fun SummaryMetricDivider() {
+    val dimens = appThemeDimens()
     Box(
         modifier = Modifier
             .width(1.dp)
-            .height(40.dp)
-            .background(MiuixTheme.colorScheme.outline.copy(alpha = 0.82f))
+            .height(dimens.overviewDividerHeight)
+            .background(MiuixTheme.colorScheme.outline.copy(alpha = dimens.overviewDividerAlpha))
     )
 }
 
@@ -484,7 +500,7 @@ internal fun UnmatchedGradeCard(grades: List<CourseGradeRecord>) {
         modifier = Modifier
             .fillMaxWidth()
             .magicOsCardSurface(),
-        cornerRadius = 24.dp
+        cornerRadius = appThemeDimens().cardCorner
     ) {
         Column(
             modifier = Modifier

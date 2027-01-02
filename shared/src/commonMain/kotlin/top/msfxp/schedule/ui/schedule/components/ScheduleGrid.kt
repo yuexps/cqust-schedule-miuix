@@ -68,6 +68,7 @@ import top.msfxp.schedule.shared.resources.schedule_grid_unarranged_desc
 import top.msfxp.schedule.shared.resources.schedule_grid_unarranged_title
 import top.msfxp.schedule.ui.theme.currentMaterialTier
 import top.msfxp.schedule.ui.theme.isMagicOsDark
+import top.msfxp.schedule.ui.theme.isMagicOsTheme
 import top.msfxp.schedule.ui.theme.magicOsCourseCardBackground
 import top.msfxp.schedule.util.minutesUntil
 import top.msfxp.schedule.util.nowLocalTime
@@ -188,7 +189,11 @@ fun ScheduleGrid(
                         // 背景网格分割线
                         if (showGridLines) {
                             val dividerColor = MiuixTheme.colorScheme.onSurface.copy(
-                                alpha = if (isMagicOsDark()) 0.10f else 0.055f
+                                alpha = if (isMagicOsTheme()) {
+                                    if (isMagicOsDark()) 0.10f else 0.055f
+                                } else {
+                                    0.12f
+                                }
                             )
                             val density = LocalDensity.current
                             val dashEffect = remember(density) {
@@ -265,6 +270,8 @@ private fun ScheduleGridHeader(
     hasCustomWallpaper: Boolean,
     wallpaperBackdrop: Backdrop?
 ) {
+    val isMagicTheme = isMagicOsTheme()
+    val highlightShape = remember { RoundedCornerShape(if (isMagicTheme) 16.dp else 10.dp) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -280,7 +287,10 @@ private fun ScheduleGridHeader(
         ) {
             Text(
                 text = "${pageMondayDate.month.number}",
-                style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold, fontSize = 17.sp),
+                style = MiuixTheme.textStyles.title3.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (isMagicTheme) 17.sp else 15.sp
+                ),
                 color = MiuixTheme.colorScheme.onSurface
             )
             Text(
@@ -295,15 +305,33 @@ private fun ScheduleGridHeader(
             val isToday = date == today
 
             val todayBgModifier = if (isToday) {
-                Modifier.background(MiuixTheme.colorScheme.primary)
+                if (isMagicTheme) {
+                    Modifier.background(MiuixTheme.colorScheme.primary)
+                } else if (hasCustomWallpaper && wallpaperBackdrop != null && currentMaterialTier() != AppMaterialTier.SOLID) {
+                    Modifier
+                        .textureBlur(
+                            backdrop = wallpaperBackdrop,
+                            shape = highlightShape,
+                            blurRadius = CardBlurRadiusDp,
+                            noiseCoefficient = 0f
+                        )
+                        .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.42f))
+                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                } else if (hasCustomWallpaper) {
+                    Modifier
+                        .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.50f))
+                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                } else {
+                    Modifier.background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                }
             } else Modifier
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 2.dp)
-                    .squircleClip(16.dp)
+                    .squircleClip(if (isMagicTheme) 16.dp else 10.dp)
                     .then(todayBgModifier)
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = if (isMagicTheme) 6.dp else 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -311,18 +339,25 @@ private fun ScheduleGridHeader(
                     text = dayShortHeaders[i],
                     style = MiuixTheme.textStyles.footnote2.copy(
                         fontSize = 12.sp,
-                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium
+                        fontWeight = if (isToday) FontWeight.Bold
+                        else if (isMagicTheme) FontWeight.Medium else FontWeight.Normal
                     ),
-                    color = if (isToday) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    color = if (isToday) {
+                        if (isMagicTheme) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.primary
+                    } else MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stringResource(Res.string.schedule_date_short_format, date.month.number, date.day),
                     style = MiuixTheme.textStyles.footnote2.copy(
-                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (isToday) FontWeight.Bold
+                        else if (isMagicTheme) FontWeight.Medium else FontWeight.Normal,
                         fontSize = 10.5.sp
                     ),
-                    color = if (isToday) MiuixTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
+                    color = if (isToday) {
+                        if (isMagicTheme) MiuixTheme.colorScheme.onPrimary.copy(alpha = 0.92f)
+                        else MiuixTheme.colorScheme.primary
+                    }
                     else MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
@@ -340,6 +375,8 @@ private fun ScheduleTimeColumn(
     hasCustomWallpaper: Boolean,
     wallpaperBackdrop: Backdrop?
 ) {
+    val isMagicTheme = isMagicOsTheme()
+    val highlightShape = remember { RoundedCornerShape(if (isMagicTheme) CardCornerRadius else 7.dp) }
     Column(
         modifier = Modifier.width(TimeColumnWidth),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -355,7 +392,24 @@ private fun ScheduleTimeColumn(
                 contentAlignment = Alignment.Center
             ) {
                 val currentSectionBgModifier = if (isCurrentSection) {
-                    Modifier.background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    if (isMagicTheme) {
+                        Modifier.background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    } else if (hasCustomWallpaper && wallpaperBackdrop != null && currentMaterialTier() != AppMaterialTier.SOLID) {
+                        Modifier
+                            .textureBlur(
+                                backdrop = wallpaperBackdrop,
+                                shape = highlightShape,
+                                blurRadius = CardBlurRadiusDp
+                            )
+                            .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.42f))
+                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                    } else if (hasCustomWallpaper) {
+                        Modifier
+                            .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.50f))
+                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                    } else {
+                        Modifier.background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                    }
                 } else Modifier
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -364,13 +418,14 @@ private fun ScheduleTimeColumn(
                         .fillMaxWidth()
                         .fillMaxHeight()
                         .padding(horizontal = 2.dp, vertical = 2.dp)
-                        .squircleClip(CardCornerRadius)
+                        .squircleClip(if (isMagicTheme) CardCornerRadius else 7.dp)
                         .then(currentSectionBgModifier)
                 ) {
                     Text(
                         text = section.toString(),
                         style = MiuixTheme.textStyles.body2.copy(
-                            fontWeight = if (isCurrentSection) FontWeight.Bold else FontWeight.Medium,
+                            fontWeight = if (isCurrentSection) FontWeight.Bold
+                            else if (isMagicTheme) FontWeight.Medium else FontWeight.SemiBold,
                             fontSize = 12.5.sp
                         ),
                         color = if (isCurrentSection) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
@@ -428,6 +483,7 @@ private fun ScheduleCellCard(
     }
     val colorIndex = exam?.let { cell.examColorIndex } ?: course?.colorIndex ?: 0
     val baseColor = courseColors.getCourseColor(colorIndex).light
+    val isMagicTheme = isMagicOsTheme()
     val materialTier = currentMaterialTier()
     val useWallpaperGlass = hasCustomWallpaper && wallpaperBackdrop != null && materialTier == AppMaterialTier.GLASS
     val effectiveAlpha = if (useWallpaperGlass) {
@@ -435,22 +491,34 @@ private fun ScheduleCellCard(
     } else {
         cardAlpha
     }
-    val cardColor = if (hasCustomWallpaper) {
-        val translucentAlpha = if (useWallpaperGlass) {
-            (effectiveAlpha * 0.58f).coerceIn(0.30f, 0.62f)
-        } else {
-            effectiveAlpha.coerceIn(0.28f, 0.72f)
+    val useMagicTranslucent = isMagicTheme && hasCustomWallpaper
+    val useWhiteText = !isMagicTheme || hasCustomWallpaper
+    val cardColor = when {
+        !isMagicTheme -> baseColor.copy(alpha = effectiveAlpha)
+        hasCustomWallpaper -> {
+            val translucentAlpha = if (useWallpaperGlass) {
+                (effectiveAlpha * 0.58f).coerceIn(0.30f, 0.62f)
+            } else {
+                effectiveAlpha.coerceIn(0.28f, 0.72f)
+            }
+            baseColor.copy(alpha = translucentAlpha)
         }
-        baseColor.copy(alpha = translucentAlpha)
-    } else {
-        magicOsCourseCardBackground(baseColor, cardAlpha)
+        else -> magicOsCourseCardBackground(baseColor, cardAlpha)
     }
-    val titleColor = if (hasCustomWallpaper) Color.White else MiuixTheme.colorScheme.onSurface
-    val bodyColor = if (hasCustomWallpaper) Color.White.copy(alpha = 0.88f) else titleColor.copy(alpha = 0.68f)
-    val subtleColor = if (hasCustomWallpaper) Color.White.copy(alpha = 0.74f) else titleColor.copy(alpha = 0.56f)
-    val badgeContainer = if (hasCustomWallpaper) Color.Black.copy(alpha = 0.24f) else baseColor.copy(alpha = 0.15f)
-    val badgeContentColor = if (hasCustomWallpaper) Color.White else titleColor.copy(alpha = 0.82f)
-    val cardCornerRadius = CardCornerRadius
+    val titleColor = if (!isMagicTheme || hasCustomWallpaper) Color.White else MiuixTheme.colorScheme.onSurface
+    val bodyColor = when {
+        !isMagicTheme -> Color.White.copy(alpha = 0.90f)
+        hasCustomWallpaper -> Color.White.copy(alpha = 0.88f)
+        else -> titleColor.copy(alpha = 0.68f)
+    }
+    val subtleColor = when {
+        !isMagicTheme -> Color.White.copy(alpha = 0.82f)
+        hasCustomWallpaper -> Color.White.copy(alpha = 0.74f)
+        else -> titleColor.copy(alpha = 0.56f)
+    }
+    val badgeContainer = if (useWhiteText) Color.Black.copy(alpha = 0.24f) else baseColor.copy(alpha = 0.15f)
+    val badgeContentColor = if (useWhiteText) Color.White else titleColor.copy(alpha = 0.82f)
+    val cardCornerRadius = if (isMagicTheme) CardCornerRadius else 7.dp
     val cardShape = rememberSquircleShape(RoundedCornerShape(cardCornerRadius))
     val roundedCardShape = RoundedCornerShape(cardCornerRadius)
     val titleMaxLines = when {
@@ -475,22 +543,26 @@ private fun ScheduleCellCard(
                         )
                         .background(cardColor, cardShape)
                         .edgeStroke(shape = cardShape, stroke = GlassEdgeStrokes.SmallLight)
-                } else if (hasCustomWallpaper) {
+                } else if (useMagicTranslucent) {
                     Modifier
                         .squircleClip(cardCornerRadius)
                         .background(cardColor)
                         .border(0.75.dp, Color.White.copy(alpha = 0.26f), roundedCardShape)
-                } else {
+                } else if (isMagicTheme) {
                     Modifier
                         .squircleClip(cardCornerRadius)
                         .background(cardColor)
                         .border(0.75.dp, baseColor.copy(alpha = 0.18f), roundedCardShape)
+                } else {
+                    Modifier
+                        .squircleClip(cardCornerRadius)
+                        .background(cardColor)
                 }
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 6.dp)
     ) {
-        if (!hasCustomWallpaper) {
+        if (isMagicTheme && !hasCustomWallpaper) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -595,6 +667,7 @@ private fun ScheduleUnarrangedCourseSection(
     topPadding: Dp,
     onUnarrangedCourseClick: (CourseEventWithMeta) -> Unit
 ) {
+    val isMagicTheme = isMagicOsTheme()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -626,45 +699,76 @@ private fun ScheduleUnarrangedCourseSection(
                 key = { "${it.courseId}_${it.courseType}_${it.id}" }
             ) { ev ->
                 val baseColor = courseColors.getCourseColor(ev.colorIndex).light
-                val cardBg = magicOsCourseCardBackground(baseColor, cardAlpha)
-                val contentColor = MiuixTheme.colorScheme.onSurface
+                val cardBg = if (isMagicTheme) {
+                    magicOsCourseCardBackground(baseColor, cardAlpha)
+                } else {
+                    baseColor.copy(alpha = cardAlpha)
+                }
+                val contentColor = if (isMagicTheme) MiuixTheme.colorScheme.onSurface else Color.White
 
                 Card(
                     modifier = Modifier
-                        .width(154.dp)
-                        .height(64.dp)
+                        .width(if (isMagicTheme) 154.dp else 135.dp)
+                        .height(if (isMagicTheme) 64.dp else 56.dp)
                         .clickable { onUnarrangedCourseClick(ev) },
-                    cornerRadius = 18.dp,
-                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    cornerRadius = if (isMagicTheme) 18.dp else 7.dp,
+                    insideMargin = if (isMagicTheme) {
+                        PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    } else {
+                        PaddingValues(horizontal = 9.dp, vertical = 6.dp)
+                    },
                     colors = CardDefaults.defaultColors(color = cardBg, contentColor = contentColor)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(3.dp)
-                                .height(32.dp)
-                                .background(baseColor, RoundedCornerShape(2.dp))
-                        )
+                    if (isMagicTheme) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(32.dp)
+                                    .background(baseColor, RoundedCornerShape(2.dp))
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = ev.courseName,
+                                    style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 15.sp),
+                                    color = contentColor,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = ev.teacher.ifBlank { stringResource(Res.string.schedule_grid_unarranged_desc) },
+                                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 9.5.sp),
+                                    color = contentColor.copy(alpha = 0.58f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    } else {
                         Column(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.Center
                         ) {
                             Text(
                                 text = ev.courseName,
-                                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 15.sp),
+                                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 13.5.sp),
                                 color = contentColor,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(modifier = Modifier.height(3.dp))
+                            Spacer(modifier = Modifier.height(2.5.dp))
                             Text(
                                 text = ev.teacher.ifBlank { stringResource(Res.string.schedule_grid_unarranged_desc) },
-                                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 9.5.sp),
-                                color = contentColor.copy(alpha = 0.58f),
+                                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 9.sp),
+                                color = contentColor.copy(alpha = 0.88f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
