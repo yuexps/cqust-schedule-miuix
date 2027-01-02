@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.msfxp.schedule.data.model.AppMaterialTier
 import top.msfxp.schedule.data.model.AppSettings
+import top.msfxp.schedule.data.model.AppThemeStyle
 import top.msfxp.schedule.data.model.AutoControlMode
 import top.msfxp.schedule.data.model.ScheduleGridDensity
 import top.msfxp.schedule.platform.PlatformWallpaperStorage
@@ -112,6 +113,7 @@ class SettingsRepository(
             prefs[AppSettings.KEY_AUTO_CONTROL_MODE] = updated.autoControlMode.value
             prefs[AppSettings.KEY_AUTO_SYNC_TO_CALENDAR] = updated.autoSyncToCalendar
             prefs[AppSettings.KEY_CALENDAR_REMIND_BEFORE_MINUTES] = updated.calendarRemindBeforeMinutes
+            prefs[AppSettings.KEY_THEME_STYLE] = updated.themeStyle.value
             prefs[AppSettings.KEY_MATERIAL_TIER] = updated.materialTier.value
             prefs[AppSettings.KEY_SCHEDULE_GRID_DENSITY] = updated.scheduleGridDensity.value
             prefs[AppSettings.KEY_SHOW_GRID_LINES] = updated.showGridLines
@@ -231,6 +233,10 @@ class SettingsRepository(
 
     suspend fun updateMaterialTier(tier: AppMaterialTier) {
         dataStore.edit { it[AppSettings.KEY_MATERIAL_TIER] = tier.value }
+    }
+
+    suspend fun updateThemeStyle(style: AppThemeStyle) {
+        dataStore.edit { it[AppSettings.KEY_THEME_STYLE] = style.value }
     }
 
     suspend fun updateScheduleGridDensity(density: ScheduleGridDensity) {

@@ -92,6 +92,7 @@ import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.ui.theme.appLayerBackdrop
+import top.msfxp.schedule.ui.theme.magicOsBackground
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -218,7 +219,7 @@ fun WidgetSettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .appLayerBackdrop(backdrop)
-                    .background(surfaceColor)
+                    .magicOsBackground()
                     .overScrollVertical()
                     .scrollEndHaptic()
             ) {

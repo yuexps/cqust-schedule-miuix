@@ -6,6 +6,18 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 
+// 应用主题风格：默认 HyperOS / Miuix，MagicOS 为可选主题
+enum class AppThemeStyle(val value: String) {
+    HYPER_OS("hyper_os"),
+    MAGIC_OS("magic_os");
+
+    companion object {
+        fun fromString(value: String?): AppThemeStyle {
+            return entries.firstOrNull { it.value == value } ?: HYPER_OS
+        }
+    }
+}
+
 // 应用界面材质档位：玻璃或纯色
 enum class AppMaterialTier(val value: String) {
     GLASS("glass"),
@@ -88,6 +100,7 @@ data class AppSettings(
     val calendarRemindBeforeMinutes: Int = 15,
 
     // 个性化设置
+    val themeStyle: AppThemeStyle = AppThemeStyle.HYPER_OS,
     val materialTier: AppMaterialTier = AppMaterialTier.GLASS,
     val scheduleGridDensity: ScheduleGridDensity = ScheduleGridDensity.STANDARD,
     val showGridLines: Boolean = true,
@@ -124,6 +137,7 @@ data class AppSettings(
         val KEY_AUTO_SYNC_TO_CALENDAR = booleanPreferencesKey("auto_sync_to_calendar")
         val KEY_CALENDAR_REMIND_BEFORE_MINUTES = intPreferencesKey("calendar_remind_before_minutes")
 
+        val KEY_THEME_STYLE = stringPreferencesKey("theme_style")
         val KEY_MATERIAL_TIER = stringPreferencesKey("material_tier")
         val KEY_SCHEDULE_GRID_DENSITY = stringPreferencesKey("schedule_grid_density")
         val KEY_SHOW_GRID_LINES = booleanPreferencesKey("show_grid_lines")
@@ -157,6 +171,7 @@ data class AppSettings(
                 autoControlMode = AutoControlMode.fromString(prefs[KEY_AUTO_CONTROL_MODE]),
                 autoSyncToCalendar = prefs[KEY_AUTO_SYNC_TO_CALENDAR] ?: false,
                 calendarRemindBeforeMinutes = prefs[KEY_CALENDAR_REMIND_BEFORE_MINUTES] ?: 15,
+                themeStyle = AppThemeStyle.fromString(prefs[KEY_THEME_STYLE]),
                 materialTier = AppMaterialTier.fromString(prefs[KEY_MATERIAL_TIER]),
                 scheduleGridDensity = ScheduleGridDensity.fromString(prefs[KEY_SCHEDULE_GRID_DENSITY]),
                 showGridLines = prefs[KEY_SHOW_GRID_LINES] ?: true,

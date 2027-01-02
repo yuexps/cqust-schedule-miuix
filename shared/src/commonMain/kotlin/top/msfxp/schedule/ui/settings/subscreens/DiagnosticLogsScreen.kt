@@ -42,6 +42,7 @@ import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.ui.theme.appLayerBackdrop
+import top.msfxp.schedule.ui.theme.magicOsBackground
 import top.msfxp.schedule.util.AppLogger
 import top.msfxp.schedule.util.LogLevel
 import top.yukonga.miuix.kmp.basic.Card
@@ -148,7 +149,7 @@ fun DiagnosticLogsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .appLayerBackdrop(backdrop)
-                .background(surfaceColor)
+                .magicOsBackground()
         ) {
             if (logs.isEmpty()) {
                 Box(

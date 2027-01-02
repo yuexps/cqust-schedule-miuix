@@ -62,6 +62,7 @@ import top.msfxp.schedule.shared.resources.schedule_title_week_format
 import top.msfxp.schedule.ui.schedule.components.ScheduleGrid
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.LocalMaterialTier
+import top.msfxp.schedule.ui.theme.magicOsBackground
 import top.msfxp.schedule.util.isoDayOfWeekNumber
 import top.msfxp.schedule.util.nowLocalTime
 import top.msfxp.schedule.util.todayLocalDate
@@ -138,7 +139,7 @@ internal fun PersonalizationPreviewCard(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (enableCardWallpaperBlur) Modifier.layerBackdrop(previewBackdrop) else Modifier)
-                    .background(surfaceColor)
+                    .magicOsBackground()
             ) {
                 if (hasCustomWallpaper && wallpaperBitmap != null) {
                     Image(
@@ -198,7 +199,7 @@ internal fun PersonalizationPreviewCard(
                                 text = dateText,
                                 style = MiuixTheme.textStyles.title1.copy(
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 24.sp
+                                    fontSize = 27.sp
                                 ),
                                 color = MiuixTheme.colorScheme.onSurface
                             )
@@ -213,42 +214,25 @@ internal fun PersonalizationPreviewCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            if (hasCustomWallpaper && wallpaperBitmap != null) {
-                                AppIconButton(
-                                    onClick = {},
-                                    backdrop = if (enableCardWallpaperBlur) previewBackdrop else null
-                                ) {
-                                    Icon(
-                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Download),
-                                        contentDescription = stringResource(Res.string.schedule_action_import),
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                                AppIconButton(
-                                    onClick = {},
-                                    backdrop = if (enableCardWallpaperBlur) previewBackdrop else null
-                                ) {
-                                    Icon(
-                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
-                                        contentDescription = stringResource(Res.string.schedule_action_settings),
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            } else {
-                                IconButton(onClick = {}) {
-                                    Icon(
-                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Download),
-                                        contentDescription = stringResource(Res.string.schedule_action_import),
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                                IconButton(onClick = {}) {
-                                    Icon(
-                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
-                                        contentDescription = stringResource(Res.string.schedule_action_settings),
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
+                            AppIconButton(
+                                onClick = {},
+                                backdrop = if (enableCardWallpaperBlur) previewBackdrop else null
+                            ) {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Download),
+                                    contentDescription = stringResource(Res.string.schedule_action_import),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            AppIconButton(
+                                onClick = {},
+                                backdrop = if (enableCardWallpaperBlur) previewBackdrop else null
+                            ) {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
+                                    contentDescription = stringResource(Res.string.schedule_action_settings),
+                                    modifier = Modifier.size(24.dp)
+                                )
                             }
                         }
                     }

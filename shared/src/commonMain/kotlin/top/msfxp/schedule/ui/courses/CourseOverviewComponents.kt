@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,8 +50,14 @@ import top.msfxp.schedule.shared.resources.grade_summary_label_courses_entry
 import top.msfxp.schedule.shared.resources.grade_summary_label_credits
 import top.msfxp.schedule.shared.resources.grade_summary_label_gpa
 import top.msfxp.schedule.shared.resources.grade_unmatched_title
+import top.msfxp.schedule.ui.theme.appThemeDimens
+import top.msfxp.schedule.ui.theme.isMagicOsDark
+import top.msfxp.schedule.ui.theme.isMagicOsTheme
+import top.msfxp.schedule.ui.theme.magicOsCardSurface
+import top.msfxp.schedule.ui.theme.magicOsInsightBrush
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -64,14 +71,30 @@ internal fun OverviewSummaryCard(
     onGradesClick: (() -> Unit)? = null
 ) {
     val emptyValue = stringResource(Res.string.grade_empty_value)
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp
+    val dimens = appThemeDimens()
+    val cardCorner = dimens.overviewCorner
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .squircleClip(cardCorner)
+            .squircleBorder(
+                width = 1.dp,
+                color = if (isMagicOsTheme()) {
+                    if (isMagicOsDark()) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.82f)
+                } else {
+                    MiuixTheme.colorScheme.outline.copy(alpha = 0.45f)
+                },
+                cornerRadius = cardCorner
+            )
+            .background(magicOsInsightBrush())
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp, horizontal = 4.dp),
+                .padding(
+                    vertical = dimens.overviewVerticalPadding,
+                    horizontal = dimens.overviewHorizontalPadding
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (gradeSummary != null) {
@@ -130,6 +153,7 @@ private fun SummaryMetricColumn(
     valueColor: Color = MiuixTheme.colorScheme.onSurface,
     onClick: (() -> Unit)? = null
 ) {
+    val dimens = appThemeDimens()
     Column(
         modifier = modifier
             .then(
@@ -153,16 +177,19 @@ private fun SummaryMetricColumn(
                 text = value,
                 style = MiuixTheme.textStyles.title2.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
+                    fontSize = dimens.overviewMetricFontSize
                 ),
                 color = valueColor,
                 maxLines = 1
             )
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(5.dp))
         Text(
             text = label,
-            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+            style = MiuixTheme.textStyles.footnote2.copy(
+                fontSize = dimens.overviewLabelFontSize,
+                fontWeight = FontWeight.Medium
+            ),
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             maxLines = 1
         )
@@ -172,11 +199,12 @@ private fun SummaryMetricColumn(
 // 指标卡垂直细分割线
 @Composable
 private fun SummaryMetricDivider() {
+    val dimens = appThemeDimens()
     Box(
         modifier = Modifier
             .width(1.dp)
-            .height(34.dp)
-            .background(MiuixTheme.colorScheme.outline.copy(alpha = 0.2f))
+            .height(dimens.overviewDividerHeight)
+            .background(MiuixTheme.colorScheme.outline.copy(alpha = dimens.overviewDividerAlpha))
     )
 }
 
@@ -372,7 +400,7 @@ internal fun CourseGradeSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .squircleClip(12.dp)
-                .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+            .background(MiuixTheme.colorScheme.surfaceVariant)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -447,6 +475,7 @@ internal fun GpaPillBadge(
     gpaText: String,
     containerColor: Color
 ) {
+    val contentColor = if (containerColor.luminance() > 0.38f) Color(0xFF101828) else Color.White
     Box(
         modifier = Modifier
             .squircleClip(10.dp)
@@ -459,7 +488,7 @@ internal fun GpaPillBadge(
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.sp
             ),
-            color = Color.White
+            color = contentColor
         )
     }
 }
@@ -468,8 +497,10 @@ internal fun GpaPillBadge(
 @Composable
 internal fun UnmatchedGradeCard(grades: List<CourseGradeRecord>) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp
+        modifier = Modifier
+            .fillMaxWidth()
+            .magicOsCardSurface(),
+        cornerRadius = appThemeDimens().cardCorner
     ) {
         Column(
             modifier = Modifier
@@ -491,7 +522,7 @@ internal fun UnmatchedGradeCard(grades: List<CourseGradeRecord>) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .squircleClip(12.dp)
-                        .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                        .background(MiuixTheme.colorScheme.surfaceVariant)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically

@@ -87,6 +87,8 @@ import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.msfxp.schedule.ui.theme.currentMaterialTier
+import top.msfxp.schedule.ui.theme.magicOsBackground
+import top.msfxp.schedule.ui.theme.isMagicOsTheme
 import top.msfxp.schedule.util.plusWeeks
 import top.msfxp.schedule.util.previousOrSameMonday
 import top.msfxp.schedule.util.todayLocalDate
@@ -121,6 +123,7 @@ fun WeeklyScheduleScreen(
     val isForceUpdate by viewModel.isForceUpdate.collectAsState()
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val isMagicTheme = isMagicOsTheme()
     val snackbarHostState = remember { SnackbarHostState() }
     var lastHandledRefreshToken by remember { mutableIntStateOf(0) }
 
@@ -313,7 +316,10 @@ fun WeeklyScheduleScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = innerPadding.calculateTopPadding())
-                    .padding(horizontal = 16.dp, vertical = uiState.scheduleGridDensity.topBarVerticalPaddingDp.dp)
+                    .padding(
+                        horizontal = if (isMagicTheme) 20.dp else 16.dp,
+                        vertical = uiState.scheduleGridDensity.topBarVerticalPaddingDp.dp
+                    )
                     .align(Alignment.TopCenter),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -338,8 +344,9 @@ fun WeeklyScheduleScreen(
                         ),
                         style = MiuixTheme.textStyles.title2.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp,
-                            letterSpacing = 0.3.sp
+                            fontSize = if (isMagicTheme) 29.sp else 22.sp,
+                            lineHeight = if (isMagicTheme) 35.sp else 28.sp,
+                            letterSpacing = if (isMagicTheme) (-0.4).sp else 0.3.sp
                         ),
                         color = MiuixTheme.colorScheme.onSurface
                     )
@@ -362,7 +369,10 @@ fun WeeklyScheduleScreen(
 
                     Text(
                         text = subtitleText,
-                        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 13.sp),
+                        style = MiuixTheme.textStyles.footnote1.copy(
+                            fontSize = 13.sp,
+                            fontWeight = if (isMagicTheme) FontWeight.Medium else FontWeight.Normal
+                        ),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 }
@@ -379,14 +389,8 @@ fun WeeklyScheduleScreen(
                             viewModel.onImportOrSyncClicked(onNeedLogin = onNavigateToLogin)
                         }
                     }
-                    if (uiState.hasCustomWallpaper) {
-                        AppIconButton(backdrop = backdrop, onClick = syncOnClick) {
-                            SyncActionIcon(isSyncing = uiState.isSyncing, isLoggedIn = uiState.isLoggedIn)
-                        }
-                    } else {
-                        IconButton(onClick = syncOnClick) {
-                            SyncActionIcon(isSyncing = uiState.isSyncing, isLoggedIn = uiState.isLoggedIn)
-                        }
+                    AppIconButton(backdrop = backdrop, onClick = syncOnClick) {
+                        SyncActionIcon(isSyncing = uiState.isSyncing, isLoggedIn = uiState.isLoggedIn)
                     }
 
                     // 设置按钮
@@ -394,22 +398,12 @@ fun WeeklyScheduleScreen(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onNavigateToSettings()
                     }
-                    if (uiState.hasCustomWallpaper) {
-                        AppIconButton(backdrop = backdrop, onClick = settingsOnClick) {
-                            Icon(
-                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
-                                contentDescription = stringResource(Res.string.schedule_action_settings),
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    } else {
-                        IconButton(onClick = settingsOnClick) {
-                            Icon(
-                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
-                                contentDescription = stringResource(Res.string.schedule_action_settings),
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
+                    AppIconButton(backdrop = backdrop, onClick = settingsOnClick) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
+                            contentDescription = stringResource(Res.string.schedule_action_settings),
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
                 }
             }
@@ -545,22 +539,24 @@ private fun ScheduleWallpaperBackground(
         label = "wallpaper_fade"
     )
     val currentWallpaper = wallpaperBitmap
-    if (currentWallpaper != null && wallpaperAlpha > 0f) {
-        Image(
-            bitmap = currentWallpaper,
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = wallpaperAlpha },
-            contentScale = ContentScale.Crop
-        )
-        // 遮罩色随文字反色：深色主题用黑遮罩，浅色主题用白遮罩
-        val maskColor = if (MiuixTheme.colorScheme.onSurface.luminance() > 0.5f) Color.Black else Color.White
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(maskColor.copy(alpha = wallpaperMaskDim * wallpaperAlpha))
-        )
+    Box(modifier = Modifier.fillMaxSize().magicOsBackground()) {
+        if (currentWallpaper != null && wallpaperAlpha > 0f) {
+            Image(
+                bitmap = currentWallpaper,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = wallpaperAlpha },
+                contentScale = ContentScale.Crop
+            )
+            // 遮罩色随文字反色：深色主题用黑遮罩，浅色主题用白遮罩
+            val maskColor = if (MiuixTheme.colorScheme.onSurface.luminance() > 0.5f) Color.Black else Color.White
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(maskColor.copy(alpha = wallpaperMaskDim * wallpaperAlpha))
+            )
+        }
     }
 }
 

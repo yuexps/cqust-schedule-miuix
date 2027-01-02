@@ -89,10 +89,13 @@ import top.msfxp.schedule.shared.resources.pull_to_refresh_complete
 import top.msfxp.schedule.shared.resources.pull_to_refresh_pulling
 import top.msfxp.schedule.shared.resources.pull_to_refresh_refreshing
 import top.msfxp.schedule.shared.resources.pull_to_refresh_release
+import top.msfxp.schedule.ui.theme.appThemeDimens
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.magicOsBackground
+import top.msfxp.schedule.ui.theme.magicOsCardSurface
 import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.msfxp.schedule.util.isoDayOfWeekNumber
 import top.yukonga.miuix.kmp.basic.Card
@@ -223,7 +226,7 @@ fun CourseOverviewScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .appLayerBackdrop(backdrop)
-                .background(surfaceColor)
+                .magicOsBackground()
         ) {
             if (uiState.isLoading) {
                 Box(
@@ -386,8 +389,9 @@ private fun LazyListScope.courseOverviewItems(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .squircleClip(16.dp)
-                    .animateItem()
+                    .magicOsCardSurface()
+                    .animateItem(),
+                cornerRadius = appThemeDimens().cardCorner
             ) {
                 Column(
                     modifier = Modifier
@@ -542,7 +546,7 @@ private fun CourseSlotListBlock(
         modifier = modifier
             .fillMaxWidth()
             .squircleClip(12.dp)
-            .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+            .background(MiuixTheme.colorScheme.surfaceVariant)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -773,11 +777,12 @@ private fun UnmatchedExamCard(
     exams: List<ExamRecord>,
     dayNames: List<String>
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .squircleClip(16.dp)
-    ) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .magicOsCardSurface(),
+                cornerRadius = appThemeDimens().cardCorner
+            ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
