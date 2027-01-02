@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -111,6 +112,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun WeeklyScheduleScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToLogin: () -> Unit,
+    externalRefreshToken: Int = 0,
     viewModel: WeeklyScheduleViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -120,6 +122,15 @@ fun WeeklyScheduleScreen(
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var lastHandledRefreshToken by remember { mutableIntStateOf(0) }
+
+    // 响应桌面快捷方式的一次性课表刷新请求
+    LaunchedEffect(uiState.isReady, externalRefreshToken) {
+        if (uiState.isReady && externalRefreshToken > lastHandledRefreshToken) {
+            lastHandledRefreshToken = externalRefreshToken
+            viewModel.onImportOrSyncClicked(onNeedLogin = onNavigateToLogin)
+        }
+    }
 
     val today = remember { todayLocalDate() }
     val thisMonday = remember(today) {

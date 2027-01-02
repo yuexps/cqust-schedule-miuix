@@ -1,5 +1,6 @@
 package top.msfxp.schedule
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -24,8 +25,20 @@ import top.msfxp.schedule.util.ioDispatcher
 import top.msfxp.schedule.util.iosCoroutineExceptionHandler
 
 private var isIosInitialized = false
+private val pendingIosShortcutAction = mutableStateOf<AppShortcutAction?>(null)
 private val iosLifecycleScope =
     CoroutineScope(SupervisorJob() + iosCoroutineExceptionHandler + ioDispatcher)
+
+// 接收 iOS 主屏幕长按快捷方式类型并派发到 Compose 根导航
+fun handleIosShortcut(type: String) {
+    val action = when (type) {
+        "top.msfxp.schedule.shortcut.refresh" -> AppShortcutAction.REFRESH_SCHEDULE
+        "top.msfxp.schedule.shortcut.widgets" -> AppShortcutAction.OPEN_WIDGETS
+        "top.msfxp.schedule.shortcut.grades" -> AppShortcutAction.OPEN_GRADES
+        else -> null
+    } ?: return
+    pendingIosShortcutAction.value = action
+}
 
 // 初始化 iOS 端 Koin 依赖注入与系统服务
 fun initIosDependencies() {
@@ -80,6 +93,10 @@ fun MainViewController(): UIViewController {
         calendarSync = { onBack -> IosCalendarSyncScreen(onBack = onBack) }
     )
     return ComposeUIViewController {
-        App(platformSubScreens)
+        App(
+            platformSubScreens = platformSubScreens,
+            shortcutAction = pendingIosShortcutAction.value,
+            onShortcutConsumed = { pendingIosShortcutAction.value = null }
+        )
     }
 }

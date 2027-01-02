@@ -23,6 +23,13 @@ data class PlatformMapAppItem(
     val icon: ImageBitmap? = null
 )
 
+// 桌面小组件规格标识（供 Android 一键固定到桌面使用）
+enum class DesktopWidgetType {
+    TODAY_TOMORROW_4X2,
+    TODAY_4X2,
+    COMPACT_2X2
+}
+
 // 外部链接、剪贴板、Toast 与地图导航平台处理器接口
 interface PlatformExternalHandler {
     fun openBrowser(url: String): Boolean
@@ -34,6 +41,7 @@ interface PlatformExternalHandler {
     fun openMapWalkingNavigation(type: MapAppType, destination: String): Boolean
     fun requestRefreshWidgets(): Boolean = false
     fun requestPreviewMockWidgets(): Boolean = false
+    fun requestPinWidget(type: DesktopWidgetType): Boolean = false
     fun isWidgetExtensionAvailable(): Boolean = true
     fun isWidgetDataSharingAvailable(): Boolean = true
 }
@@ -77,6 +85,7 @@ object PlatformExternalActions : PlatformExternalHandler {
         delegate.openMapWalkingNavigation(type, destination)
     override fun requestRefreshWidgets(): Boolean = delegate.requestRefreshWidgets()
     override fun requestPreviewMockWidgets(): Boolean = delegate.requestPreviewMockWidgets()
+    override fun requestPinWidget(type: DesktopWidgetType): Boolean = delegate.requestPinWidget(type)
     override fun isWidgetExtensionAvailable(): Boolean = delegate.isWidgetExtensionAvailable()
     override fun isWidgetDataSharingAvailable(): Boolean = delegate.isWidgetDataSharingAvailable()
 }
@@ -91,6 +100,7 @@ private object NoOpPlatformExternalHandler : PlatformExternalHandler {
     override fun openMapWalkingNavigation(type: MapAppType, destination: String): Boolean = false
     override fun requestRefreshWidgets(): Boolean = false
     override fun requestPreviewMockWidgets(): Boolean = false
+    override fun requestPinWidget(type: DesktopWidgetType): Boolean = false
     override fun isWidgetExtensionAvailable(): Boolean = false
     override fun isWidgetDataSharingAvailable(): Boolean = false
 }

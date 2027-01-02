@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -96,6 +98,12 @@ class CellDetailEditMenuState(
     var show by mutableStateOf(false)
     var entry by mutableStateOf<DropdownEntry?>(null)
     var anchorIcon by mutableStateOf<ImageVector?>(null)
+    var sessionId by mutableIntStateOf(0)
+
+    fun resetSession() {
+        show = false
+        sessionId++
+    }
 }
 
 @Composable
@@ -113,21 +121,24 @@ fun BoxScope.CellDetailEditMenuOverlay(
     val entry = state.entry
     val icon = state.anchorIcon
     if (currentMaterialTier() == AppMaterialTier.GLASS && entry != null && icon != null) {
-        GlassIconDropdownMenu(
-            show = state.show,
-            onDismissRequest = { state.show = false },
-            anchor = state.anchor,
-            anchorContent = {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp)
-                )
-            },
-            entry = entry,
-            backdrop = backdrop,
-            collapseOnSelection = true
-        )
+        // 按抽屉会话重建菜单，确保返回监听晚于当前抽屉注册
+        key(state.sessionId) {
+            GlassIconDropdownMenu(
+                show = state.show,
+                onDismissRequest = { state.show = false },
+                anchor = state.anchor,
+                anchorContent = {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp)
+                    )
+                },
+                entry = entry,
+                backdrop = backdrop,
+                collapseOnSelection = true
+            )
+        }
     }
 }
 
@@ -387,7 +398,7 @@ fun CellDetailSheet(
             onDismissRequest()
         },
         onDismissFinished = {
-            editMenuState?.show = false
+            editMenuState?.resetSession()
             pendingEditPage = null
             cachedCell = null
         }

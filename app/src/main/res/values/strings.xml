@@ -145,4 +145,12 @@
     <string name="about_apk_already_downloaded_toast">检测到安装包已就绪，正在调起安装…</string>
     <string name="about_install_failed_toast">无法打开安装包，请在文件管理器中手动安装</string>
     <string name="about_install_permission_tip">请允许安装未知应用以完成版本更新</string>
+
+    <!-- 桌面长按快捷方式 -->
+    <string name="shortcut_refresh_short">刷新课表</string>
+    <string name="shortcut_refresh_long">刷新当前学期课表</string>
+    <string name="shortcut_widgets_short">桌面小组件</string>
+    <string name="shortcut_widgets_long">添加桌面小组件</string>
+    <string name="shortcut_grades_short">课程成绩</string>
+    <string name="shortcut_grades_long">查看课程成绩</string>
 </resources>

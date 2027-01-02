@@ -28,24 +28,24 @@ enum class ScheduleGridDensity(
 ) {
     COMPACT(
         value = "compact",
-        sectionHeightDp = 54,
-        topBarVerticalPaddingDp = 4,
-        headerTopOffsetDp = 56,
-        unarrangedTopPaddingDp = 2
-    ),
-    STANDARD(
-        value = "standard",
-        sectionHeightDp = 58,
+        sectionHeightDp = 56,
         topBarVerticalPaddingDp = 4,
         headerTopOffsetDp = 60,
         unarrangedTopPaddingDp = 4
     ),
-    COMFORTABLE(
-        value = "comfortable",
+    STANDARD(
+        value = "standard",
         sectionHeightDp = 62,
         topBarVerticalPaddingDp = 8,
         headerTopOffsetDp = 68,
         unarrangedTopPaddingDp = 8
+    ),
+    COMFORTABLE(
+        value = "comfortable",
+        sectionHeightDp = 68,
+        topBarVerticalPaddingDp = 10,
+        headerTopOffsetDp = 72,
+        unarrangedTopPaddingDp = 10
     );
 
     companion object {

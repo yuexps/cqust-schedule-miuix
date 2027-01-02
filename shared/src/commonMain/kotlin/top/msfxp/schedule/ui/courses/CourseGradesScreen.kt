@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -30,16 +31,25 @@ import top.msfxp.schedule.shared.resources.Res
 import top.msfxp.schedule.shared.resources.common_back
 import top.msfxp.schedule.shared.resources.grade_list_empty
 import top.msfxp.schedule.shared.resources.grade_section_title
+import top.msfxp.schedule.shared.resources.pull_to_refresh_complete
+import top.msfxp.schedule.shared.resources.pull_to_refresh_pulling
+import top.msfxp.schedule.shared.resources.pull_to_refresh_refreshing
+import top.msfxp.schedule.shared.resources.pull_to_refresh_release
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarDuration
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.VerticalScrollBar
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -57,9 +67,29 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @Composable
 fun CourseGradesScreen(
     onBack: () -> Unit,
+    onNavigateToLogin: () -> Unit = {},
     viewModel: CourseOverviewViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val pullToRefreshState = rememberPullToRefreshState()
+
+    LaunchedEffect(uiState.syncMessage) {
+        uiState.syncMessage?.let { msg ->
+            snackbarHostState.showSnackbar(
+                message = msg,
+                duration = SnackbarDuration.Short
+            )
+            viewModel.clearSyncMessage()
+        }
+    }
+
+    val refreshTexts = listOf(
+        stringResource(Res.string.pull_to_refresh_pulling),
+        stringResource(Res.string.pull_to_refresh_release),
+        stringResource(Res.string.pull_to_refresh_refreshing),
+        stringResource(Res.string.pull_to_refresh_complete)
+    )
     val gradedCourses = uiState.courses.filter { it.hasGrade }
     val surfaceColor = MiuixTheme.colorScheme.surface
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
@@ -68,6 +98,7 @@ fun CourseGradesScreen(
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
         Scaffold(
+            snackbarHost = { AppSnackbarHost(state = snackbarHostState) },
             topBar = {
                 AppSmallTopAppBar(
                     title = stringResource(Res.string.grade_section_title),
@@ -102,6 +133,14 @@ fun CourseGradesScreen(
                     }
                 } else {
                     Box(modifier = Modifier.fillMaxSize()) {
+                        PullToRefresh(
+                            isRefreshing = uiState.isRefreshing,
+                            onRefresh = { viewModel.refreshData(onNeedLogin = onNavigateToLogin) },
+                            pullToRefreshState = pullToRefreshState,
+                            contentPadding = innerPadding,
+                            refreshTexts = refreshTexts,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
                         LazyColumn(
                             state = listState,
                             overscrollEffect = null,
@@ -174,7 +213,8 @@ fun CourseGradesScreen(
                         item {
                             Spacer(modifier = Modifier.height(16.dp))
                         }
-                    }
+                        }
+                        }
 
                     VerticalScrollBar(
                         adapter = rememberScrollBarAdapter(listState),

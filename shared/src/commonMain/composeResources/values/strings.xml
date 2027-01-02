@@ -12,6 +12,10 @@
     <string name="common_month_suffix">月</string>
     <string name="common_day_suffix">日</string>
     <string name="common_monday_format">(第 1 周周一)</string>
+    <string name="pull_to_refresh_pulling">下拉刷新</string>
+    <string name="pull_to_refresh_release">松开刷新</string>
+    <string name="pull_to_refresh_refreshing">正在同步…</string>
+    <string name="pull_to_refresh_complete">同步完成</string>
 
     <!-- 星期名称 -->
     <string name="day_monday">周一</string>
@@ -108,7 +112,7 @@
     <string name="login_captcha_image_desc">图形验证码</string>
     <string name="login_captcha_confirm">确认</string>
     <string name="login_captcha_cancel">取消</string>
-    <string name="login_disclaimer">当前周次依据行课起始日期推算，请自行对照校历校准。\n本课表仅供参考，不保证实时准确，请以教务处通知为准！\n本工具由个人独立开发，非学校官方发布。\n本程序仅用于技术交流学习，禁止滥用！\n数据仅保存在当前设备本地，保障隐私安全。</string>
+    <string name="login_disclaimer">本工具由个人维护，非重庆科技大学官方发布。\n应用不收集或上传账号与课表数据，凭据仅加密保存在本地。\n课表、考试与成绩仅供参考，请以学校教务处官方通知为准。\n登录即表示你已知晓并同意以上说明。</string>
 
     <!-- 设置主页面 -->
     <string name="settings_title">设置</string>
@@ -305,12 +309,11 @@
     <string name="personalization_section_material">外观与材质</string>
     <string name="personalization_glass_effect_title">玻璃材质</string>
     <string name="personalization_glass_effect_summary">启用模糊、边缘高光、玻璃动效与平滑圆角</string>
-    <string name="personalization_grid_density_title">课表节次高度</string>
+    <string name="personalization_grid_density_title">课表布局</string>
     <string name="personalization_grid_density_compact">紧凑</string>
     <string name="personalization_grid_density_standard">标准</string>
     <string name="personalization_grid_density_comfortable">宽松</string>
     <string name="personalization_grid_lines_title">显示网格虚线</string>
-    <string name="personalization_grid_lines_summary">在课表背景绘制节次与星期的虚线分隔</string>
     <string name="personalization_open_editor_title">课表外观编辑器</string>
     <string name="personalization_open_editor_summary">实时预览壁纸、遮罩与透明度</string>
     <string name="personalization_section_wallpaper">课表壁纸</string>
@@ -362,7 +365,10 @@
     <string name="settings_item_widgets">桌面小部件</string>
     <string name="settings_desc_widgets">查看样式与添加指引</string>
     <string name="widget_settings_title">桌面小部件</string>
-    <string name="widget_settings_refresh">刷新桌面小部件</string>
+    <string name="widget_settings_add_to_home">添加到桌面</string>
+    <string name="widget_settings_pin_requested">已发起添加，若桌面未弹出请参考下方手动添加</string>
+    <string name="widget_settings_pin_unsupported">当前桌面不支持一键添加，请参考下方手动添加</string>
+    <string name="widget_settings_refresh">刷新小部件</string>
     <string name="widget_settings_refresh_success">已请求刷新桌面小部件</string>
     <string name="widget_settings_debug_section">联调测试</string>
     <string name="widget_settings_mock_preview">推送模拟课程预览</string>
@@ -373,7 +379,7 @@
     <string name="widget_settings_app_group_missing_title">数据共享未生效</string>
     <string name="widget_settings_app_group_missing_desc">当前签名未包含 App Group 权限，小组件无法读取课表（将显示「未同步」）。\n请使用 TrollStore（巨魔）安装，或使用保留 group.top.msfxp.schedule.ios 权限的证书重签；免费 Apple ID 自签暂不支持。</string>
     <string name="widget_settings_tip_title">添加方式</string>
-    <string name="widget_settings_tip_android">国内定制系统通常将原生小组件收起在较深位置：\n• 小米 HyperOS / MIUI：双指捏合桌面 → 添加小部件 → 底部「Android 小部件」\n• OPPO ColorOS / realme UI：长按桌面 → 卡片 → 底部「其他 / 传统小部件」\n• vivo OriginOS：上滑或长按桌面 → 原子组件 → 底部「小部件」\n• 其他系统：长按桌面空白处进入「小组件」，向下滑动查找本应用</string>
+    <string name="widget_settings_tip_android">优先点击上方「添加到桌面」；若未弹出添加窗口，可按机型手动进入小部件列表查找「重科课表」：\n• 小米 HyperOS：长按或双指捏合桌面 → 小部件 → 全部应用 → 最底部「安卓小部件」\n• 荣耀 MagicOS：双指捏合桌面 → 桌面卡片 → 最底部「经典小工具」\n• OPPO ColorOS / 一加：长按或双指捏合桌面 → 左上角「+」或底部「插件 / 卡片」\n• vivo OriginOS：长按或双指捏合桌面 → 原子组件 → 最底部「传统小部件」\n• 其他系统：长按应用图标选择「微件」，或长按桌面空白处进入小组件添加</string>
     <string name="widget_settings_tip_ios">长按主屏幕进入编辑，点击左上角「+」，搜索本应用并选择小/中/大尺寸添加。\n需使用「小组件完整版」IPA 并配合 TrollStore 或支持 App Group 的付费/证书签名；iLoader / Sideloadly 免费 Apple ID 自签版不包含小组件。</string>
     <string name="widget_preview_today_tomorrow_title">今明课程 (4×2)</string>
     <string name="widget_preview_today_tomorrow_desc">双列展示今明两天课程，各显近期 2 节</string>
@@ -494,7 +500,8 @@
     <string name="logs_share_failed_toast">暂无可分享的日志文件</string>
     <string name="logs_cleared_toast">已清空日志</string>
     <string name="logs_share_title">分享诊断日志</string>
-    <string name="about_item_disclaimer">说明</string>
+    <string name="about_item_disclaimer">免责声明</string>
+    <string name="about_disclaimer">本工具由个人独立维护，非重庆科技大学官方发布。\n应用不收集、不上传任何学号、密码或个人课表数据，所有凭据均加密保存在设备本地。\n当前周次依据行课起始日期推算，请自行对照校历校准；课表、考试与成绩请以学校教务处官方通知为准。\n仅用于技术学习交流，严禁高频请求、批量爬取、攻击教务系统或任何商业用途。</string>
     <string name="about_update_dialog_btn_download">立即下载</string>
     <string name="about_update_dialog_btn_later">稍后再说</string>
     <string name="about_update_force_title">重要版本更新 %1$s</string>

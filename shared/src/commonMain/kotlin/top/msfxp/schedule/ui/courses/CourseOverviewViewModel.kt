@@ -3,10 +3,15 @@ package top.msfxp.schedule.ui.courses
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import top.msfxp.schedule.data.api.CaptchaRequiredException
+import top.msfxp.schedule.data.api.CqustSyncManager
+import top.msfxp.schedule.data.api.LocalCrypto
 import top.msfxp.schedule.data.model.CompressedCourseSlot
 import top.msfxp.schedule.data.model.CourseColor
 import top.msfxp.schedule.data.model.CourseGradeRecord
@@ -21,6 +26,7 @@ import top.msfxp.schedule.data.repository.ExamRepository
 import top.msfxp.schedule.data.repository.GradeRepository
 import top.msfxp.schedule.data.repository.ScheduleRepository
 import top.msfxp.schedule.data.repository.SettingsRepository
+import top.msfxp.schedule.platform.PlatformStringProvider
 
 // 课程概览分组项数据模型
 @Immutable
@@ -51,6 +57,8 @@ data class CourseGroupItem(
 @Immutable
 data class CourseOverviewUiState(
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
+    val syncMessage: String? = null,
     val courses: List<CourseGroupItem> = emptyList(),
     val unmatchedExams: List<ExamRecord> = emptyList(),
     val unmatchedGrades: List<CourseGradeRecord> = emptyList(),
@@ -63,19 +71,28 @@ data class CourseOverviewUiState(
 
 // 课程概览视图模型
 class CourseOverviewViewModel(
-    scheduleRepository: ScheduleRepository,
-    settingsRepository: SettingsRepository,
+    private val scheduleRepository: ScheduleRepository,
+    private val settingsRepository: SettingsRepository,
     examRepository: ExamRepository,
-    gradeRepository: GradeRepository
+    gradeRepository: GradeRepository,
+    private val cqustSyncManager: CqustSyncManager,
+    private val strings: PlatformStringProvider
 ) : ViewModel() {
+
+    private val _isRefreshing = MutableStateFlow(false)
+    private val _syncMessage = MutableStateFlow<String?>(null)
+    private val refreshStateFlow = combine(_isRefreshing, _syncMessage) { refreshing, msg ->
+        refreshing to msg
+    }
 
     // 响应式聚合课程、考试与成绩概览状态
     val uiState: StateFlow<CourseOverviewUiState> = combine(
         scheduleRepository.allCoursesFlow,
         settingsRepository.appSettingsFlow,
         examRepository.currentSemesterExamsFlow,
-        gradeRepository.currentSemesterGradesFlow
-    ) { allCourses, settings, exams, grades ->
+        gradeRepository.currentSemesterGradesFlow,
+        refreshStateFlow
+    ) { allCourses, settings, exams, grades, (isRefreshing, syncMessage) ->
         val palette = parseCoursePaletteJson(settings.customCourseColorsJson)
         val examsByCourseId = exams.filter { !it.courseId.isNullOrBlank() }.groupBy { it.courseId }
         val gradeByCourseId = grades
@@ -131,6 +148,8 @@ class CourseOverviewViewModel(
         val courseIds = groups.map { it.courseId }.toSet()
         CourseOverviewUiState(
             isLoading = false,
+            isRefreshing = isRefreshing,
+            syncMessage = syncMessage,
             courses = groups,
             unmatchedExams = exams.filter { it.courseId.isNullOrBlank() || it.courseId !in courseIds },
             unmatchedGrades = grades.filter { it.courseId.isNullOrBlank() || it.courseId !in courseIds },
@@ -145,4 +164,54 @@ class CourseOverviewViewModel(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = CourseOverviewUiState()
     )
+
+    // 下拉刷新当前学期课程、考试与成绩
+    fun refreshData(onNeedLogin: () -> Unit) {
+        if (_isRefreshing.value) return
+        val cachedSettings = settingsRepository.currentSettings
+        if (!cachedSettings.isLoggedIn || cachedSettings.studentId.isBlank() || cachedSettings.passwordEncrypted.isBlank()) {
+            onNeedLogin()
+            return
+        }
+        // 同步置位以符合 PullToRefresh 的 isRefreshing 契约
+        _isRefreshing.value = true
+        viewModelScope.launch {
+            try {
+                val settings = settingsRepository.getAppSettingsOnce()
+                if (!settings.isLoggedIn || settings.studentId.isBlank() || settings.passwordEncrypted.isBlank()) {
+                    onNeedLogin()
+                    return@launch
+                }
+                val rawPassword = LocalCrypto.decrypt(settings.passwordEncrypted)
+                val currentSemester = scheduleRepository.getCurrentSemesterOnce()
+                val result = cqustSyncManager.syncCourses(
+                    studentId = settings.studentId,
+                    passwordRaw = rawPassword,
+                    targetSemesterId = currentSemester?.id,
+                    syncSource = "pull_refresh"
+                )
+                if (result.isSuccess) {
+                    val summary = result.getOrNull()
+                    _syncMessage.value = strings.syncSuccess(
+                        summary?.regularCount ?: 0,
+                        summary?.practicalCount ?: 0
+                    )
+                } else {
+                    val err = result.exceptionOrNull()
+                    if (err is CaptchaRequiredException) {
+                        onNeedLogin()
+                    } else {
+                        _syncMessage.value = err?.message ?: strings.syncFailedDefault()
+                    }
+                }
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
+    }
+
+    // 清除同步提示消息
+    fun clearSyncMessage() {
+        _syncMessage.value = null
+    }
 }

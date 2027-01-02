@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="refresh_schedule"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_refresh"
+        android:shortcutShortLabel="@string/shortcut_refresh_short"
+        android:shortcutLongLabel="@string/shortcut_refresh_long">
+        <intent
+            android:action="top.msfxp.schedule.action.SHORTCUT_REFRESH"
+            android:targetPackage="top.msfxp.schedule"
+            android:targetClass="top.msfxp.schedule.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_widgets"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_widget"
+        android:shortcutShortLabel="@string/shortcut_widgets_short"
+        android:shortcutLongLabel="@string/shortcut_widgets_long">
+        <intent
+            android:action="top.msfxp.schedule.action.SHORTCUT_WIDGETS"
+            android:targetPackage="top.msfxp.schedule"
+            android:targetClass="top.msfxp.schedule.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_grades"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_grades"
+        android:shortcutShortLabel="@string/shortcut_grades_short"
+        android:shortcutLongLabel="@string/shortcut_grades_long">
+        <intent
+            android:action="top.msfxp.schedule.action.SHORTCUT_GRADES"
+            android:targetPackage="top.msfxp.schedule"
+            android:targetClass="top.msfxp.schedule.MainActivity" />
+    </shortcut>
+</shortcuts>

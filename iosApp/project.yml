@@ -36,6 +36,13 @@ targets:
         NSCalendarsUsageDescription: 用于将课程与考试日程同步到系统日历
         NSCalendarsFullAccessUsageDescription: 用于将课程与考试日程同步到系统日历
         UILaunchScreen: {}
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: top.msfxp.schedule.shortcut.refresh
+            UIApplicationShortcutItemTitle: 刷新课表
+            UIApplicationShortcutItemIconSymbolName: arrow.clockwise
+          - UIApplicationShortcutItemType: top.msfxp.schedule.shortcut.grades
+            UIApplicationShortcutItemTitle: 课程成绩
+            UIApplicationShortcutItemIconSymbolName: doc.text
         UIRequiresFullScreen: true
         UIRequiredDeviceCapabilities:
           - arm64
@@ -51,8 +58,8 @@ targets:
         PRODUCT_NAME: CqustSchedule
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: 1.2.1
-        CURRENT_PROJECT_VERSION: 21
+        MARKETING_VERSION: 1.2.2
+        CURRENT_PROJECT_VERSION: 22
         OTHER_LDFLAGS:
           - $(inherited)
           - -framework
@@ -101,8 +108,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: top.msfxp.schedule.ios.CourseWidget
         PRODUCT_NAME: CourseWidget
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: 1.2.1
-        CURRENT_PROJECT_VERSION: 21
+        MARKETING_VERSION: 1.2.2
+        CURRENT_PROJECT_VERSION: 22
         SKIP_INSTALL: "YES"
         ENABLE_CODE_COVERAGE: "NO"
       configs:

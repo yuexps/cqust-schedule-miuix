@@ -85,8 +85,13 @@ import top.msfxp.schedule.shared.resources.exam_mode_written
 import top.msfxp.schedule.shared.resources.exam_seat_number_format
 import top.msfxp.schedule.shared.resources.exam_type_label
 import top.msfxp.schedule.shared.resources.exam_week_format
+import top.msfxp.schedule.shared.resources.pull_to_refresh_complete
+import top.msfxp.schedule.shared.resources.pull_to_refresh_pulling
+import top.msfxp.schedule.shared.resources.pull_to_refresh_refreshing
+import top.msfxp.schedule.shared.resources.pull_to_refresh_release
 import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
+import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.msfxp.schedule.util.isoDayOfWeekNumber
@@ -94,10 +99,14 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.InputField
+import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SearchBar
+import top.yukonga.miuix.kmp.basic.SnackbarDuration
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.VerticalScrollBar
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -117,9 +126,22 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 fun CourseOverviewScreen(
     onBack: () -> Unit,
     onNavigateToGrades: () -> Unit = {},
+    onNavigateToLogin: () -> Unit = {},
     viewModel: CourseOverviewViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val pullToRefreshState = rememberPullToRefreshState()
+
+    LaunchedEffect(uiState.syncMessage) {
+        uiState.syncMessage?.let { msg ->
+            snackbarHostState.showSnackbar(
+                message = msg,
+                duration = SnackbarDuration.Short
+            )
+            viewModel.clearSyncMessage()
+        }
+    }
 
     var isSearching by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -154,6 +176,13 @@ fun CourseOverviewScreen(
         stringResource(Res.string.day_sunday)
     )
 
+    val refreshTexts = listOf(
+        stringResource(Res.string.pull_to_refresh_pulling),
+        stringResource(Res.string.pull_to_refresh_release),
+        stringResource(Res.string.pull_to_refresh_refreshing),
+        stringResource(Res.string.pull_to_refresh_complete)
+    )
+
     val surfaceColor = MiuixTheme.colorScheme.surface
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
     val listState = rememberLazyListState()
@@ -161,6 +190,7 @@ fun CourseOverviewScreen(
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Scaffold(
+        snackbarHost = { AppSnackbarHost(state = snackbarHostState) },
         topBar = {
             if (!isSearching) {
                 AppSmallTopAppBar(
@@ -206,6 +236,14 @@ fun CourseOverviewScreen(
                 }
             } else {
             Box(modifier = Modifier.fillMaxSize()) {
+                PullToRefresh(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = { viewModel.refreshData(onNeedLogin = onNavigateToLogin) },
+                    pullToRefreshState = pullToRefreshState,
+                    contentPadding = innerPadding,
+                    refreshTexts = refreshTexts,
+                    modifier = Modifier.fillMaxSize()
+                ) {
                 LazyColumn(
                     state = listState,
                     overscrollEffect = null,
@@ -244,7 +282,8 @@ fun CourseOverviewScreen(
                     dayNames = dayNames,
                     emptyTextRes = Res.string.course_empty_data
                 )
-            }
+                }
+                }
 
             if (!isSearching) {
                 VerticalScrollBar(

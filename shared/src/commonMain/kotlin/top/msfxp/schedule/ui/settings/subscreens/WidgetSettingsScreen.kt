@@ -42,6 +42,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import top.msfxp.schedule.data.model.DefaultCourseColors
 import top.msfxp.schedule.data.repository.SettingsRepository
+import top.msfxp.schedule.platform.DesktopWidgetType
 import top.msfxp.schedule.platform.PlatformConfig
 import top.msfxp.schedule.platform.PlatformExternalActions
 import top.msfxp.schedule.shared.resources.Res
@@ -69,12 +70,15 @@ import top.msfxp.schedule.shared.resources.widget_preview_today_desc
 import top.msfxp.schedule.shared.resources.widget_preview_today_title
 import top.msfxp.schedule.shared.resources.widget_preview_today_tomorrow_desc
 import top.msfxp.schedule.shared.resources.widget_preview_today_tomorrow_title
+import top.msfxp.schedule.shared.resources.widget_settings_add_to_home
 import top.msfxp.schedule.shared.resources.widget_settings_app_group_missing_desc
 import top.msfxp.schedule.shared.resources.widget_settings_app_group_missing_title
 import top.msfxp.schedule.shared.resources.widget_settings_debug_section
 import top.msfxp.schedule.shared.resources.widget_settings_mock_preview
 import top.msfxp.schedule.shared.resources.widget_settings_mock_preview_desc
 import top.msfxp.schedule.shared.resources.widget_settings_mock_preview_success
+import top.msfxp.schedule.shared.resources.widget_settings_pin_requested
+import top.msfxp.schedule.shared.resources.widget_settings_pin_unsupported
 import top.msfxp.schedule.shared.resources.widget_settings_refresh
 import top.msfxp.schedule.shared.resources.widget_settings_refresh_success
 import top.msfxp.schedule.shared.resources.widget_settings_restore_real
@@ -178,6 +182,8 @@ fun WidgetSettingsScreen(
     val appSettings by settingsRepository.appSettingsFlow.collectAsState()
     val refreshSuccessText = stringResource(Res.string.widget_settings_refresh_success)
     val mockPreviewSuccessText = stringResource(Res.string.widget_settings_mock_preview_success)
+    val pinRequestedText = stringResource(Res.string.widget_settings_pin_requested)
+    val pinUnsupportedText = stringResource(Res.string.widget_settings_pin_unsupported)
 
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
         Scaffold(
@@ -308,19 +314,58 @@ fun WidgetSettingsScreen(
                     }
                 }
 
-                // 刷新操作按钮，支持数据共享时展示
+                // 操作按钮：Android 提供一键添加到桌面 + 刷新，iOS 提供刷新
                 if (isDataSharingAvailable) {
                     item {
-                        Button(
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                if (PlatformExternalActions.requestRefreshWidgets()) {
-                                    scope.launch { snackbarHostState.showSnackbar(refreshSuccessText) }
+                        if (isAndroidWidgetSupported) {
+                            val activeType = pages[pagerState.currentPage].type
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Button(
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        if (PlatformExternalActions.requestRefreshWidgets()) {
+                                            scope.launch { snackbarHostState.showSnackbar(refreshSuccessText) }
+                                        }
+                                    }
+                                ) {
+                                    Text(text = stringResource(Res.string.widget_settings_refresh))
+                                }
+                                Button(
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        val target = when (activeType) {
+                                            WidgetPreviewType.TODAY_TOMORROW_4X2 -> DesktopWidgetType.TODAY_TOMORROW_4X2
+                                            WidgetPreviewType.TODAY_4X2 -> DesktopWidgetType.TODAY_4X2
+                                            WidgetPreviewType.COMPACT_2X2 -> DesktopWidgetType.COMPACT_2X2
+                                            WidgetPreviewType.IOS_LARGE -> null
+                                        }
+                                        val accepted = target != null && PlatformExternalActions.requestPinWidget(target)
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                if (accepted) pinRequestedText else pinUnsupportedText
+                                            )
+                                        }
+                                    }
+                                ) {
+                                    Text(text = stringResource(Res.string.widget_settings_add_to_home))
                                 }
                             }
-                        ) {
-                            Text(text = stringResource(Res.string.widget_settings_refresh))
+                        } else {
+                            Button(
+                                colors = ButtonDefaults.buttonColorsPrimary(),
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    if (PlatformExternalActions.requestRefreshWidgets()) {
+                                        scope.launch { snackbarHostState.showSnackbar(refreshSuccessText) }
+                                    }
+                                }
+                            ) {
+                                Text(text = stringResource(Res.string.widget_settings_refresh))
+                            }
                         }
                     }
                 }

@@ -2,6 +2,8 @@ package top.msfxp.schedule.platform
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -381,6 +383,22 @@ class AndroidPlatformExternalHandler(private val context: Context) : PlatformExt
             top.msfxp.schedule.widget.pushMockAppWidgets(context)
         }
         return true
+    }
+
+    override fun requestPinWidget(type: top.msfxp.schedule.platform.DesktopWidgetType): Boolean {
+        val manager = AppWidgetManager.getInstance(context)
+        if (!manager.isRequestPinAppWidgetSupported) return false
+        val providerClass = when (type) {
+            top.msfxp.schedule.platform.DesktopWidgetType.TODAY_TOMORROW_4X2 ->
+                top.msfxp.schedule.widget.TodayTomorrowWidgetProvider::class.java
+            top.msfxp.schedule.platform.DesktopWidgetType.TODAY_4X2 ->
+                top.msfxp.schedule.widget.TodayWideWidgetProvider::class.java
+            top.msfxp.schedule.platform.DesktopWidgetType.COMPACT_2X2 ->
+                top.msfxp.schedule.widget.ScheduleWidgetProvider::class.java
+        }
+        return runCatching {
+            manager.requestPinAppWidget(ComponentName(context, providerClass), null, null)
+        }.getOrDefault(false)
     }
 
     private fun drawableToImageBitmap(drawable: android.graphics.drawable.Drawable): ImageBitmap {

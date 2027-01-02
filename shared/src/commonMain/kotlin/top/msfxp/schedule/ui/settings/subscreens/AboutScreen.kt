@@ -48,6 +48,7 @@ import top.msfxp.schedule.shared.resources.about_desc_check_update_latest
 import top.msfxp.schedule.shared.resources.about_desc_logs
 import top.msfxp.schedule.shared.resources.about_desc_qq_group
 import top.msfxp.schedule.shared.resources.about_desc_repo
+import top.msfxp.schedule.shared.resources.about_disclaimer
 import top.msfxp.schedule.shared.resources.about_item_check_update
 import top.msfxp.schedule.shared.resources.about_item_disclaimer
 import top.msfxp.schedule.shared.resources.about_item_logs
@@ -66,7 +67,6 @@ import top.msfxp.schedule.shared.resources.about_version_format
 import top.msfxp.schedule.shared.resources.app_name
 import top.msfxp.schedule.shared.resources.common_back
 import top.msfxp.schedule.shared.resources.ic_launcher_foreground
-import top.msfxp.schedule.shared.resources.login_disclaimer
 import top.msfxp.schedule.shared.resources.perm_show_test_features_desc
 import top.msfxp.schedule.shared.resources.perm_show_test_features_title
 import top.msfxp.schedule.shared.resources.sync_failed_default
@@ -345,7 +345,7 @@ fun AboutScreen(
                         .fillMaxWidth()
                         .squircleClip(16.dp)
                 ) {
-                    val disclaimerRaw = stringResource(Res.string.login_disclaimer)
+                    val disclaimerRaw = stringResource(Res.string.about_disclaimer)
                     val disclaimerLines = remember(disclaimerRaw) {
                         disclaimerRaw.lines().filter { it.isNotBlank() }
                     }

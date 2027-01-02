@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -39,8 +40,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
@@ -71,7 +79,6 @@ import top.msfxp.schedule.shared.resources.personalization_grid_density_comforta
 import top.msfxp.schedule.shared.resources.personalization_grid_density_compact
 import top.msfxp.schedule.shared.resources.personalization_grid_density_standard
 import top.msfxp.schedule.shared.resources.personalization_grid_density_title
-import top.msfxp.schedule.shared.resources.personalization_grid_lines_summary
 import top.msfxp.schedule.shared.resources.personalization_grid_lines_title
 import top.msfxp.schedule.shared.resources.personalization_preset_album
 import top.msfxp.schedule.shared.resources.personalization_preset_doodle_cream
@@ -357,6 +364,7 @@ fun ScheduleThemeEditorScreen(
         AppBottomSheet(
             show = activeSheet == EditorSheet.WALLPAPER,
             title = stringResource(Res.string.personalization_tool_wallpaper),
+            enableWindowDim = false,
             insideMargin = DpSize(16.dp, 0.dp),
             startAction = {
                 IconButton(onClick = { activeSheet = null }) {
@@ -391,11 +399,34 @@ fun ScheduleThemeEditorScreen(
             customWallpapers.forEach { entries.add(WallpaperGridItem.Custom(it)) }
             val rows = entries.chunked(3)
 
+            val wallpaperScrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 24.dp),
+                    .heightIn(max = 368.dp)
+                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        val fadePx = 16.dp.toPx()
+                        val fadeStrength = (wallpaperScrollState.value / fadePx).coerceIn(0f, 1f)
+                        if (fadeStrength > 0f) {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Black.copy(alpha = 1f - fadeStrength),
+                                        Color.Black
+                                    ),
+                                    startY = 0f,
+                                    endY = fadePx
+                                ),
+                                topLeft = Offset.Zero,
+                                size = Size(size.width, fadePx),
+                                blendMode = BlendMode.DstIn
+                            )
+                        }
+                    }
+                    .verticalScroll(wallpaperScrollState)
+                    .padding(top = 4.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 rows.forEach { rowItems ->
@@ -472,6 +503,7 @@ fun ScheduleThemeEditorScreen(
         AppBottomSheet(
             show = activeSheet == EditorSheet.STYLE,
             title = stringResource(Res.string.personalization_tool_style),
+            enableWindowDim = false,
             insideMargin = DpSize(16.dp, 0.dp),
             startAction = {
                 IconButton(onClick = { activeSheet = null }) {
@@ -510,7 +542,6 @@ fun ScheduleThemeEditorScreen(
                 AppGlassCard(modifier = Modifier.fillMaxWidth()) {
                     SwitchPreference(
                         title = stringResource(Res.string.personalization_grid_lines_title),
-                        summary = stringResource(Res.string.personalization_grid_lines_summary),
                         checked = draftShowGridLines,
                         onCheckedChange = { draftShowGridLines = it }
                     )

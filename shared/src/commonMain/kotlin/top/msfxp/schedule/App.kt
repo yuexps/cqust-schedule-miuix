@@ -3,15 +3,19 @@ package top.msfxp.schedule
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import top.msfxp.schedule.data.repository.SettingsRepository
 import top.msfxp.schedule.navigation.Route
+import top.msfxp.schedule.platform.PlatformExternalActions
 import top.msfxp.schedule.platform.PlatformSubScreens
 import top.msfxp.schedule.ui.courses.CourseGradesScreen
 import top.msfxp.schedule.ui.courses.CourseOverviewScreen
@@ -31,9 +35,20 @@ import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
+// 桌面长按快捷方式触发动作
+enum class AppShortcutAction {
+    REFRESH_SCHEDULE,
+    OPEN_WIDGETS,
+    OPEN_GRADES
+}
+
 // 应用跨平台根导航组件
 @Composable
-fun App(platformSubScreens: PlatformSubScreens) {
+fun App(
+    platformSubScreens: PlatformSubScreens,
+    shortcutAction: AppShortcutAction? = null,
+    onShortcutConsumed: () -> Unit = {}
+) {
     val themeController = remember { ThemeController(ColorSchemeMode.System) }
     val settingsRepository = koinInject<SettingsRepository>()
     val materialTier by remember(settingsRepository) {
@@ -41,10 +56,52 @@ fun App(platformSubScreens: PlatformSubScreens) {
             .map { it.materialTier }
             .distinctUntilChanged()
     }.collectAsState(initial = settingsRepository.currentSettings.materialTier)
-    val backStack = rememberNavBackStack<Route>(Route.Schedule)
+    val initialRoutes = when (shortcutAction) {
+        AppShortcutAction.OPEN_WIDGETS -> if (PlatformExternalActions.isWidgetExtensionAvailable()) {
+            arrayOf<Route>(Route.Schedule, Route.WidgetSettings)
+        } else {
+            arrayOf<Route>(Route.Schedule)
+        }
+        AppShortcutAction.OPEN_GRADES -> arrayOf<Route>(Route.Schedule, Route.CourseGrades)
+        AppShortcutAction.REFRESH_SCHEDULE, null -> arrayOf<Route>(Route.Schedule)
+    }
+    val backStack = rememberNavBackStack<Route>(*initialRoutes)
+    var externalRefreshToken by remember { mutableIntStateOf(0) }
     // 目标页已在栈顶时忽略，防止同路由重复入栈崩溃
     val navigate: (Route) -> Unit = remember {
         { route -> if (backStack.lastOrNull() != route) backStack.add(route) }
+    }
+
+    LaunchedEffect(shortcutAction) {
+        fun resetToSchedule() {
+            while (backStack.size > 1) {
+                backStack.removeLastOrNull()
+            }
+        }
+        when (shortcutAction) {
+            AppShortcutAction.REFRESH_SCHEDULE -> {
+                resetToSchedule()
+                externalRefreshToken++
+                onShortcutConsumed()
+            }
+            AppShortcutAction.OPEN_WIDGETS -> {
+                if (PlatformExternalActions.isWidgetExtensionAvailable() &&
+                    backStack.lastOrNull() != Route.WidgetSettings
+                ) {
+                    resetToSchedule()
+                    navigate(Route.WidgetSettings)
+                }
+                onShortcutConsumed()
+            }
+            AppShortcutAction.OPEN_GRADES -> {
+                if (backStack.lastOrNull() != Route.CourseGrades) {
+                    resetToSchedule()
+                    navigate(Route.CourseGrades)
+                }
+                onShortcutConsumed()
+            }
+            null -> Unit
+        }
     }
 
     MiuixTheme(controller = themeController) {
@@ -65,7 +122,8 @@ fun App(platformSubScreens: PlatformSubScreens) {
                         },
                         onNavigateToLogin = {
                             navigate(Route.Login)
-                        }
+                        },
+                        externalRefreshToken = externalRefreshToken
                     )
                 }
 
@@ -190,6 +248,9 @@ fun App(platformSubScreens: PlatformSubScreens) {
                         },
                         onNavigateToGrades = {
                             navigate(Route.CourseGrades)
+                        },
+                        onNavigateToLogin = {
+                            navigate(Route.Login)
                         }
                     )
                 }
@@ -199,6 +260,9 @@ fun App(platformSubScreens: PlatformSubScreens) {
                     CourseGradesScreen(
                         onBack = {
                             backStack.removeLastOrNull()
+                        },
+                        onNavigateToLogin = {
+                            navigate(Route.Login)
                         }
                     )
                 }
