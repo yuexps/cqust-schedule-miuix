@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.stringResource
 import top.msfxp.schedule.shared.resources.Res
-import top.msfxp.schedule.shared.resources.adjustments_screen_title
 import top.msfxp.schedule.shared.resources.week_selector_count_format
 import top.msfxp.schedule.shared.resources.week_selector_current_only
 import top.msfxp.schedule.shared.resources.week_selector_current_with_count
@@ -32,13 +31,8 @@ import top.msfxp.schedule.shared.resources.week_selector_title
 import top.msfxp.schedule.shared.resources.week_selector_week_format
 import top.msfxp.schedule.ui.theme.AppBottomSheet
 import top.msfxp.schedule.ui.theme.appGlassCardColor
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Clock
 import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 教学周次快速选择抽屉
@@ -50,23 +44,11 @@ fun WeekSelectorSheet(
     selectedWeek: Int,
     weekCourseCountMap: Map<Int, Int> = emptyMap(),
     onWeekSelected: (Int) -> Unit,
-    onOpenAdjustments: () -> Unit = {},
     onDismissRequest: () -> Unit
 ) {
     AppBottomSheet(
         show = show,
         title = stringResource(Res.string.week_selector_title),
-        endAction = {
-            IconButton(
-                onClick = onOpenAdjustments,
-                modifier = Modifier.padding(end = 16.dp)
-            ) {
-                Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Clock),
-                    contentDescription = stringResource(Res.string.adjustments_screen_title)
-                )
-            }
-        },
         onDismissRequest = onDismissRequest
     ) {
         Column(

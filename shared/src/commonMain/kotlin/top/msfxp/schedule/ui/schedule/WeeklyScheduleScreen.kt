@@ -428,10 +428,6 @@ fun WeeklyScheduleScreen(
                     pagerState.animateScrollToPage((week - 1).coerceIn(0, safeTotalWeeks - 1))
                 }
             },
-            onOpenAdjustments = {
-                showWeekSelector = false
-                showAdjustmentsRecordsSheet = true
-            },
             onDismissRequest = { showWeekSelector = false }
         )
 
