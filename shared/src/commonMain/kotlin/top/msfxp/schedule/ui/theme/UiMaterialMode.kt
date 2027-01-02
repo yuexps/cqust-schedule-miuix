@@ -123,47 +123,6 @@ fun AppSmallTopAppBar(
     backdrop: Backdrop? = LocalBackdrop.current,
     defaultWindowInsetsPadding: Boolean = true,
 ) {
-    if (!isMagicOsTheme()) {
-        if (currentMaterialTier() == AppMaterialTier.GLASS) {
-            if (isContentScrolled != null) {
-                GlassTopAppBar(
-                    title = title,
-                    modifier = modifier,
-                    expandable = false,
-                    progressiveBlur = true,
-                    backdrop = backdrop,
-                    scrollBehavior = scrollBehavior,
-                    isContentScrolled = isContentScrolled,
-                    navigationIcon = navigationIcon,
-                    actions = actions,
-                    defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-                )
-            } else {
-                GlassTopAppBar(
-                    title = title,
-                    modifier = modifier,
-                    expandable = false,
-                    progressiveBlur = true,
-                    backdrop = backdrop,
-                    scrollBehavior = scrollBehavior,
-                    navigationIcon = navigationIcon,
-                    actions = actions,
-                    defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-                )
-            }
-        } else {
-            SmallTopAppBar(
-                title = title,
-                modifier = modifier,
-                color = color,
-                navigationIcon = navigationIcon,
-                actions = actions,
-                scrollBehavior = scrollBehavior,
-                defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-            )
-        }
-        return
-    }
     val scrollProgress by animateFloatAsState(
         targetValue = if (isContentScrolled == true) 1f else 0f,
         animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
@@ -261,24 +220,6 @@ fun AppIconButton(
     backdrop: Backdrop? = LocalBackdrop.current,
     content: @Composable () -> Unit,
 ) {
-    if (!isMagicOsTheme()) {
-        if (currentMaterialTier() == AppMaterialTier.GLASS && enabled) {
-            GlassIconButton(
-                onClick = onClick,
-                modifier = modifier,
-                backdrop = backdrop,
-                content = content,
-            )
-        } else {
-            IconButton(
-                onClick = onClick,
-                enabled = enabled,
-                modifier = modifier,
-                content = content,
-            )
-        }
-        return
-    }
     val shape = CircleShape
     val isInsideTopBarCapsule = LocalInsideTopBarCapsule.current
     val fill = MiuixTheme.colorScheme.surfaceContainer.copy(
@@ -418,30 +359,6 @@ fun AppDialogButton(
     role: GlassDialogButtonRole = GlassDialogButtonRole.Normal,
     content: @Composable RowScope.() -> Unit,
 ) {
-    if (!isMagicOsTheme()) {
-        if (currentMaterialTier() == AppMaterialTier.GLASS) {
-            GlassDialogButton(
-                onClick = onClick,
-                modifier = modifier,
-                enabled = enabled,
-                role = role,
-                content = content,
-            )
-        } else {
-            val classicColors = when (role) {
-                GlassDialogButtonRole.Primary -> ButtonDefaults.buttonColorsPrimary()
-                GlassDialogButtonRole.Destructive, GlassDialogButtonRole.Normal -> ButtonDefaults.buttonColors()
-            }
-            Button(
-                onClick = onClick,
-                modifier = modifier,
-                enabled = enabled,
-                colors = classicColors,
-                content = content,
-            )
-        }
-        return
-    }
     val colors = when (role) {
         GlassDialogButtonRole.Primary -> ButtonDefaults.buttonColorsPrimary()
         GlassDialogButtonRole.Destructive -> ButtonDefaults.buttonColors(

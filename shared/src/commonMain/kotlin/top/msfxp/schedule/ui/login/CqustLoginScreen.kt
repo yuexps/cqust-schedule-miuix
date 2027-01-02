@@ -87,7 +87,6 @@ import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.msfxp.schedule.ui.theme.magicOsBackground
 import top.msfxp.schedule.ui.theme.magicOsHeroBrush
-import top.msfxp.schedule.ui.theme.isMagicOsTheme
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -123,7 +122,6 @@ fun CqustLoginScreen(
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val isMagicTheme = isMagicOsTheme()
 
     LaunchedEffect(studentIdState) {
         snapshotFlow { studentIdState.text.toString() }.collect { text ->
@@ -214,28 +212,17 @@ fun CqustLoginScreen(
 
                     // 学士帽标志图标容器
                     Box(
-                        modifier = if (isMagicTheme) {
-                            Modifier
-                                .size(78.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(magicOsHeroBrush())
-                        } else {
-                            Modifier
-                                .size(76.dp)
-                                .squircleClip(24.dp)
-                                .background(
-                                    MiuixTheme.colorScheme.primary.copy(
-                                        alpha = if (isSystemInDarkTheme()) 0.20f else 0.12f
-                                    )
-                                )
-                        },
+                        modifier = Modifier
+                            .size(78.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(magicOsHeroBrush()),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_graduation_cap),
                             contentDescription = null,
-                            tint = if (isMagicTheme) Color.White else MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.size(if (isMagicTheme) 40.dp else 38.dp)
+                            tint = Color.White,
+                            modifier = Modifier.size(40.dp)
                         )
                     }
 
@@ -246,7 +233,7 @@ fun CqustLoginScreen(
                         text = stringResource(Res.string.login_header_school_name),
                         style = MiuixTheme.textStyles.title1.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = if (isMagicTheme) 28.sp else 26.sp
+                            fontSize = 28.sp
                         ),
                         color = MiuixTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center
@@ -264,27 +251,20 @@ fun CqustLoginScreen(
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(if (isMagicTheme) 26.dp else 32.dp))
+                    Spacer(modifier = Modifier.height(26.dp))
 
                     // 半透明浮层表单，呼应 MagicOS 卡片式登录面板
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(
-                                if (isMagicTheme) {
-                                    Modifier
-                                        .clip(RoundedCornerShape(28.dp))
-                                        .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f))
-                                        .border(
-                                            1.dp,
-                                            MiuixTheme.colorScheme.outline.copy(alpha = 0.62f),
-                                            RoundedCornerShape(28.dp)
-                                        )
-                                        .padding(18.dp)
-                                } else {
-                                    Modifier
-                                }
-                            ),
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f))
+                            .border(
+                                1.dp,
+                                MiuixTheme.colorScheme.outline.copy(alpha = 0.62f),
+                                RoundedCornerShape(28.dp)
+                            )
+                            .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                     // 学号输入框
@@ -347,13 +327,9 @@ fun CqustLoginScreen(
                             viewModel.performLogin(onLoginSuccess)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = if (isMagicTheme) 24.dp else 16.dp,
-                        minHeight = if (isMagicTheme) 52.dp else 48.dp,
-                        insideMargin = if (isMagicTheme) {
-                            PaddingValues(horizontal = 16.dp, vertical = 14.dp)
-                        } else {
-                            ButtonDefaults.InsideMargin
-                        }
+                        cornerRadius = 24.dp,
+                        minHeight = 52.dp,
+                        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         if (uiState.isLoading) {
                             Row(

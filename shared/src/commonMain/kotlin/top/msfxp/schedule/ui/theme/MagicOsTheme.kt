@@ -9,14 +9,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
@@ -24,8 +22,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import top.msfxp.schedule.data.model.AppThemeStyle
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -42,11 +38,6 @@ object MagicOsTokens {
     val HeroCorner = 28.dp
     val PillCorner = 22.dp
 }
-
-val LocalAppThemeStyle = compositionLocalOf { AppThemeStyle.MAGIC_OS }
-
-@Composable
-fun isMagicOsTheme(): Boolean = LocalAppThemeStyle.current == AppThemeStyle.MAGIC_OS
 
 // 晨雾蓝配色：浅色模式使用雾白画布与纯白卡片，强调色取自荣耀蓝
 fun magicOsLightColorScheme(): Colors = lightColorScheme(
@@ -162,6 +153,87 @@ fun magicOsDarkColorScheme(): Colors = darkColorScheme(
     sliderBackground = Color(0x24FFFFFF)
 )
 
+// 暮光紫配色：沿用同一套 MagicOS 层级，替换为紫霞强调色与暖雾底色
+fun magicOsDuskLightColorScheme(): Colors = magicOsLightColorScheme().copy(
+    primary = Color(0xFF7C5CE6),
+    primaryVariant = Color(0xFFA18BFF),
+    onPrimaryVariant = Color(0xFFEFE9FF),
+    primaryContainer = Color(0xFFEFE8FF),
+    onPrimaryContainer = Color(0xFF4E34B4),
+    tertiaryContainer = Color(0xFFFFF0F5),
+    onTertiaryContainer = Color(0xFFA63D6E),
+    secondary = Color(0xFFEFE8FA),
+    onSecondary = Color(0xFF271D3A),
+    secondaryVariant = Color(0xFFF5F0FB),
+    onSecondaryVariant = Color(0xFF2E233D),
+    secondaryContainer = Color(0xFFF2ECFB),
+    onSecondaryContainer = Color(0xFF827492),
+    tertiaryContainerVariant = Color(0xFFF9EDF8),
+    background = Color(0xFFF6F3FA),
+    onBackground = Color(0xFF1D1728),
+    onBackgroundVariant = Color(0xFF857A96),
+    surface = Color(0xFFF6F3FA),
+    onSurface = Color(0xFF1B1626),
+    surfaceVariant = Color(0xFFF4EFFA),
+    onSurfaceSecondary = Color(0xFF40364F),
+    onSurfaceVariantSummary = Color(0xFF827492),
+    onSurfaceVariantActions = Color(0xFFB1A4C1),
+    disabledOnSurface = Color(0xFFBFB5CB),
+    onSurfaceContainer = Color(0xFF1B1626),
+    onSurfaceContainerVariant = Color(0xFF827492),
+    surfaceContainerHigh = Color(0xFFEDE6F6),
+    onSurfaceContainerHigh = Color(0xFF716586),
+    surfaceContainerHighest = Color(0xFFE3D9F1),
+    onSurfaceContainerHighest = Color(0xFF1B1626),
+    outline = Color(0xFFDFD5EB),
+    dividerLine = Color(0xFFEDE6F4),
+    windowDimming = Color(0x52180F28),
+    sliderKeyPoint = Color(0x66B7A6D1),
+    sliderKeyPointForeground = Color(0xFF997DFF),
+    sliderBackground = Color(0x14140D26)
+)
+
+fun magicOsDuskDarkColorScheme(): Colors = magicOsDarkColorScheme().copy(
+    primary = Color(0xFFB7A3FF),
+    onPrimary = Color(0xFF241657),
+    primaryVariant = Color(0xFF8A72EF),
+    onPrimaryVariant = Color(0xFFE2D9FF),
+    primaryContainer = Color(0xFF35286A),
+    onPrimaryContainer = Color(0xFFD9CEFF),
+    tertiaryContainer = Color(0xFF3D2337),
+    onTertiaryContainer = Color(0xFFFFB0D5),
+    secondary = Color(0xFF332A4D),
+    onSecondary = Color(0xFFEFE8FF),
+    secondaryVariant = Color(0xFF211A31),
+    onSecondaryVariant = Color(0xFFE5DCF6),
+    secondaryContainer = Color(0xFF211930),
+    onSecondaryContainer = Color(0xFF9487AE),
+    secondaryContainerVariant = Color(0xFF2A203D),
+    onSecondaryContainerVariant = Color(0xFF9487AE),
+    background = Color(0xFF0F0C18),
+    onBackground = Color(0xFFF3EEFF),
+    onBackgroundVariant = Color(0xFF9B90B2),
+    surface = Color(0xFF0F0C18),
+    onSurface = Color(0xFFF5F0FF),
+    surfaceVariant = Color(0xFF1D172B),
+    onSurfaceSecondary = Color(0xFFD3C9E5),
+    onSurfaceVariantSummary = Color(0xFF978BAF),
+    onSurfaceVariantActions = Color(0xFF766A8D),
+    disabledOnSurface = Color(0xFF62576F),
+    surfaceContainer = Color(0xFF161121),
+    onSurfaceContainer = Color(0xFFF3EEFF),
+    onSurfaceContainerVariant = Color(0xFF978BAF),
+    surfaceContainerHigh = Color(0xFF241C35),
+    onSurfaceContainerHigh = Color(0xFFA598BC),
+    surfaceContainerHighest = Color(0xFF302544),
+    onSurfaceContainerHighest = Color(0xFFF3EEFF),
+    outline = Color(0xFF3D3151),
+    dividerLine = Color(0xFF2B223D),
+    sliderKeyPoint = Color(0xFF668E7DB8),
+    sliderKeyPointForeground = Color(0xFFA892FF),
+    sliderBackground = Color(0x24FFFFFF)
+)
+
 // 使用圆润字形与紧凑字距建立 MagicOS 的大标题层级
 fun magicOsTextStyles(): TextStyles = defaultTextStyles(
     main = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 24.sp, letterSpacing = 0.1.sp),
@@ -186,37 +258,31 @@ fun isMagicOsDark(): Boolean = MiuixTheme.colorScheme.background.luminance() < 0
 // 雾蓝到浅紫的灵动渐变画布，为所有页面提供统一的通透底色
 @Composable
 fun Modifier.magicOsBackground(): Modifier {
-    if (!isMagicOsTheme()) {
-        return this.background(MiuixTheme.colorScheme.surface)
-    }
     val scheme = MiuixTheme.colorScheme
     val dark = isMagicOsDark()
-    val top = if (dark) Color(0xFF0D1524) else Color(0xFFEDF4FF)
-    val bottom = if (dark) Color(0xFF090D15) else Color(0xFFF6F5FB)
-    val blueGlow = scheme.primary.copy(alpha = if (dark) 0.10f else 0.11f)
-    val lavenderGlow = Color(0xFF8B7CF6).copy(alpha = if (dark) 0.06f else 0.09f)
+    val top = scheme.primary.copy(alpha = if (dark) 0.12f else 0.10f).compositeOver(scheme.background)
+    val bottom = scheme.primary.copy(alpha = if (dark) 0.02f else 0.03f).compositeOver(scheme.background)
+    val primaryGlow = scheme.primary.copy(alpha = if (dark) 0.10f else 0.11f)
+    val secondaryGlow = scheme.primaryVariant.copy(alpha = if (dark) 0.07f else 0.09f)
     return drawBehind {
         drawRect(Brush.verticalGradient(listOf(top, scheme.background, bottom)))
-        drawCircle(blueGlow, radius = size.width * 0.78f, center = Offset(size.width * 0.94f, -size.height * 0.02f))
-        drawCircle(lavenderGlow, radius = size.width * 0.64f, center = Offset(size.width * 0.02f, size.height * 0.32f))
+        drawCircle(primaryGlow, radius = size.width * 0.78f, center = Offset(size.width * 0.94f, -size.height * 0.02f))
+        drawCircle(secondaryGlow, radius = size.width * 0.64f, center = Offset(size.width * 0.02f, size.height * 0.32f))
     }
 }
 
 // 纯白或墨蓝卡片外沿的柔和轮廓
 @Composable
-fun Modifier.magicOsCardSurface(cornerRadius: Dp? = null): Modifier {
-    val magic = isMagicOsTheme()
-    val resolvedRadius = cornerRadius ?: if (magic) MagicOsTokens.CardCorner else 16.dp
-    val clipped = this.squircleClip(resolvedRadius)
-    if (!magic) return clipped
+fun Modifier.magicOsCardSurface(cornerRadius: Dp = MagicOsTokens.CardCorner): Modifier {
     val outline = MiuixTheme.colorScheme.outline.copy(alpha = if (isMagicOsDark()) 0.62f else 0.52f)
-    return clipped.squircleBorder(width = 0.75.dp, color = outline, cornerRadius = resolvedRadius)
+    return this
+        .squircleClip(cornerRadius)
+        .squircleBorder(width = 0.75.dp, color = outline, cornerRadius = cornerRadius)
 }
 
 // 课程卡片在浅色模式下使用低饱和粉彩底色，透过原课程色保持辨识度
 @Composable
 fun magicOsCourseCardBackground(baseColor: Color, strength: Float = 1f): Color {
-    if (!isMagicOsTheme()) return baseColor.copy(alpha = strength)
     val dark = isMagicOsDark()
     val tint = if (dark) 0.30f else 0.16f
     return baseColor.copy(alpha = (tint * strength).coerceIn(0.06f, 0.42f))
@@ -226,31 +292,43 @@ fun magicOsCourseCardBackground(baseColor: Color, strength: Float = 1f): Color {
 // 顶部洞察卡片的蓝紫云霞渐变
 @Composable
 fun magicOsInsightBrush(): Brush {
-    if (!isMagicOsTheme()) return SolidColor(MiuixTheme.colorScheme.surfaceContainer)
+    val scheme = MiuixTheme.colorScheme
     return if (isMagicOsDark()) {
-        Brush.linearGradient(listOf(Color(0xFF172A4D), Color(0xFF202341), Color(0xFF2B2446)))
+        Brush.linearGradient(
+            listOf(
+                scheme.primary.copy(alpha = 0.24f).compositeOver(scheme.surfaceContainerHigh),
+                scheme.surfaceContainerHigh,
+                scheme.primaryVariant.copy(alpha = 0.16f).compositeOver(scheme.surfaceContainerHigh)
+            )
+        )
     } else {
-        Brush.linearGradient(listOf(Color(0xFFE7F0FF), Color(0xFFF1EEFF), Color(0xFFF8F2FF)))
+        Brush.linearGradient(
+            listOf(
+                scheme.primary.copy(alpha = 0.11f).compositeOver(scheme.surfaceContainer),
+                scheme.primary.copy(alpha = 0.05f).compositeOver(scheme.surfaceContainer),
+                scheme.primaryVariant.copy(alpha = 0.08f).compositeOver(scheme.surfaceContainer)
+            )
+        )
     }
 }
 
 // 账号英雄卡片的高饱和荣耀蓝渐变
 @Composable
 fun magicOsHeroBrush(): Brush {
-    return if (isMagicOsDark()) {
-        Brush.linearGradient(listOf(Color(0xFF173E9E), Color(0xFF2458D2), Color(0xFF3E6BE5)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFF1846B8), Color(0xFF2159DF), Color(0xFF3F73F2)))
-    }
+    val scheme = MiuixTheme.colorScheme
+    val base = if (isMagicOsDark()) Color(0xFF0D1024) else Color(0xFF11162E)
+    return Brush.linearGradient(
+        listOf(
+            scheme.primary.copy(alpha = 0.72f).compositeOver(base),
+            scheme.primary.copy(alpha = 0.86f).compositeOver(base),
+            scheme.primaryVariant.copy(alpha = 0.72f).compositeOver(base)
+        )
+    )
 }
 
 // 设置页分组标题：左侧短胶囊加文字，减少传统列表的厚重感
 @Composable
 fun MagicOsSectionTitle(text: String, modifier: Modifier = Modifier) {
-    if (!isMagicOsTheme()) {
-        SmallTitle(text = text, modifier = modifier)
-        return
-    }
     Row(
         modifier = modifier
             .padding(start = 8.dp, top = 4.dp)

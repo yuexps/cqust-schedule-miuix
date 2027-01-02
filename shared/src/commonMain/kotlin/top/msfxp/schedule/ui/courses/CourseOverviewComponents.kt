@@ -51,7 +51,6 @@ import top.msfxp.schedule.shared.resources.grade_summary_label_credits
 import top.msfxp.schedule.shared.resources.grade_summary_label_gpa
 import top.msfxp.schedule.shared.resources.grade_unmatched_title
 import top.msfxp.schedule.ui.theme.isMagicOsDark
-import top.msfxp.schedule.ui.theme.isMagicOsTheme
 import top.msfxp.schedule.ui.theme.magicOsCardSurface
 import top.msfxp.schedule.ui.theme.magicOsInsightBrush
 import top.yukonga.miuix.kmp.basic.Card
@@ -70,30 +69,21 @@ internal fun OverviewSummaryCard(
     onGradesClick: (() -> Unit)? = null
 ) {
     val emptyValue = stringResource(Res.string.grade_empty_value)
-    val isMagicTheme = isMagicOsTheme()
-    val cardCorner = if (isMagicTheme) 28.dp else 16.dp
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .squircleClip(cardCorner)
+            .squircleClip(28.dp)
             .squircleBorder(
                 width = 1.dp,
-                color = if (isMagicTheme) {
-                    if (isMagicOsDark()) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.82f)
-                } else {
-                    MiuixTheme.colorScheme.outline.copy(alpha = 0.45f)
-                },
-                cornerRadius = cardCorner
+                color = if (isMagicOsDark()) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.82f),
+                cornerRadius = 28.dp
             )
             .background(magicOsInsightBrush())
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(
-                    vertical = if (isMagicTheme) 18.dp else 12.dp,
-                    horizontal = if (isMagicTheme) 6.dp else 4.dp
-                ),
+                .padding(vertical = 18.dp, horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (gradeSummary != null) {
@@ -152,7 +142,6 @@ private fun SummaryMetricColumn(
     valueColor: Color = MiuixTheme.colorScheme.onSurface,
     onClick: (() -> Unit)? = null
 ) {
-    val isMagicTheme = isMagicOsTheme()
     Column(
         modifier = modifier
             .then(
@@ -176,19 +165,16 @@ private fun SummaryMetricColumn(
                 text = value,
                 style = MiuixTheme.textStyles.title2.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (isMagicTheme) 25.sp else 20.sp
+                    fontSize = 25.sp
                 ),
                 color = valueColor,
                 maxLines = 1
             )
         }
-        Spacer(modifier = Modifier.height(if (isMagicTheme) 5.dp else 4.dp))
+        Spacer(modifier = Modifier.height(5.dp))
         Text(
             text = label,
-            style = MiuixTheme.textStyles.footnote2.copy(
-                fontSize = if (isMagicTheme) 11.5.sp else 11.sp,
-                fontWeight = if (isMagicTheme) FontWeight.Medium else FontWeight.Normal
-            ),
+            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             maxLines = 1
         )
@@ -198,14 +184,11 @@ private fun SummaryMetricColumn(
 // 指标卡垂直细分割线
 @Composable
 private fun SummaryMetricDivider() {
-    val isMagicTheme = isMagicOsTheme()
     Box(
         modifier = Modifier
             .width(1.dp)
-            .height(if (isMagicTheme) 40.dp else 34.dp)
-            .background(
-                MiuixTheme.colorScheme.outline.copy(alpha = if (isMagicTheme) 0.82f else 0.2f)
-            )
+            .height(40.dp)
+            .background(MiuixTheme.colorScheme.outline.copy(alpha = 0.82f))
     )
 }
 

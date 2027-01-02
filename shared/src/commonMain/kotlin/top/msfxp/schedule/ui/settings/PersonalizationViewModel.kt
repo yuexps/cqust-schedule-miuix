@@ -40,7 +40,7 @@ enum class PersonalizationMessage(val res: StringResource) {
 
 // 个性化设置界面状态
 data class PersonalizationUiState(
-    val themeStyle: AppThemeStyle = AppThemeStyle.MAGIC_OS,
+    val themeStyle: AppThemeStyle = AppThemeStyle.MORNING_BLUE,
     val materialTier: AppMaterialTier = AppMaterialTier.GLASS,
     val scheduleGridDensity: ScheduleGridDensity = ScheduleGridDensity.STANDARD,
     val showGridLines: Boolean = true,

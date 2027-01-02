@@ -42,8 +42,9 @@ import top.msfxp.schedule.ui.settings.subscreens.PersonalizationScreen
 import top.msfxp.schedule.ui.settings.subscreens.ScheduleThemeEditorScreen
 import top.msfxp.schedule.ui.settings.subscreens.WidgetSettingsScreen
 import top.msfxp.schedule.ui.theme.LocalMaterialTier
-import top.msfxp.schedule.ui.theme.LocalAppThemeStyle
 import top.msfxp.schedule.ui.theme.magicOsDarkColorScheme
+import top.msfxp.schedule.ui.theme.magicOsDuskDarkColorScheme
+import top.msfxp.schedule.ui.theme.magicOsDuskLightColorScheme
 import top.msfxp.schedule.ui.theme.magicOsLightColorScheme
 import top.msfxp.schedule.ui.theme.magicOsTextStyles
 import top.yukonga.miuix.kmp.basic.Surface
@@ -52,9 +53,6 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
-import top.yukonga.miuix.kmp.theme.darkColorScheme
-import top.yukonga.miuix.kmp.theme.defaultTextStyles
-import top.yukonga.miuix.kmp.theme.lightColorScheme
 
 // 桌面长按快捷方式触发动作
 enum class AppShortcutAction {
@@ -84,13 +82,11 @@ fun App(
     val themeController = remember(themeStyle) {
         ThemeController(
             colorSchemeMode = ColorSchemeMode.System,
-            lightColors = if (themeStyle == AppThemeStyle.MAGIC_OS) magicOsLightColorScheme() else lightColorScheme(),
-            darkColors = if (themeStyle == AppThemeStyle.MAGIC_OS) magicOsDarkColorScheme() else darkColorScheme()
+            lightColors = if (themeStyle == AppThemeStyle.MORNING_BLUE) magicOsLightColorScheme() else magicOsDuskLightColorScheme(),
+            darkColors = if (themeStyle == AppThemeStyle.MORNING_BLUE) magicOsDarkColorScheme() else magicOsDuskDarkColorScheme()
         )
     }
-    val themeTextStyles = remember(themeStyle) {
-        if (themeStyle == AppThemeStyle.MAGIC_OS) magicOsTextStyles() else defaultTextStyles()
-    }
+    val themeTextStyles = remember { magicOsTextStyles() }
     val themeMotionAlpha = remember { Animatable(1f) }
     val themeMotionOffsetY = remember { Animatable(0f) }
     val density = LocalDensity.current
@@ -102,22 +98,22 @@ fun App(
             isInitialTheme = false
             return@LaunchedEffect
         }
-        val restOffset = with(density) { 19.dp.toPx() }
+        val restOffset = with(density) { 11.dp.toPx() }
         if (themeMotionOffsetY.value == 0f) {
             themeMotionOffsetY.snapTo(restOffset)
-            themeMotionAlpha.snapTo(0.55f)
+            themeMotionAlpha.snapTo(0.74f)
         }
         coroutineScope {
             launch {
                 themeMotionAlpha.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 300, delayMillis = 20, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 240, delayMillis = 20, easing = FastOutSlowInEasing)
                 )
             }
             launch {
                 themeMotionOffsetY.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing)
                 )
             }
         }
@@ -172,8 +168,8 @@ fun App(
 
     val darkTheme = isSystemInDarkTheme()
     val transitionBackdrop = when (themeStyle) {
-        AppThemeStyle.MAGIC_OS -> if (darkTheme) Color(0xFF0B1019) else Color(0xFFF2F5FA)
-        AppThemeStyle.HYPER_OS -> if (darkTheme) Color.Black else Color(0xFFF7F7F7)
+        AppThemeStyle.MORNING_BLUE -> if (darkTheme) Color(0xFF0B1019) else Color(0xFFF2F5FA)
+        AppThemeStyle.DUSK_VIOLET -> if (darkTheme) Color(0xFF0F0C18) else Color(0xFFF6F3FA)
     }
     Box(
         modifier = Modifier
@@ -190,8 +186,7 @@ fun App(
     ) {
         MiuixTheme(controller = themeController, textStyles = themeTextStyles) {
         CompositionLocalProvider(
-            LocalMaterialTier provides materialTier,
-            LocalAppThemeStyle provides themeStyle
+            LocalMaterialTier provides materialTier
         ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
