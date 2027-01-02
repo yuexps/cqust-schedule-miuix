@@ -2,12 +2,14 @@ package top.msfxp.schedule.ui.login
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -82,6 +85,9 @@ import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.ui.theme.appLayerBackdrop
+import top.msfxp.schedule.ui.theme.magicOsBackground
+import top.msfxp.schedule.ui.theme.magicOsHeroBrush
+import top.msfxp.schedule.ui.theme.isMagicOsTheme
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -117,6 +123,7 @@ fun CqustLoginScreen(
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val isMagicTheme = isMagicOsTheme()
 
     LaunchedEffect(studentIdState) {
         snapshotFlow { studentIdState.text.toString() }.collect { text ->
@@ -179,11 +186,11 @@ fun CqustLoginScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .appLayerBackdrop(backdrop)
-                .background(surfaceColor)
+                .magicOsBackground()
         ) {
             val contentMinHeight = (maxHeight - innerPadding.calculateTopPadding() - innerPadding.calculateBottomPadding())
                 .coerceAtLeast(0.dp)
-            val topSpacing = (contentMinHeight * 0.04f).coerceIn(12.dp, 32.dp)
+            val topSpacing = (contentMinHeight * 0.035f).coerceIn(10.dp, 28.dp)
 
             Column(
                 modifier = Modifier
@@ -207,21 +214,28 @@ fun CqustLoginScreen(
 
                     // 学士帽标志图标容器
                     Box(
-                        modifier = Modifier
-                            .size(76.dp)
-                            .squircleClip(24.dp)
-                            .background(
-                                MiuixTheme.colorScheme.primary.copy(
-                                    alpha = if (isSystemInDarkTheme()) 0.20f else 0.12f
+                        modifier = if (isMagicTheme) {
+                            Modifier
+                                .size(78.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(magicOsHeroBrush())
+                        } else {
+                            Modifier
+                                .size(76.dp)
+                                .squircleClip(24.dp)
+                                .background(
+                                    MiuixTheme.colorScheme.primary.copy(
+                                        alpha = if (isSystemInDarkTheme()) 0.20f else 0.12f
+                                    )
                                 )
-                            ),
+                        },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             painter = painterResource(Res.drawable.ic_graduation_cap),
                             contentDescription = null,
-                            tint = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.size(38.dp)
+                            tint = if (isMagicTheme) Color.White else MiuixTheme.colorScheme.primary,
+                            modifier = Modifier.size(if (isMagicTheme) 40.dp else 38.dp)
                         )
                     }
 
@@ -232,7 +246,7 @@ fun CqustLoginScreen(
                         text = stringResource(Res.string.login_header_school_name),
                         style = MiuixTheme.textStyles.title1.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 26.sp
+                            fontSize = if (isMagicTheme) 28.sp else 26.sp
                         ),
                         color = MiuixTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center
@@ -250,8 +264,29 @@ fun CqustLoginScreen(
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(if (isMagicTheme) 26.dp else 32.dp))
 
+                    // 半透明浮层表单，呼应 MagicOS 卡片式登录面板
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (isMagicTheme) {
+                                    Modifier
+                                        .clip(RoundedCornerShape(28.dp))
+                                        .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f))
+                                        .border(
+                                            1.dp,
+                                            MiuixTheme.colorScheme.outline.copy(alpha = 0.62f),
+                                            RoundedCornerShape(28.dp)
+                                        )
+                                        .padding(18.dp)
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                     // 学号输入框
                     TextField(
                         state = studentIdState,
@@ -263,8 +298,6 @@ fun CqustLoginScreen(
                             imeAction = ImeAction.Next
                         )
                     )
-
-                    Spacer(modifier = Modifier.height(14.dp))
 
                     // 密码输入框
                     val maskOutputTransformation = remember {
@@ -305,8 +338,6 @@ fun CqustLoginScreen(
                         }
                     )
 
-                    Spacer(modifier = Modifier.height(24.dp))
-
                     // 登录同步按钮
                     Button(
                         enabled = !uiState.isLoading && uiState.studentId.isNotBlank() && uiState.passwordRaw.isNotBlank(),
@@ -315,7 +346,14 @@ fun CqustLoginScreen(
                             focusManager.clearFocus()
                             viewModel.performLogin(onLoginSuccess)
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = if (isMagicTheme) 24.dp else 16.dp,
+                        minHeight = if (isMagicTheme) 52.dp else 48.dp,
+                        insideMargin = if (isMagicTheme) {
+                            PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+                        } else {
+                            ButtonDefaults.InsideMargin
+                        }
                     ) {
                         if (uiState.isLoading) {
                             Row(
@@ -337,6 +375,7 @@ fun CqustLoginScreen(
                                 style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Bold)
                             )
                         }
+                    }
                     }
                 }
 

@@ -306,6 +306,12 @@
 
     <!-- 个性化设置子页面 -->
     <string name="personalization_title">个性化设置</string>
+    <string name="personalization_section_theme">主题风格</string>
+    <string name="theme_style_magic_title">MagicOS 晨雾</string>
+    <string name="theme_style_magic_summary">悬浮胶囊、雾面渐变与粉彩卡片</string>
+    <string name="theme_style_hyper_title">HyperOS 经典</string>
+    <string name="theme_style_hyper_summary">原生 Miuix 卡片与玻璃质感</string>
+    <string name="theme_style_in_use">使用中</string>
     <string name="personalization_section_material">外观与材质</string>
     <string name="personalization_glass_effect_title">玻璃材质</string>
     <string name="personalization_glass_effect_summary">启用模糊、边缘高光、玻璃动效与平滑圆角</string>

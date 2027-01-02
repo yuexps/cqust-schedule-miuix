@@ -40,6 +40,7 @@ import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
 import top.msfxp.schedule.ui.theme.appLayerBackdrop
+import top.msfxp.schedule.ui.theme.magicOsBackground
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -120,7 +121,7 @@ fun CourseGradesScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .appLayerBackdrop(backdrop)
-                    .background(surfaceColor)
+                    .magicOsBackground()
             ) {
                 if (uiState.isLoading) {
                     Box(

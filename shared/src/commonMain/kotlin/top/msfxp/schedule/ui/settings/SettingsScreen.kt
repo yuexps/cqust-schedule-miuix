@@ -1,6 +1,7 @@
 package top.msfxp.schedule.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -89,8 +91,14 @@ import top.msfxp.schedule.ui.theme.AppIconButton
 import top.msfxp.schedule.ui.theme.AppSmallTopAppBar
 import top.msfxp.schedule.ui.theme.AppSnackbarHost
 import top.msfxp.schedule.ui.theme.LocalBackdrop
+import top.msfxp.schedule.ui.theme.MagicOsSectionTitle
+import top.msfxp.schedule.ui.theme.magicOsBackground
+import top.msfxp.schedule.ui.theme.magicOsCardSurface
+import top.msfxp.schedule.ui.theme.magicOsHeroBrush
 import top.msfxp.schedule.ui.theme.appLayerBackdrop
 import top.msfxp.schedule.ui.theme.appGlassCardColor
+import top.msfxp.schedule.ui.theme.isMagicOsDark
+import top.msfxp.schedule.ui.theme.isMagicOsTheme
 import top.msfxp.schedule.util.daysInMonth
 import top.msfxp.schedule.util.formatYmd
 import top.msfxp.schedule.util.previousOrSameMonday
@@ -108,12 +116,20 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Calendar1
 import top.yukonga.miuix.kmp.icon.symbol.Close
+import top.yukonga.miuix.kmp.icon.symbol.DoNotDisturb
 import top.yukonga.miuix.kmp.icon.symbol.Import
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Shield
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.Widget
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -188,7 +204,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .appLayerBackdrop(backdrop)
-                .background(surfaceColor)
+                .magicOsBackground()
                 .overScrollVertical()
                 .scrollEndHaptic()
         ) {
@@ -286,36 +302,165 @@ fun SettingsScreen(
     }
 }
 
-// 用户信息展示卡片
+// 荣耀账号风格的蓝调渐变信息卡
 @Composable
 private fun UserProfileCard(
     settings: top.msfxp.schedule.data.model.AppSettings,
     onNavigateToLogin: () -> Unit,
     onLogoutClick: () -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .squircleClip(16.dp)
-            .clickable {
-                if (!settings.isLoggedIn || settings.studentId.isBlank()) {
-                    onNavigateToLogin()
+    if (!isMagicOsTheme()) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .squircleClip(16.dp)
+                .clickable(
+                    enabled = !settings.isLoggedIn || settings.studentId.isBlank(),
+                    onClick = onNavigateToLogin
+                ),
+            cornerRadius = 16.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(MiuixTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (settings.isLoggedIn && settings.studentName.isNotBlank()) {
+                            settings.studentName.take(1)
+                        } else if (settings.isLoggedIn && settings.studentId.isNotBlank()) {
+                            settings.studentId.takeLast(2)
+                        } else {
+                            stringResource(Res.string.settings_avatar_default)
+                        },
+                        style = MiuixTheme.textStyles.title2.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = MiuixTheme.colorScheme.onPrimary
+                        )
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (settings.isLoggedIn && settings.studentId.isNotBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = settings.studentName.ifBlank { settings.studentId },
+                                style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
+                                color = MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                            if (settings.studentName.isNotBlank()) {
+                                Text(
+                                    text = "(${settings.studentId})",
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        if (settings.major.isNotBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = settings.major,
+                                    style = MiuixTheme.textStyles.footnote2.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = MiuixTheme.colorScheme.primary,
+                                    maxLines = 1
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = stringResource(Res.string.school_name),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = stringResource(Res.string.settings_login_prompt),
+                            style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
+                            color = MiuixTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = stringResource(Res.string.settings_login_sub_prompt),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                    }
+                }
+                if (settings.isLoggedIn && settings.studentId.isNotBlank()) {
+                    IconButton(onClick = onLogoutClick) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Import),
+                            contentDescription = stringResource(Res.string.settings_dialog_logout_title),
+                            modifier = Modifier.size(24.dp),
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                    }
                 }
             }
+        }
+        return
+    }
+    val heroShape = RoundedCornerShape(28.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(heroShape)
+            .background(magicOsHeroBrush())
+            .clickable(
+                enabled = !settings.isLoggedIn || settings.studentId.isBlank(),
+                onClick = onNavigateToLogin
+            )
     ) {
+        // 低对比度圆形光斑营造 MagicOS 壁纸般的空间层次
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(148.dp)
+                .background(Color.White.copy(alpha = 0.09f), CircleShape)
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .size(104.dp)
+                .background(Color(0xFFB7C8FF).copy(alpha = 0.11f), CircleShape)
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
+                .padding(horizontal = 20.dp, vertical = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 头像徽章
+            // 通透的玻璃头像徽章
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(60.dp)
                     .clip(CircleShape)
-                    .background(MiuixTheme.colorScheme.primary),
+                    .background(Color.White.copy(alpha = 0.20f))
+                    .border(1.dp, Color.White.copy(alpha = 0.38f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -328,7 +473,7 @@ private fun UserProfileCard(
                     },
                     style = MiuixTheme.textStyles.title2.copy(
                         fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.onPrimary
+                        color = Color.White
                     )
                 )
             }
@@ -346,60 +491,71 @@ private fun UserProfileCard(
                         Text(
                             text = settings.studentName.ifBlank { settings.studentId },
                             style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
-                            color = MiuixTheme.colorScheme.onSurface
+                            color = Color.White,
+                            maxLines = 1
                         )
                         if (settings.studentName.isNotBlank()) {
                             Text(
                                 text = "(${settings.studentId})",
                                 style = MiuixTheme.textStyles.footnote2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                color = Color.White.copy(alpha = 0.72f),
+                                maxLines = 1
                             )
                         }
                     }
                     if (settings.major.isNotBlank()) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
                         ) {
                             Text(
                                 text = settings.major,
                                 style = MiuixTheme.textStyles.footnote2.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 11.sp
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 11.5.sp
                                 ),
-                                color = MiuixTheme.colorScheme.primary
+                                color = Color.White.copy(alpha = 0.92f),
+                                maxLines = 1
                             )
                         }
                     } else {
                         Text(
                             text = stringResource(Res.string.school_name),
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = Color.White.copy(alpha = 0.78f)
                         )
                     }
                 } else {
                     Text(
                         text = stringResource(Res.string.settings_login_prompt),
                         style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
-                        color = MiuixTheme.colorScheme.primary
+                        color = Color.White
                     )
                     Text(
                         text = stringResource(Res.string.settings_login_sub_prompt),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = Color.White.copy(alpha = 0.80f)
                     )
                 }
             }
 
             if (settings.isLoggedIn && settings.studentId.isNotBlank()) {
-                IconButton(onClick = onLogoutClick) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.15f))
+                        .border(1.dp, Color.White.copy(alpha = 0.26f), CircleShape)
+                        .clickable(onClick = onLogoutClick),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.Import),
                         contentDescription = stringResource(Res.string.settings_dialog_logout_title),
-                        modifier = Modifier.size(24.dp),
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        modifier = Modifier.size(21.dp),
+                        tint = Color.White
                     )
                 }
             }
@@ -418,12 +574,13 @@ private fun OverviewAndSemesterCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .squircleClip(16.dp)
+            .magicOsCardSurface(),
+        cornerRadius = 24.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp, horizontal = 4.dp),
+                .padding(vertical = 14.dp, horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 已同步课程总览
@@ -432,7 +589,7 @@ private fun OverviewAndSemesterCard(
                     .weight(1f)
                     .squircleClip(12.dp)
                     .clickable { onNavigateToOverview() }
-                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                    .padding(vertical = 8.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -444,7 +601,7 @@ private fun OverviewAndSemesterCard(
                         text = "$courseCount",
                         style = MiuixTheme.textStyles.title2.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp
+                            fontSize = 24.sp
                         ),
                         color = MiuixTheme.colorScheme.onSurface
                     )
@@ -452,7 +609,10 @@ private fun OverviewAndSemesterCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = stringResource(Res.string.settings_overview_entry),
-                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                    style = MiuixTheme.textStyles.footnote2.copy(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium
+                    ),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
@@ -461,8 +621,8 @@ private fun OverviewAndSemesterCard(
             Box(
                 modifier = Modifier
                     .width(1.dp)
-                    .height(36.dp)
-                    .background(MiuixTheme.colorScheme.outline.copy(alpha = 0.2f))
+                    .height(38.dp)
+                    .background(MiuixTheme.colorScheme.outline.copy(alpha = 0.7f))
             )
 
             // 当前学期信息
@@ -471,7 +631,7 @@ private fun OverviewAndSemesterCard(
                     .weight(1f)
                     .squircleClip(12.dp)
                     .clickable(onClick = onSemesterClick)
-                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                    .padding(vertical = 8.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -491,7 +651,7 @@ private fun OverviewAndSemesterCard(
                         text = semesterShortTitle,
                         style = MiuixTheme.textStyles.title2.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
+                            fontSize = 20.sp
                         ),
                         color = MiuixTheme.colorScheme.onSurface,
                         maxLines = 1
@@ -500,11 +660,40 @@ private fun OverviewAndSemesterCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = stringResource(Res.string.settings_current_semester_entry),
-                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                    style = MiuixTheme.textStyles.footnote2.copy(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium
+                    ),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
         }
+    }
+}
+
+// 设置项前置图标：柔和彩色底配发光线条，统一 MagicOS 控制中心气质
+@Composable
+private fun MagicSettingIcon(
+    symbol: VariableSymbol,
+    lightTint: Color,
+    darkTint: Color = lightTint
+) {
+    if (!isMagicOsTheme()) return
+    val dark = isMagicOsDark()
+    val tint = if (dark) darkTint else lightTint
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(tint.copy(alpha = if (dark) 0.18f else 0.11f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = rememberSymbolPainter(symbol),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(19.dp)
+        )
     }
 }
 
@@ -516,34 +705,64 @@ private fun GeneralSettingsSection(
     onPersonalizationClick: () -> Unit,
     onWidgetsClick: () -> Unit
 ) {
-    SmallTitle(text = stringResource(Res.string.settings_section_general))
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .squircleClip(16.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            ArrowPreference(
-                title = stringResource(Res.string.settings_item_start_date),
-                summary = "$startDate ${stringResource(Res.string.common_monday_format)}",
-                onClick = onStartDateClick
-            )
-
-            ArrowPreference(
-                title = stringResource(Res.string.settings_item_personalization),
-                summary = stringResource(Res.string.settings_desc_personalization),
-                onClick = onPersonalizationClick
-            )
-
-            val showWidgetEntry = remember {
-                top.msfxp.schedule.platform.PlatformExternalActions.isWidgetExtensionAvailable()
-            }
-            if (showWidgetEntry) {
+        MagicOsSectionTitle(text = stringResource(Res.string.settings_section_general))
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .magicOsCardSurface(),
+            cornerRadius = 24.dp
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 ArrowPreference(
-                    title = stringResource(Res.string.settings_item_widgets),
-                    summary = stringResource(Res.string.settings_desc_widgets),
-                    onClick = onWidgetsClick
+                    title = stringResource(Res.string.settings_item_start_date),
+                    summary = "$startDate ${stringResource(Res.string.common_monday_format)}",
+                    startAction = {
+                        MagicSettingIcon(
+                            symbol = MiuixIcons.Symbol.Calendar1,
+                            lightTint = Color(0xFF2C65F5),
+                            darkTint = Color(0xFF8BB0FF)
+                        )
+                    },
+                    insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                    onClick = onStartDateClick
                 )
+
+                ArrowPreference(
+                    title = stringResource(Res.string.settings_item_personalization),
+                    summary = stringResource(Res.string.settings_desc_personalization),
+                    startAction = {
+                        MagicSettingIcon(
+                            symbol = MiuixIcons.Symbol.Theme,
+                            lightTint = Color(0xFF7C5CE5),
+                            darkTint = Color(0xFFB8A4FF)
+                        )
+                    },
+                    insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                    onClick = onPersonalizationClick
+                )
+
+                val showWidgetEntry = remember {
+                    top.msfxp.schedule.platform.PlatformExternalActions.isWidgetExtensionAvailable()
+                }
+                if (showWidgetEntry) {
+                    ArrowPreference(
+                        title = stringResource(Res.string.settings_item_widgets),
+                        summary = stringResource(Res.string.settings_desc_widgets),
+                        startAction = {
+                            MagicSettingIcon(
+                                symbol = MiuixIcons.Symbol.Widget,
+                                lightTint = Color(0xFF0C9B92),
+                                darkTint = Color(0xFF65DDD2)
+                            )
+                        },
+                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                        onClick = onWidgetsClick
+                    )
+                }
             }
         }
     }
@@ -564,43 +783,81 @@ private fun AutomationSettingsSection(
         capabilities.supportsPermissionManagement
     if (!hasAnyItem) return
 
-    SmallTitle(text = stringResource(Res.string.settings_section_notifications))
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .squircleClip(16.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (capabilities.supportsPreClassReminder) {
-                ArrowPreference(
-                    title = stringResource(Res.string.settings_item_pre_class_reminder),
-                    summary = stringResource(Res.string.settings_desc_pre_class_reminder),
-                    onClick = onPreClassReminderClick
-                )
-            }
+        MagicOsSectionTitle(text = stringResource(Res.string.settings_section_notifications))
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .magicOsCardSurface(),
+            cornerRadius = 24.dp
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (capabilities.supportsPreClassReminder) {
+                    ArrowPreference(
+                        title = stringResource(Res.string.settings_item_pre_class_reminder),
+                        summary = stringResource(Res.string.settings_desc_pre_class_reminder),
+                        startAction = {
+                            MagicSettingIcon(
+                                symbol = MiuixIcons.Symbol.Notifications,
+                                lightTint = Color(0xFFD98200),
+                                darkTint = Color(0xFFFFC56B)
+                            )
+                        },
+                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                        onClick = onPreClassReminderClick
+                    )
+                }
 
-            if (capabilities.supportsCalendarSync) {
-                ArrowPreference(
-                    title = stringResource(Res.string.settings_item_calendar_sync),
-                    summary = stringResource(Res.string.settings_desc_calendar_sync),
-                    onClick = onCalendarSyncClick
-                )
-            }
+                if (capabilities.supportsCalendarSync) {
+                    ArrowPreference(
+                        title = stringResource(Res.string.settings_item_calendar_sync),
+                        summary = stringResource(Res.string.settings_desc_calendar_sync),
+                        startAction = {
+                            MagicSettingIcon(
+                                symbol = MiuixIcons.Symbol.Calendar1,
+                                lightTint = Color(0xFFD8547A),
+                                darkTint = Color(0xFFFF9EBC)
+                            )
+                        },
+                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                        onClick = onCalendarSyncClick
+                    )
+                }
 
-            if (capabilities.supportsClassAutomation) {
-                ArrowPreference(
-                    title = stringResource(Res.string.settings_item_class_automation),
-                    summary = stringResource(Res.string.settings_desc_class_automation),
-                    onClick = onClassAutomationClick
-                )
-            }
+                if (capabilities.supportsClassAutomation) {
+                    ArrowPreference(
+                        title = stringResource(Res.string.settings_item_class_automation),
+                        summary = stringResource(Res.string.settings_desc_class_automation),
+                        startAction = {
+                            MagicSettingIcon(
+                                symbol = MiuixIcons.Symbol.DoNotDisturb,
+                                lightTint = Color(0xFF5369E8),
+                                darkTint = Color(0xFF9BAEFF)
+                            )
+                        },
+                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                        onClick = onClassAutomationClick
+                    )
+                }
 
-            if (capabilities.supportsPermissionManagement) {
-                ArrowPreference(
-                    title = stringResource(Res.string.settings_item_permission_management),
-                    summary = stringResource(Res.string.settings_desc_permission_management),
-                    onClick = onPermissionsClick
-                )
+                if (capabilities.supportsPermissionManagement) {
+                    ArrowPreference(
+                        title = stringResource(Res.string.settings_item_permission_management),
+                        summary = stringResource(Res.string.settings_desc_permission_management),
+                        startAction = {
+                            MagicSettingIcon(
+                                symbol = MiuixIcons.Symbol.Shield,
+                                lightTint = Color(0xFF139775),
+                                darkTint = Color(0xFF72DDBB)
+                            )
+                        },
+                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                        onClick = onPermissionsClick
+                    )
+                }
             }
         }
     }
@@ -609,18 +866,32 @@ private fun AutomationSettingsSection(
 // 关于应用设置分组
 @Composable
 private fun AboutSection(onAboutClick: () -> Unit) {
-    SmallTitle(text = stringResource(Res.string.settings_section_about))
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .squircleClip(16.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            ArrowPreference(
-                title = stringResource(Res.string.settings_item_about),
-                summary = stringResource(Res.string.settings_desc_about),
-                onClick = onAboutClick
-            )
+        MagicOsSectionTitle(text = stringResource(Res.string.settings_section_about))
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .magicOsCardSurface(),
+            cornerRadius = 24.dp
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                ArrowPreference(
+                    title = stringResource(Res.string.settings_item_about),
+                    summary = stringResource(Res.string.settings_desc_about),
+                    startAction = {
+                        MagicSettingIcon(
+                            symbol = MiuixIcons.Symbol.Info,
+                            lightTint = Color(0xFF66758C),
+                            darkTint = Color(0xFFA9B6CA)
+                        )
+                    },
+                    insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                    onClick = onAboutClick
+                )
+            }
         }
     }
 }

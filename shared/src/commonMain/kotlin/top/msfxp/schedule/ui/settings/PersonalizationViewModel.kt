@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import top.msfxp.schedule.data.model.AppMaterialTier
+import top.msfxp.schedule.data.model.AppThemeStyle
 import top.msfxp.schedule.data.model.CourseColor
 import top.msfxp.schedule.data.model.DefaultCourseColors
 import top.msfxp.schedule.data.model.ScheduleGridDensity
@@ -39,6 +40,7 @@ enum class PersonalizationMessage(val res: StringResource) {
 
 // 个性化设置界面状态
 data class PersonalizationUiState(
+    val themeStyle: AppThemeStyle = AppThemeStyle.MAGIC_OS,
     val materialTier: AppMaterialTier = AppMaterialTier.GLASS,
     val scheduleGridDensity: ScheduleGridDensity = ScheduleGridDensity.STANDARD,
     val showGridLines: Boolean = true,
@@ -57,6 +59,8 @@ class PersonalizationViewModel(
 
     private val _message = MutableStateFlow<PersonalizationMessage?>(null)
     private val _customWallpapers = MutableStateFlow<List<CustomWallpaperEntry>>(emptyList())
+    private var pendingThemeStyle: AppThemeStyle? = null
+    private var themeUpdateJob: Job? = null
 
     val customWallpapers: StateFlow<List<CustomWallpaperEntry>> = _customWallpapers
     val wallpaperBitmapFlow: StateFlow<ImageBitmap?> = settingsRepository.wallpaperBitmapFlow
@@ -73,6 +77,7 @@ class PersonalizationViewModel(
     ) { settings, msg ->
         val fileExists = settings.hasCustomWallpaper && wallpaperStorage.hasWallpaperFile()
         PersonalizationUiState(
+            themeStyle = settings.themeStyle,
             materialTier = settings.materialTier,
             scheduleGridDensity = settings.scheduleGridDensity,
             showGridLines = settings.showGridLines,
@@ -89,6 +94,7 @@ class PersonalizationViewModel(
             val initialSettings = settingsRepository.currentSettings
             val hasLoadedWallpaper = initialSettings.hasCustomWallpaper && settingsRepository.wallpaperBitmapFlow.value != null
             PersonalizationUiState(
+                themeStyle = initialSettings.themeStyle,
                 materialTier = initialSettings.materialTier,
                 scheduleGridDensity = initialSettings.scheduleGridDensity,
                 showGridLines = initialSettings.showGridLines,
@@ -104,6 +110,20 @@ class PersonalizationViewModel(
     fun updateMaterialTier(tier: AppMaterialTier) {
         viewModelScope.launch(ioDispatcher) {
             settingsRepository.updateMaterialTier(tier)
+        }
+    }
+
+    // 切换全局主题风格
+    fun updateThemeStyle(style: AppThemeStyle) {
+        pendingThemeStyle = style
+        if (themeUpdateJob?.isActive == true) return
+        themeUpdateJob = viewModelScope.launch {
+            while (true) {
+                val target = pendingThemeStyle ?: break
+                pendingThemeStyle = null
+                settingsRepository.updateThemeStyle(target)
+                if (pendingThemeStyle == null) break
+            }
         }
     }
 

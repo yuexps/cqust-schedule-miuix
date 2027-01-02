@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 小组件深色模式色彩系统 (遵循 HyperOS 暗色规范) -->
-    <color name="widget_card_bg">#FF1C1C1E</color>
-    <color name="widget_card_stroke">#00000000</color>
+    <!-- 小组件深色模式色彩系统（MagicOS 墨蓝） -->
+    <color name="widget_card_bg">#F2121A28</color>
+    <color name="widget_card_stroke">#662B394D</color>
     <color name="widget_item_bg">#00000000</color>
     <color name="widget_item_stroke">#00000000</color>
-    <color name="widget_item_active_bg">#2B3B82F6</color>
+    <color name="widget_item_active_bg">#2E7CA6FF</color>
     <color name="widget_item_active_stroke">#00000000</color>
-    <color name="widget_accent">#FF60A5FA</color>
-    <color name="widget_divider">#26FFFFFF</color>
-    <color name="widget_text_primary">#FFF2F2F7</color>
-    <color name="widget_text_secondary">#A6FFFFFF</color>
-    <color name="widget_text_tertiary">#66FFFFFF</color>
-    <color name="widget_preview_indicator_1">#0D84FF</color>
-    <color name="widget_preview_indicator_2">#34C759</color>
+    <color name="widget_accent">#FF7CA6FF</color>
+    <color name="widget_divider">#24394A63</color>
+    <color name="widget_text_primary">#FFECF1FB</color>
+    <color name="widget_text_secondary">#A6ECF1FB</color>
+    <color name="widget_text_tertiary">#70ECF1FB</color>
+    <color name="widget_preview_indicator_1">#7CA6FF</color>
+    <color name="widget_preview_indicator_2">#B8A4FF</color>
 </resources>
